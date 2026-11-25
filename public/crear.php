@@ -221,6 +221,7 @@ document.addEventListener('DOMContentLoaded', function() {
     iniciarFormularioArticulo({
         modo: 'crear',
         almCodigo: <?= json_encode($almCodigo, JSON_UNESCAPED_UNICODE) ?>,
+        almEtiqueta: <?= json_encode(getEtiquetaAlmacenes($almCodigo), JSON_UNESCAPED_UNICODE) ?>,
         almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>
     });
 });

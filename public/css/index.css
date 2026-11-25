@@ -159,6 +159,22 @@
     padding: 0;
 }
 
+.btn.btn-excel {
+    background-color: #15803d;
+    border: 1px solid #166534;
+    color: #ffffff;
+}
+
+.btn.btn-excel:hover {
+    background-color: #166534;
+    border-color: #14532d;
+    color: #ffffff;
+}
+
+.btn.btn-excel:active {
+    background-color: #14532d;
+}
+
 .btn.btn-pantalla-completa .icono-contraer {
     display: none;
 }
@@ -653,7 +669,8 @@ tbody tr.fila-inactiva:hover td {
         gap: 10px;
     }
 
-    .busqueda-acciones #btn-limpiar-filtros {
+    .busqueda-acciones #btn-limpiar-filtros,
+    .busqueda-acciones #btn-exportar-excel {
         flex: 1;
     }
 

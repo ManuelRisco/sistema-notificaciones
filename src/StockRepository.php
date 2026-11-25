@@ -51,27 +51,77 @@ class StockRepository
     }
 
     /**
+     * Resuelve la lista de códigos de almacén del ERP a consultar para un almacén lógico.
+     *
+     * @return string[]
+     */
+    private function resolverAlmacenesConsulta(string $almCodigo): array
+    {
+        if (function_exists('getAlmacenesConsulta')) {
+            $lista = getAlmacenesConsulta($almCodigo);
+            if (!empty($lista)) {
+                return $lista;
+            }
+        }
+
+        $limpio = trim($almCodigo);
+        return $limpio !== '' ? [$limpio] : [];
+    }
+
+    /**
+     * Construye una cláusula SQL parametrizada para filtrar una columna por uno o varios almacenes.
+     * Genera `columna = ?` si hay un solo almacén o `columna IN (?, ?, ...)` si hay más de uno.
+     *
+     * @param string   $columna   Columna SQL a filtrar (ej.: 'b.alm_codigo').
+     * @param string[] $almacenes Códigos de almacén a incluir.
+     * @return array{sql: string, params: string[]}
+     */
+    private function construirCondicionAlmacenes(string $columna, array $almacenes): array
+    {
+        $limpios = array_values(array_unique(array_filter(
+            array_map(static fn(mixed $c): string => trim((string) $c), $almacenes),
+            static fn(string $c): bool => $c !== ''
+        )));
+
+        if (empty($limpios)) {
+            throw new RuntimeException('Debe especificarse al menos un código de almacén para filtrar.');
+        }
+
+        if (count($limpios) === 1) {
+            return [
+                'sql' => "{$columna} = ?",
+                'params' => $limpios,
+            ];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($limpios), '?'));
+
+        return [
+            'sql' => "{$columna} IN ({$placeholders})",
+            'params' => $limpios,
+        ];
+    }
+
+    /**
      * Obtiene el stock físico total de los artículos configurados y DISPONIBLES (disponible = 1).
-     * Suma todos los lotes de cada artículo y almacén.
+     * Suma todos los lotes y todos los almacenes asociados a cada almacén lógico configurado.
      * Puede filtrar por un almacén específico o retornar todos los configurados si $almCodigo es null.
      */
     public function obtenerStockConfigurado(?string $almCodigo = null): array
     {
-        $condicionAlmCte = '';
-        $condicionAlmMain = '';
-        $params = [];
+        $almLimpio = ($almCodigo !== null && trim($almCodigo) !== '') ? trim($almCodigo) : null;
+        $cte = $this->cteStockConfigurado($almLimpio, 'AND cfg.disponible = 1');
 
-        if ($almCodigo !== null && trim($almCodigo) !== '') {
-            $almLimpio = trim($almCodigo);
-            $condicionAlmCte = 'AND cfg.alm_codigo = ?';
+        $condicionAlmMain = '';
+        $params = $cte['params'];
+
+        if ($almLimpio !== null) {
             $condicionAlmMain = 'AND cfg.alm_codigo = ?';
-            $params = [$almLimpio, $almLimpio];
+            $params[] = $almLimpio;
         }
 
-        $cte = $this->cteStockConfigurado("AND cfg.disponible = 1\n                  {$condicionAlmCte}");
-
         $sql = "
-            {$cte}
+            {$cte['sql']}
 
             SELECT
                 cfg.emp_codigo,
@@ -256,53 +306,103 @@ class StockRepository
     }
 
     /**
-     * CTE StockCalculado: stock físico de UN artículo en UN almacén.
-     * Parámetros esperados (en orden): almacén, empresa, artículo.
+     * CTE StockCalculado: stock físico consolidado de UN artículo en uno o más almacenes.
+     * Devuelve el SQL del CTE y los parámetros de almacén (luego el llamador agrega empresa y artículo).
+     *
+     * @param string[] $almacenes Códigos de almacén del ERP a consolidar.
+     * @return array{sql: string, params: string[]}
      */
-    private function cteStockArticulo(): string
+    private function cteStockArticulo(array $almacenes): array
     {
         $db = $this->database;
         $stock = $this->expresionStock();
+        $filtroAlm = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenes);
 
-        return "
+        $sql = "
             ;WITH StockCalculado AS
             (
                 SELECT
                     a.emp_codigo,
                     a.art_codigo,
-                    b.alm_codigo,
                     {$stock} AS stock_actual
                 FROM [{$db}].dbo.log_detmov a
                 INNER JOIN [{$db}].dbo.log_cabmov b
                     ON a.mov_id = b.mov_id
-                    AND b.alm_codigo = ?
+                    AND {$filtroAlm['sql']}
                 WHERE a.emp_codigo = ?
                   AND a.art_codigo = ?
                   AND b.mov_flag <> 'A'
                   AND b.mov_fecemi <= GETDATE()
                 GROUP BY
                     a.emp_codigo,
-                    a.art_codigo,
-                    b.alm_codigo
+                    a.art_codigo
             )
         ";
+
+        return [
+            'sql' => $sql,
+            'params' => $filtroAlm['params'],
+        ];
     }
 
     /**
-     * CTE reutilizable para calcular el stock físico de los artículos configurados.
+     * CTE reutilizable para calcular el stock físico consolidado de los artículos configurados.
+     * Cuando se indica un almacén, filtra los movimientos por todos los almacenes de consulta
+     * asociados (ej.: `b.alm_codigo IN (?, ?, ?)` para Materia Prima).
+     * Cuando `$almCodigo` es null, aplica dinámicamente el mapeo de cada almacén compuesto configurado.
+     *
+     * @return array{sql: string, params: string[]}
      */
-    private function cteStockConfigurado(string $condicionExtra = ''): string
+    private function cteStockConfigurado(?string $almCodigo = null, string $condicionExtra = ''): array
     {
         $db = $this->database;
         $stock = $this->expresionStock();
+        $params = [];
+        $condicionCfg = '';
 
-        return "
+        if ($almCodigo !== null && trim($almCodigo) !== '') {
+            $almLimpio = trim($almCodigo);
+            $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
+            $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+
+            $joinAlmacenSql = $filtroMov['sql'];
+            $params = array_merge($filtroMov['params'], [$almLimpio]);
+            $condicionCfg = 'AND cfg.alm_codigo = ?';
+        } else {
+            $ramasMulti = [];
+            $codigosMulti = [];
+
+            if (function_exists('getAlmacenesSoportados')) {
+                foreach (array_keys(getAlmacenesSoportados()) as $codSop) {
+                    $codStr = trim((string) $codSop);
+                    $consulta = $this->resolverAlmacenesConsulta($codStr);
+                    if (count($consulta) > 1 || (count($consulta) === 1 && $consulta[0] !== $codStr)) {
+                        $condMov = $this->construirCondicionAlmacenes('b.alm_codigo', $consulta);
+                        $ramasMulti[] = "(cfg.alm_codigo = ? AND {$condMov['sql']})";
+                        $params[] = $codStr;
+                        $params = array_merge($params, $condMov['params']);
+                        $codigosMulti[] = $codStr;
+                    }
+                }
+            }
+
+            if (empty($ramasMulti)) {
+                $joinAlmacenSql = 'b.alm_codigo = cfg.alm_codigo';
+            } else {
+                $notInPlaceholders = implode(', ', array_fill(0, count($codigosMulti), '?'));
+                $ramasMulti[] = "(cfg.alm_codigo NOT IN ({$notInPlaceholders}) AND b.alm_codigo = cfg.alm_codigo)";
+                $params = array_merge($params, $codigosMulti);
+                $joinAlmacenSql = '(' . implode(' OR ', $ramasMulti) . ')';
+            }
+        }
+
+        $sql = "
             ;WITH StockCalculado AS
             (
                 SELECT
                     cfg.emp_codigo,
-                    a.art_codigo,
-                    b.alm_codigo,
+                    cfg.art_codigo,
+                    cfg.alm_codigo,
                     {$stock} AS stock_actual
                 FROM [{$db}].dbo.cfg_alerta_stock cfg
                 INNER JOIN [{$db}].dbo.log_detmov a
@@ -310,16 +410,22 @@ class StockRepository
                     AND a.art_codigo = cfg.art_codigo
                 INNER JOIN [{$db}].dbo.log_cabmov b
                     ON a.mov_id = b.mov_id
-                    AND b.alm_codigo = cfg.alm_codigo
+                    AND {$joinAlmacenSql}
                 WHERE b.mov_flag <> 'A'
                   AND b.mov_fecemi <= GETDATE()
+                  {$condicionCfg}
                   {$condicionExtra}
                 GROUP BY
                     cfg.emp_codigo,
-                    a.art_codigo,
-                    b.alm_codigo
+                    cfg.art_codigo,
+                    cfg.alm_codigo
             )
         ";
+
+        return [
+            'sql' => $sql,
+            'params' => $params,
+        ];
     }
 
     /**
@@ -640,7 +746,7 @@ class StockRepository
             default       => 'ORDER BY cfg.disponible DESC, cfg.emp_codigo, cfg.art_codigo, cfg.alm_codigo',
         };
 
-        $cte = $this->cteStockConfigurado('AND cfg.alm_codigo = ?');
+        $cte = $this->cteStockConfigurado($almCodigo);
 
         $fromWhere = "
             FROM [{$db}].dbo.cfg_alerta_stock cfg
@@ -660,10 +766,10 @@ class StockRepository
         ";
 
         return [
-            'cte' => $cte,
+            'cte' => $cte['sql'],
             'fromWhere' => $fromWhere,
             'orderBy' => $orderBy,
-            'params' => array_merge([$almCodigo], $whereParams),
+            'params' => array_merge($cte['params'], $whereParams),
         ];
     }
 
@@ -827,15 +933,17 @@ class StockRepository
     }
 
     /**
-     * Registro de configuración (cfg_alerta_stock) con los datos del maestro y su stock físico.
+     * Registro de configuración (cfg_alerta_stock) con los datos del maestro y su stock físico consolidado.
      * Devuelve null si el registro no existe.
      */
     public function obtenerConfiguracion(string $empresa, string $articulo, string $almacen): ?array
     {
         $db = $this->database;
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $cte = $this->cteStockArticulo($almacenesConsulta);
 
         $sql = "
-            {$this->cteStockArticulo()}
+            {$cte['sql']}
             SELECT
                 cfg.emp_codigo,
                 cfg.art_codigo,
@@ -852,7 +960,6 @@ class StockRepository
             LEFT JOIN StockCalculado s
                 ON s.emp_codigo = cfg.emp_codigo
                 AND s.art_codigo = cfg.art_codigo
-                AND s.alm_codigo = cfg.alm_codigo
             WHERE cfg.emp_codigo = ?
               AND cfg.art_codigo = ?
               AND cfg.alm_codigo = ?;
@@ -860,7 +967,7 @@ class StockRepository
 
         return $this->consultarFila(
             $sql,
-            [$almacen, $empresa, $articulo, $empresa, $articulo, $almacen],
+            array_merge($cte['params'], [$empresa, $articulo, $empresa, $articulo, $almacen]),
             'No se pudo consultar el registro'
         );
     }
@@ -896,15 +1003,17 @@ class StockRepository
     }
 
     /**
-     * Datos del maestro de un artículo con su stock físico en un almacén.
+     * Datos del maestro de un artículo con su stock físico consolidado en los almacenes del grupo.
      * Devuelve null si el artículo no existe en el maestro.
      */
     public function obtenerArticuloConStock(string $empresa, string $almacen, string $articulo): ?array
     {
         $db = $this->database;
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $cte = $this->cteStockArticulo($almacenesConsulta);
 
         $sql = "
-            {$this->cteStockArticulo()}
+            {$cte['sql']}
             SELECT
                 {$this->columnasMaestro()},
                 s.stock_actual
@@ -918,21 +1027,25 @@ class StockRepository
 
         $fila = $this->consultarFila(
             $sql,
-            [$almacen, $empresa, $articulo, $empresa, $articulo]
+            array_merge($cte['params'], [$empresa, $articulo, $empresa, $articulo])
         );
 
         return ($fila && isset($fila['art_nombre'])) ? $fila : null;
     }
 
     /**
-     * Construye CTE y FROM/JOIN compartidos para consultas del catálogo de artículos por almacén.
+     * Construye CTE, FROM/JOIN y parámetros compartidos para consultas del catálogo de artículos
+     * considerando todos los almacenes de consulta asociados al almacén lógico.
      *
-     * @return array{cte: string, fromJoins: string}
+     * @return array{cte: string, fromJoins: string, params: array}
      */
-    private function construirBaseCatalogo(): array
+    private function construirBaseCatalogo(string $empresa, string $almacen): array
     {
         $db = $this->database;
         $stock = $this->expresionStock();
+        $almLimpio = trim($almacen);
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
 
         $cte = "
             ;WITH StockCalculado AS
@@ -940,25 +1053,23 @@ class StockRepository
                 SELECT
                     a.emp_codigo,
                     a.art_codigo,
-                    b.alm_codigo,
                     {$stock} AS stock_actual
                 FROM [{$db}].dbo.log_detmov a
                 INNER JOIN [{$db}].dbo.log_cabmov b
                     ON a.mov_id = b.mov_id
-                    AND b.alm_codigo = ?
+                    AND {$filtroMov['sql']}
                 WHERE a.emp_codigo = ?
                   AND b.mov_flag <> 'A'
                   AND b.mov_fecemi <= GETDATE()
                 GROUP BY
                     a.emp_codigo,
-                    a.art_codigo,
-                    b.alm_codigo
+                    a.art_codigo
             ),
             ArticulosObjetivo AS
             (
-                SELECT emp_codigo, art_codigo, alm_codigo FROM StockCalculado
+                SELECT emp_codigo, art_codigo FROM StockCalculado
                 UNION
-                SELECT emp_codigo, art_codigo, alm_codigo
+                SELECT emp_codigo, art_codigo
                 FROM [{$db}].dbo.cfg_alerta_stock
                 WHERE emp_codigo = ? AND alm_codigo = ?
             )
@@ -973,28 +1084,33 @@ class StockRepository
             LEFT JOIN StockCalculado s
                 ON s.emp_codigo = obj.emp_codigo
                 AND s.art_codigo = obj.art_codigo
-                AND s.alm_codigo = obj.alm_codigo
             LEFT JOIN [{$db}].dbo.cfg_alerta_stock c
                 ON c.emp_codigo = obj.emp_codigo
-                AND c.alm_codigo = obj.alm_codigo
+                AND c.alm_codigo = ?
                 AND c.art_codigo = obj.art_codigo
         ";
+
+        $params = array_merge(
+            $filtroMov['params'],
+            [$empresa, $empresa, $almLimpio, $almLimpio]
+        );
 
         return [
             'cte' => $cte,
             'fromJoins' => $fromJoins,
+            'params' => $params,
         ];
     }
 
     /**
-     * Catálogo de artículos con movimientos o configuración en un almacén,
-     * con su stock físico y su disponibilidad actual (null si no está configurado).
+     * Catálogo de artículos con movimientos o configuración en el almacén (o sus almacenes asociados),
+     * con su stock físico consolidado y su disponibilidad actual (null si no está configurado).
      *
      * @throws RuntimeException Si la consulta falla.
      */
     public function listarCatalogo(string $empresa, string $almacen): array
     {
-        $base = $this->construirBaseCatalogo();
+        $base = $this->construirBaseCatalogo($empresa, $almacen);
 
         $sql = "
             {$base['cte']}
@@ -1009,7 +1125,7 @@ class StockRepository
 
         return $this->consultar(
             $sql,
-            [$almacen, $empresa, $empresa, $almacen],
+            $base['params'],
             'Error al consultar el catálogo de artículos'
         );
     }
@@ -1031,8 +1147,8 @@ class StockRepository
         int $pagina = 1,
         int $porPagina = 10
     ): array {
-        $base = $this->construirBaseCatalogo();
-        $params = [$almacen, $empresa, $empresa, $almacen];
+        $base = $this->construirBaseCatalogo($empresa, $almacen);
+        $params = $base['params'];
         $condiciones = [];
 
         $artActual = trim((string) ($filtros['art_actual'] ?? ''));

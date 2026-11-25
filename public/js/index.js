@@ -611,6 +611,162 @@ function iniciarIndex(config = {}) {
         });
     }
 
+    // 6. Exportar tabla completa (o con filtros activos) y hora de exportación a Excel (.xlsx)
+    //    revisando primero el stock actualizado del almacén correspondiente.
+    const btnExportarExcel = document.getElementById('btn-exportar-excel');
+    if (btnExportarExcel) {
+        const CLAVES_FILTROS_EXCEL = ['disponible', 'stock', 'correo', 'catalogo', 'categoria', 'familia', 'tfa', 'orden'];
+
+        function ejecutarExportacionExcel(csrfToken, almacenCodigo, aplicarFiltros, urlActual, valorBusqueda) {
+            Swal.fire({
+                title: 'Generando Excel...',
+                html: 'Revisando el stock del almacén y preparando el archivo.<br><small style="color: #64748b;">Por favor espera un momento...</small>',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('almacen', almacenCodigo);
+            formData.append('formato', 'json');
+
+            if (aplicarFiltros) {
+                CLAVES_FILTROS_EXCEL.forEach((clave) => {
+                    const valor = urlActual.searchParams.get(clave);
+                    if (valor !== null && valor !== '') {
+                        formData.append(clave, valor);
+                    }
+                });
+
+                if (valorBusqueda !== '') {
+                    formData.append('q', valorBusqueda);
+                }
+            }
+
+            fetch('exportar_excel.php', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            })
+            .then(async (response) => {
+                const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
+
+                if (!response.ok || contentType.includes('application/json')) {
+                    let dataError = { error: 'No se pudo generar el archivo Excel.' };
+                    try {
+                        dataError = await response.json();
+                    } catch (_) {}
+                    const err = new Error(dataError.error || 'No se pudo generar el archivo Excel.');
+                    err.redirigir = dataError.redirigir || null;
+                    throw err;
+                }
+
+                const blob = await response.blob();
+                const disposition = response.headers.get('Content-Disposition') || '';
+                let nombreArchivo = 'reporte_stock.xlsx';
+                const matchNombre = disposition.match(/filename="?([^";]+)"?/i);
+                if (matchNombre && matchNombre[1]) {
+                    nombreArchivo = matchNombre[1].trim();
+                }
+
+                return { blob, nombreArchivo };
+            })
+            .then(({ blob, nombreArchivo }) => {
+                const urlDescarga = URL.createObjectURL(blob);
+                const enlace = document.createElement('a');
+                enlace.href = urlDescarga;
+                enlace.download = nombreArchivo;
+                document.body.appendChild(enlace);
+                enlace.click();
+                enlace.remove();
+                setTimeout(() => URL.revokeObjectURL(urlDescarga), 4000);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Excel generado correctamente!',
+                    confirmButtonColor: '#15803d',
+                    confirmButtonText: 'Aceptar'
+                }).then(() => {
+                    window.location.reload();
+                });
+            })
+            .catch((err) => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error al exportar',
+                    text: (err && err.message) || 'Ocurrió un error inesperado al exportar el reporte.',
+                    confirmButtonColor: '#dc2626',
+                    confirmButtonText: 'Entendido'
+                }).then(() => {
+                    if (err && err.redirigir) {
+                        window.location.href = err.redirigir;
+                    }
+                });
+            });
+        }
+
+        btnExportarExcel.addEventListener('click', function() {
+            const csrfToken = btnExportarExcel.dataset.csrf || '';
+            const almacenCodigo = btnExportarExcel.dataset.almacen || '';
+            const urlActual = new URL(window.location.href);
+            const valorBusqueda = inputArticulo
+                ? inputArticulo.value.trim()
+                : (urlActual.searchParams.get('q') || '').trim();
+
+            const hayFiltrosDetectados = valorBusqueda !== '' || CLAVES_FILTROS_EXCEL.some((clave) => {
+                const valor = urlActual.searchParams.get(clave);
+                return valor !== null && valor.trim() !== '';
+            });
+
+            if (hayFiltrosDetectados) {
+                Swal.fire({
+                    title: '¿Cómo deseas exportar a Excel?',
+                    text: 'Se detectaron filtros activos. Antes de generar el Excel se revisará el stock del almacén. ¿Deseas exportar solo con los filtros aplicados o exportar todos los registros?',
+                    icon: 'question',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonColor: '#15803d',
+                    denyButtonColor: '#2563eb',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: 'Con filtros aplicados',
+                    denyButtonText: 'Exportar todo',
+                    cancelButtonText: 'Cancelar',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        ejecutarExportacionExcel(csrfToken, almacenCodigo, true, urlActual, valorBusqueda);
+                    } else if (result.isDenied) {
+                        ejecutarExportacionExcel(csrfToken, almacenCodigo, false, urlActual, valorBusqueda);
+                    }
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: '¿Exportar tabla a Excel?',
+                text: 'Antes de generar el archivo Excel se revisará el stock actual del almacén y se exportarán todos los registros.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#15803d',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Sí, exportar',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true,
+                focusCancel: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    ejecutarExportacionExcel(csrfToken, almacenCodigo, false, urlActual, valorBusqueda);
+                }
+            });
+        });
+    }
+
     if (btnPantallaCompleta && panelTabla && tablaContenedor) {
         btnPantallaCompleta.addEventListener('click', function() {
             const estaActiva = panelTabla.classList.contains('tabla-pantalla-completa');

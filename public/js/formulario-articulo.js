@@ -146,8 +146,11 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
  * @param {string} almCodigo Código del almacén
  * @param {string} almNombre Nombre descriptivo del almacén
  */
-function mostrarModalCatalogo(almCodigo, almNombre) {
+function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
   if (typeof Swal === "undefined") return;
+
+  const etiquetaMostrar = (almEtiqueta || almCodigo || "").trim();
+  const prefijoAlmacen = etiquetaMostrar.includes(",") ? "Almacenes" : "Almacén";
 
   let paginaActual = 1;
   let porPaginaActual = 10;
@@ -159,7 +162,7 @@ function mostrarModalCatalogo(almCodigo, almNombre) {
   let itemsPaginaActual = [];
 
   Swal.fire({
-    title: `Catálogo de Artículos (Almacén ${escapeHtml(almCodigo)} - ${escapeHtml(almNombre)})`,
+    title: `Catálogo de Artículos (${prefijoAlmacen} ${escapeHtml(etiquetaMostrar)} - ${escapeHtml(almNombre)})`,
     html: `
             <div class="catalogo-modal">
                 <p class="catalogo-subtitulo">
@@ -486,13 +489,14 @@ function mostrarModalCatalogo(almCodigo, almNombre) {
 function iniciarFormularioArticulo(config) {
   const modo = config.modo || "crear";
   const almCodigo = config.almCodigo || "";
+  const almEtiqueta = config.almEtiqueta || almCodigo;
   const almNombre = config.almNombre || "";
   const artOriginal = config.artOriginal || "";
   const nombreOriginal = config.artNombre || "";
 
   // Si la página tiene botón para el modal de catálogo, vincular función global
   window.abrirModalCatalogo = function () {
-    mostrarModalCatalogo(almCodigo, almNombre);
+    mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta);
   };
 
   const form = document.querySelector(".formulario");

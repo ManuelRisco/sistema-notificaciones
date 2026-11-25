@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     value="<?= htmlspecialchars($usuarioInput, ENT_QUOTES, 'UTF-8') ?>"
                     required
                     autofocus
-                    placeholder="ADMINISTRA"
+                    placeholder="FRISCO"
                 >
             </div>
 

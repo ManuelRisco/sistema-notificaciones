@@ -325,6 +325,7 @@ document.addEventListener('DOMContentLoaded', function() {
     iniciarFormularioArticulo({
         modo: 'editar',
         almCodigo: <?= json_encode($almOriginal, JSON_UNESCAPED_UNICODE) ?>,
+        almEtiqueta: <?= json_encode(getEtiquetaAlmacenes($almOriginal), JSON_UNESCAPED_UNICODE) ?>,
         almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>,
         artOriginal: <?= json_encode($artOriginal, JSON_UNESCAPED_UNICODE) ?>,
         artNombre: <?= json_encode($artNombre, JSON_UNESCAPED_UNICODE) ?>

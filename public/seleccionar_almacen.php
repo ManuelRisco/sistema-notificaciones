@@ -87,9 +87,13 @@ if (isset($_GET['alm'])) {
 
                     <div class="tarjeta-almacen">
                         <div>
+                            <?php
+                            $etiquetaAlms = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
+                            $esCompuesto = function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo);
+                            ?>
                             <div class="tarjeta-almacen-header">
                                 <span class="badge badge-inactivo">
-                                    ALMACÉN <?= htmlspecialchars($almCodigo, ENT_QUOTES, 'UTF-8') ?>
+                                    <?= $esCompuesto ? 'ALMACENES' : 'ALMACÉN' ?> <?= htmlspecialchars($etiquetaAlms, ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             </div>
 
@@ -99,9 +103,6 @@ if (isset($_GET['alm'])) {
                             <div class="tarjeta-almacen-erp">
                                 <?= htmlspecialchars($info['nombre_erp'], ENT_QUOTES, 'UTF-8') ?>
                             </div>
-                            <p class="tarjeta-almacen-desc">
-                                <?= htmlspecialchars($info['descripcion'], ENT_QUOTES, 'UTF-8') ?>
-                            </p>
                         </div>
 
                         <div class="tarjeta-almacen-acciones">

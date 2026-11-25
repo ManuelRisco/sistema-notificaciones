@@ -137,6 +137,9 @@ if (!function_exists('formatearSalidaAlmacen')) {
     $nombreAlmacen = function_exists('getNombreAlmacen')
         ? getNombreAlmacen($almCodigo)
         : "Almacén {$almCodigo}";
+    $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes')
+        ? getEtiquetaAlmacenes($almCodigo)
+        : $almCodigo;
 
     $requiereDetalle =
         $articulosPendientes > 0
@@ -146,22 +149,22 @@ if (!function_exists('formatearSalidaAlmacen')) {
 
     if (!$requiereDetalle && !$mostrarDetalleCompleto) {
         if ($total === 0) {
-            return "[{$fechaHora}] {$prefijoModo}[{$almCodigo} - {$nombreAlmacen}] "
+            return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
                 . "OK: 0 articulos configurados. Sin alertas.";
         }
         if ($cantidadAlertasActivas > 0) {
-            return "[{$fechaHora}] {$prefijoModo}[{$almCodigo} - {$nombreAlmacen}] "
+            return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
                 . "{$total} articulos revisados. Alertas activas: {$cantidadAlertasActivas}. "
                 . "Sin nuevos correos pendientes.";
         }
-        return "[{$fechaHora}] {$prefijoModo}[{$almCodigo} - {$nombreAlmacen}] "
+        return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
             . "OK: {$total} articulos revisados. Stock suficiente. Sin alertas.";
     }
 
     $lineas = [];
     $lineas[] = "";
     $lineas[] = "========================================";
-    $lineas[] = " SISTEMA DE ALERTAS - " . strtoupper($nombreAlmacen) . " ({$almCodigo})";
+    $lineas[] = " SISTEMA DE ALERTAS - " . strtoupper($nombreAlmacen) . " ({$etiquetaAlmacenes})";
     $lineas[] = "========================================";
     if ($dbNombre !== '') {
         $lineas[] = "Base de datos: {$dbNombre}";

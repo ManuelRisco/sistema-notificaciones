@@ -255,7 +255,9 @@ $nombreBD = getDatabaseName();
 <main class="contenedor">
     <?php
     $tituloEncabezado = 'ALMACÉN - ' . strtoupper(getNombreAlmacen($almActivo));
-    $subtituloEncabezado = 'Sistema de Alertas y Monitoreo de Stock Mínimo';
+    $etiquetaAlmsActivo = getEtiquetaAlmacenes($almActivo);
+    $prefijoAlmsActivo = esAlmacenCompuesto($almActivo) ? 'Almacenes' : 'Almacén';
+    $subtituloEncabezado = "Sistema de Alertas y Monitoreo de Stock Mínimo · {$prefijoAlmsActivo}: {$etiquetaAlmsActivo}";
     ob_start();
     ?>
         <a href="seleccionar_almacen.php" class="btn btn-secundario" title="Cambiar de almacén">
@@ -344,6 +346,23 @@ $nombreBD = getDatabaseName();
                         Limpiar filtros
                     </a>
                     <?php if ($error === null || !empty($registros) || $hayFiltrosActivos): ?>
+                        <button
+                                type="button"
+                                id="btn-exportar-excel"
+                                class="btn btn-excel"
+                                data-csrf="<?= h(generarTokenCsrf()) ?>"
+                                data-almacen="<?= h($almActivo) ?>"
+                                title="Revisar stock del almacén y exportar todos los registros filtrados a Excel"
+                                aria-label="Exportar tabla a Excel"
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <path d="M12 18v-6"></path>
+                                <path d="M9 15l3 3 3-3"></path>
+                            </svg>
+                            Exportar Excel
+                        </button>
                         <button
                                 type="button"
                                 id="btn-pantalla-completa"

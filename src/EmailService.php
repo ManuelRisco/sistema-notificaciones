@@ -433,7 +433,9 @@ class EmailService
             : "{$cantidad} artículos requieren atención";
 
         $nombreAlmacenHtml = self::esc($nombreAlmacen);
-        $almCodigoHtml = self::esc($almCodigo);
+        $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
+        $prefijoAlmacen = (function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo)) ? 'Almacenes' : 'Almacén';
+        $almCodigoHtml = self::esc($etiquetaAlmacenes);
         $footerHtml = $this->construirFooterHtml();
 
         return "
@@ -467,7 +469,7 @@ class EmailService
             letter-spacing:0.02em;
             text-transform:uppercase;
         '>
-            Almacén: {$almCodigoHtml} - {$nombreAlmacenHtml}
+            {$prefijoAlmacen}: {$almCodigoHtml} - {$nombreAlmacenHtml}
         </div>
 
         <p style='
@@ -516,8 +518,11 @@ class EmailService
         array $lineasTexto,
         string $fecha
     ): string {
+        $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
+        $prefijoAlmacen = (function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo)) ? 'Almacenes' : 'Almacén';
+
         return
-            "ALERTA DE STOCK MÍNIMO - {$nombreAlmacen} (Almacén {$almCodigo})\n"
+            "ALERTA DE STOCK MÍNIMO - {$nombreAlmacen} ({$prefijoAlmacen} {$etiquetaAlmacenes})\n"
             . "====================================\n"
             . "Artículos que requieren atención: {$cantidad}\n"
             . "Fecha: {$fecha}\n"
