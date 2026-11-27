@@ -444,7 +444,6 @@ class ExcelExportService
         array $filasXml,
         array $merges
     ): string {
-        $filaCongelada = $filaHeader + 1;
         $autoFilterXml = "<autoFilter ref=\"A{$filaHeader}:{$ultimaColumna}{$ultimaFila}\"/>";
 
         $mergeXml = '';
@@ -461,10 +460,7 @@ class ExcelExportService
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . "<dimension ref=\"A1:{$ultimaColumna}{$ultimaFila}\"/>"
             . '<sheetViews>'
-            . '<sheetView tabSelected="1" workbookViewId="0">'
-            . "<pane ySplit=\"{$filaHeader}\" topLeftCell=\"A{$filaCongelada}\" activePane=\"bottomLeft\" state=\"frozen\"/>"
-            . "<selection pane=\"bottomLeft\" activeCell=\"A{$filaCongelada}\" sqref=\"A{$filaCongelada}\"/>"
-            . '</sheetView>'
+            . '<sheetView tabSelected="1" workbookViewId="0"/>'
             . '</sheetViews>'
             . '<sheetFormatPr defaultRowHeight="20"/>'
             . '<cols>' . implode('', $colsXml) . '</cols>'
