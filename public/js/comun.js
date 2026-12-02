@@ -168,3 +168,320 @@ function construirHtmlPaginacion(opts) {
         </div>
     `;
 }
+
+/**
+ * Formatea una cantidad numérica del desglose con 3 decimales y su unidad de medida.
+ *
+ * @param {number|string} valor
+ * @param {string} [unidad]
+ * @returns {string}
+ */
+function formatearNumeroDesglose(valor, unidad = '') {
+    const num = Number(valor) || 0;
+    const fmt = num.toLocaleString('en-US', {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3
+    });
+    return unidad ? `${fmt} ${unidad}` : fmt;
+}
+
+/**
+ * Resuelve el nombre descriptivo de un almacén desde el mapa devuelto por el backend.
+ *
+ * @param {string} codAlm
+ * @param {Object} [mapaNombres]
+ * @returns {string}
+ */
+function obtenerNombreAlmacenDesglose(codAlm, mapaNombres = {}) {
+    if (!mapaNombres || typeof mapaNombres !== 'object') return '';
+    const nombre = mapaNombres[codAlm];
+    return typeof nombre === 'string' ? nombre.trim() : '';
+}
+
+/**
+ * Renderiza la tabla HTML del desglose de artículos de una categoría dentro de un contenedor,
+ * aplicando filtro de texto y el filtro booleano soloConStock.
+ *
+ * @param {HTMLElement|null} contenedorLista
+ * @param {Object|null} datosDesglose
+ * @param {Object} [opciones]
+ * @param {string} [opciones.filtroTexto]
+ * @param {boolean} [opciones.soloConStock]
+ */
+function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opciones = {}) {
+    if (!contenedorLista || !datosDesglose) return;
+
+    const almacenesLista = Array.isArray(datosDesglose.almacenes) ? datosDesglose.almacenes : [];
+    const mapaNombres = (datosDesglose.almacenes_nombres && typeof datosDesglose.almacenes_nombres === 'object')
+        ? datosDesglose.almacenes_nombres
+        : {};
+    const articulosTodos = Array.isArray(datosDesglose.articulos) ? datosDesglose.articulos : [];
+    const soloConStock = Boolean(opciones.soloConStock);
+    const termino = String(opciones.filtroTexto || '').trim().toLowerCase();
+
+    const filtrados = articulosTodos.filter((art) => {
+        if (soloConStock && (Number(art.stock_actual) || 0) <= 0) {
+            return false;
+        }
+        if (termino !== '') {
+            const cod = String(art.codigo || '').toLowerCase();
+            const nom = String(art.nombre || '').toLowerCase();
+            return cod.includes(termino) || nom.includes(termino);
+        }
+        return true;
+    });
+
+    if (filtrados.length === 0) {
+        const msg = (soloConStock || termino !== '')
+            ? 'No se encontraron artículos que coincidan con el filtro aplicado.'
+            : 'No hay artículos con movimientos registrados en esta categoría.';
+        contenedorLista.innerHTML = `<div class="catalogo-vacio">${msg}</div>`;
+        return;
+    }
+
+    const totalesPorAlm = {};
+    almacenesLista.forEach((a) => {
+        totalesPorAlm[a] = 0;
+    });
+    let sumaTotalVisible = 0;
+    const unidadesSet = new Set();
+
+    let filasHtml = '';
+    filtrados.forEach((art) => {
+        const ume = String(art.unidad_medida || '');
+        if (ume) unidadesSet.add(ume);
+
+        const stockTotalArt = Number(art.stock_actual) || 0;
+        sumaTotalVisible += stockTotalArt;
+
+        let celdasAlmHtml = '';
+        almacenesLista.forEach((codAlm) => {
+            const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
+            const valAlm = infoAlm ? (Number(infoAlm.valor) || 0) : 0;
+            const txtAlm = infoAlm && infoAlm.formateado
+                ? infoAlm.formateado
+                : formatearNumeroDesglose(valAlm, ume);
+            totalesPorAlm[codAlm] += valAlm;
+            const claseCero = valAlm <= 0 ? ' desglose-valor-cero' : '';
+            celdasAlmHtml += `<td class="desglose-col-num${claseCero}">${escapeHtml(txtAlm)}</td>`;
+        });
+
+        const txtTotalArt = art.stock_formateado || formatearNumeroDesglose(stockTotalArt, ume);
+        const claseCeroTot = stockTotalArt <= 0 ? ' desglose-valor-cero' : '';
+
+        filasHtml += `
+            <tr class="fila-catalogo-modal">
+                <td class="catalogo-celda-codigo">${escapeHtml(art.codigo)}</td>
+                <td class="catalogo-celda-nombre">${escapeHtml(art.nombre)}</td>
+                ${celdasAlmHtml}
+                <td class="desglose-col-num desglose-col-total${claseCeroTot}">${escapeHtml(txtTotalArt)}</td>
+            </tr>
+        `;
+    });
+
+    const unidadFooter = unidadesSet.size === 1
+        ? Array.from(unidadesSet)[0]
+        : (datosDesglose.unidad_medida && datosDesglose.unidad_medida !== 'MIX' ? datosDesglose.unidad_medida : '');
+
+    const thAlmacenesHtml = almacenesLista
+        .map((codAlm) => {
+            const nombreAlm = obtenerNombreAlmacenDesglose(codAlm, mapaNombres);
+            if (!nombreAlm) {
+                return `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`;
+            }
+            return `<th class="desglose-col-num desglose-th-almacen" title="Stock ${escapeHtml(nombreAlm)} (${escapeHtml(codAlm)})">`
+                + `<span class="desglose-th-alm-nombre">${escapeHtml(nombreAlm)}</span>`
+                + `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>`
+                + `</th>`;
+        })
+        .join('');
+
+    const tdTotalesAlmHtml = almacenesLista
+        .map((codAlm) => `<td class="desglose-col-num">${escapeHtml(formatearNumeroDesglose(totalesPorAlm[codAlm], unidadFooter))}</td>`)
+        .join('');
+
+    const etiquetaTotalVisibles = filtrados.length === 1
+        ? '1 artículo'
+        : `${filtrados.length} artículos`;
+
+    contenedorLista.innerHTML = `
+        <table class="catalogo-tabla desglose-tabla">
+            <thead>
+                <tr>
+                    <th class="catalogo-th-codigo">Código</th>
+                    <th>Artículo</th>
+                    ${thAlmacenesHtml}
+                    <th class="desglose-col-num">Stock Total</th>
+                </tr>
+            </thead>
+            <tbody>${filasHtml}</tbody>
+            <tfoot>
+                <tr class="desglose-footer-total">
+                    <td colspan="2">TOTAL (${escapeHtml(etiquetaTotalVisibles)})</td>
+                    ${tdTotalesAlmHtml}
+                    <td class="desglose-col-num">${escapeHtml(formatearNumeroDesglose(sumaTotalVisible, unidadFooter))}</td>
+                </tr>
+            </tfoot>
+        </table>
+    `;
+}
+
+/**
+ * Construye el HTML base del panel de desglose (buscador, filtro "Solo con stock" y contenedor de tabla).
+ *
+ * @param {string} prefijoId Prefijo único para los IDs de controles del panel
+ * @param {string} [textoInicial] Texto opcional inicial dentro del contenedor de tabla
+ * @returns {string}
+ */
+function construirHtmlPanelDesglose(prefijoId, textoInicial = '') {
+    const prefijo = escapeHtml(prefijoId);
+    const contenidoInicial = textoInicial
+        ? `<div class="catalogo-cargando">${escapeHtml(textoInicial)}</div>`
+        : '';
+
+    return `
+        <div class="catalogo-controles">
+            <input type="search" id="${prefijo}-buscador" class="swal2-input catalogo-buscador" placeholder="Buscar artículo por código o nombre..." autocomplete="off">
+            <button type="button" id="${prefijo}-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false" title="Mostrar únicamente artículos con stock físico mayor a cero">
+                Solo con stock
+            </button>
+        </div>
+        <div id="${prefijo}-lista" class="catalogo-lista">${contenidoInicial}</div>
+    `;
+}
+
+/**
+ * Inicializa el controlador reutilizable del panel de desglose de artículos por categoría.
+ * Gestiona eventos de búsqueda, toggle "Solo con stock", peticiones fetch y cancelación.
+ *
+ * @param {string} prefijoId Prefijo usado en construirHtmlPanelDesglose()
+ * @param {Object} [opciones]
+ * @param {boolean} [opciones.usarCache] Si true, memoriza resultados por código mientras viva la instancia
+ * @returns {{ cargar: function(string, string): void, cancelar: function(): void }}
+ */
+function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
+    const buscadorEl = document.getElementById(`${prefijoId}-buscador`);
+    const btnSoloStockEl = document.getElementById(`${prefijoId}-solo-stock`);
+    const listaEl = document.getElementById(`${prefijoId}-lista`);
+    const cache = opciones.usarCache ? new Map() : null;
+
+    let datosActuales = null;
+    let soloConStock = false;
+    let abortController = null;
+
+    function renderizar() {
+        if (!datosActuales || !listaEl) return;
+        renderizarTablaDesgloseArticulos(listaEl, datosActuales, {
+            filtroTexto: buscadorEl ? buscadorEl.value : '',
+            soloConStock
+        });
+    }
+
+    function reiniciarControles() {
+        datosActuales = null;
+        soloConStock = false;
+        if (buscadorEl) {
+            buscadorEl.value = '';
+        }
+        if (btnSoloStockEl) {
+            btnSoloStockEl.classList.remove('activo');
+            btnSoloStockEl.setAttribute('aria-pressed', 'false');
+            btnSoloStockEl.textContent = 'Solo con stock';
+        }
+    }
+
+    if (buscadorEl) {
+        buscadorEl.addEventListener('input', renderizar);
+        buscadorEl.addEventListener('search', renderizar);
+    }
+
+    if (btnSoloStockEl) {
+        btnSoloStockEl.addEventListener('click', function() {
+            soloConStock = !soloConStock;
+            btnSoloStockEl.classList.toggle('activo', soloConStock);
+            btnSoloStockEl.setAttribute('aria-pressed', soloConStock ? 'true' : 'false');
+            btnSoloStockEl.textContent = soloConStock ? '✓ Solo con stock' : 'Solo con stock';
+            renderizar();
+        });
+    }
+
+    function cancelar() {
+        if (abortController) {
+            abortController.abort();
+            abortController = null;
+        }
+    }
+
+    function cargar(linCodigo, almCodigo) {
+        const codigo = String(linCodigo || '').trim();
+        if (!codigo) return;
+
+        cancelar();
+        reiniciarControles();
+
+        if (cache && cache.has(codigo)) {
+            datosActuales = cache.get(codigo);
+            renderizar();
+            if (buscadorEl) {
+                setTimeout(() => buscadorEl.focus(), 60);
+            }
+            return;
+        }
+
+        if (listaEl) {
+            listaEl.innerHTML = '<div class="catalogo-cargando">Cargando artículos de la categoría...</div>';
+        }
+
+        const controller = new AbortController();
+        abortController = controller;
+
+        const params = new URLSearchParams({
+            desglose: '1',
+            alm: String(almCodigo || ''),
+            codigo
+        });
+
+        fetch(`consultar_articulo.php?${params.toString()}`, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            signal: controller.signal
+        })
+        .then(async (res) => {
+            const data = await res.json();
+            if (!res.ok || !data || !data.exito) {
+                throw new Error((data && data.error) || 'No se pudo cargar el desglose de artículos.');
+            }
+            return data;
+        })
+        .then((data) => {
+            if (controller.signal.aborted) return;
+            if (abortController === controller) {
+                abortController = null;
+            }
+            if (cache) {
+                cache.set(codigo, data);
+            }
+            datosActuales = data;
+            renderizar();
+            if (buscadorEl) {
+                setTimeout(() => buscadorEl.focus(), 60);
+            }
+        })
+        .catch((err) => {
+            if (err && err.name === 'AbortError') return;
+            if (abortController === controller) {
+                abortController = null;
+            }
+            if (listaEl) {
+                listaEl.innerHTML = `<div class="catalogo-error">Error: ${escapeHtml((err && err.message) || 'No se pudo cargar el desglose.')}</div>`;
+            }
+        });
+    }
+
+    return {
+        cargar,
+        cancelar
+    };
+}

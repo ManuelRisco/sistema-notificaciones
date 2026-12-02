@@ -279,14 +279,14 @@ body.tabla-fullscreen-abierta {
     pointer-events: none;
 }
 
-table {
+.tabla-contenedor table {
     width: 100%;
     border-spacing: 0;
     text-align: left;
     table-layout: auto;
 }
 
-th {
+.tabla-contenedor th {
     background: #1f2229;
     color: #f8fafc;
     font-size: 14px;
@@ -303,7 +303,7 @@ th {
     text-align: center;
 }
 
-td {
+.tabla-contenedor td {
     padding: 18px 18px;
     font-size: 14px;
     line-height: 1.35;
@@ -315,13 +315,13 @@ td {
 }
 
 /* Columna 1 (Artículo): Permite que el nombre largo quiebre línea */
-td:first-child {
+.tabla-contenedor td:first-child {
     white-space: normal;
     min-width: 170px;
     max-width: 220px;
 }
 
-td:first-child strong {
+.tabla-contenedor td:first-child strong {
     display: block;
     font-size: 13.5px;
     line-height: 1.25;
@@ -329,23 +329,27 @@ td:first-child strong {
 }
 
 /* Alineación numérica de Stock físico y Stock mínimo */
-th:nth-child(5), td:nth-child(5),
-th:nth-child(6), td:nth-child(6) {
+.tabla-contenedor th.col-numerica,
+.tabla-contenedor td.col-numerica {
     text-align: right;
     font-variant-numeric: tabular-nums;
     padding-right: 12px;
 }
 
-th:last-child,
-td:last-child {
+.celda-desglose {
+    text-align: center;
+}
+
+.tabla-contenedor th:last-child,
+.tabla-contenedor td:last-child {
     border-right: none;
 }
 
-tbody tr:last-child td {
+.tabla-contenedor tbody tr:last-child td {
     border-bottom: none;
 }
 
-tbody tr:hover {
+.tabla-contenedor tbody tr:hover {
     background-color: var(--color-fondo);
 }
 
@@ -528,30 +532,30 @@ tbody tr:hover {
    6. REGISTROS DESHABILITADOS / BORRADO LÓGICO
    ========================================================================== */
 
-tbody tr.fila-inactiva td {
+.tabla-contenedor tbody tr.fila-inactiva td {
     color: var(--color-secundario);
     border-bottom-color: #d3d3d3;
 }
 
-tbody tr.fila-inactiva td strong {
+.tabla-contenedor tbody tr.fila-inactiva td strong {
     color: var(--color-texto-secundario);
 }
 
-tbody tr.fila-inactiva .articulo-titulo {
+.tabla-contenedor tbody tr.fila-inactiva .articulo-titulo {
     color: var(--color-secundario);
 }
 
-tbody tr.fila-inactiva .badge {
+.tabla-contenedor tbody tr.fila-inactiva .badge {
     filter: none;
     opacity: 1;
 }
 
-tbody tr.fila-inactiva .acciones-celda .btn {
+.tabla-contenedor tbody tr.fila-inactiva .acciones-celda .btn {
     filter: none;
     opacity: 1;
 }
 
-tbody tr.fila-inactiva:hover td {
+.tabla-contenedor tbody tr.fila-inactiva:hover td {
     background-color: var(--color-fondo);
 }
 

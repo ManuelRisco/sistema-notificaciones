@@ -38,10 +38,17 @@ try {
         || $artCodigo === ''
         || $almCodigo === ''
         || strlen($empCodigo) > 3
-        || strlen($artCodigo) > 30
         || strlen($almCodigo) > 3
         || !esAlmacenSoportado($almCodigo)
     ) {
+        throw new RuntimeException(
+            'La identificación del registro no es válida.'
+        );
+    }
+
+    $esPorCategoria = esMonitoreoPorCategoria($almCodigo);
+    $maxLenCodigo = $esPorCategoria ? 3 : 30;
+    if (strlen($artCodigo) > $maxLenCodigo) {
         throw new RuntimeException(
             'La identificación del registro no es válida.'
         );
@@ -53,11 +60,18 @@ try {
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
 
-    // 4.1 Si la acción es reactivar, verificar que el artículo exista en el catálogo maestro
-    if ($accion === 'reactivar' && !$repositorio->existeArticulo($empCodigo, $artCodigo)) {
-        throw new RuntimeException(
-            "No se puede reactivar la alerta porque el artículo '{$artCodigo}' no existe en el catálogo maestro. Puede editarlo para asignarle un código válido."
-        );
+    // 4.1 Si la acción es reactivar, verificar que el artículo o categoría exista en el catálogo maestro
+    if ($accion === 'reactivar') {
+        if ($esPorCategoria && !$repositorio->existeCategoria($artCodigo)) {
+            throw new RuntimeException(
+                "No se puede reactivar la alerta porque la categoría '{$artCodigo}' no existe en el catálogo maestro (mae_linea). Puede editarla para asignarle una categoría válida."
+            );
+        }
+        if (!$esPorCategoria && !$repositorio->existeArticulo($empCodigo, $artCodigo)) {
+            throw new RuntimeException(
+                "No se puede reactivar la alerta porque el artículo '{$artCodigo}' no existe en el catálogo maestro. Puede editarlo para asignarle un código válido."
+            );
+        }
     }
 
     // 5. Borrado Lógico: en lugar de DELETE físico, actualizamos "disponible".
@@ -79,9 +93,11 @@ try {
         );
     }
 
-    // Obtener nombre del artículo si no se envió desde el formulario
+    // Obtener nombre del artículo o categoría si no se envió desde el formulario
     if ($artNombre === '' && $artCodigo !== '') {
-        $artNombre = $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
+        $artNombre = $esPorCategoria
+            ? $repositorio->obtenerNombreCategoria($artCodigo)
+            : $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
     }
 
     $actualizado = true;
@@ -101,6 +117,7 @@ $esAjax = esSolicitudAjax();
 
 if ($actualizado) {
     $detalleArticulo = $artNombre !== '' ? " ({$artNombre})" : '';
+    $etiquetaObjeto = (!empty($esPorCategoria)) ? 'de la categoría' : 'del artículo';
 
     if ($esAjax) {
         header('Content-Type: application/json; charset=utf-8');
@@ -110,8 +127,8 @@ if ($actualizado) {
             'art_codigo' => $artCodigo,
             'art_nombre' => $artNombre,
             'mensaje' => ($accion === 'reactivar')
-                ? "Configuración del artículo {$artCodigo}{$detalleArticulo} reactivada exitosamente."
-                : "Configuración del artículo {$artCodigo}{$detalleArticulo} desactivada exitosamente."
+                ? "Configuración {$etiquetaObjeto} {$artCodigo}{$detalleArticulo} reactivada exitosamente."
+                : "Configuración {$etiquetaObjeto} {$artCodigo}{$detalleArticulo} desactivada exitosamente."
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }

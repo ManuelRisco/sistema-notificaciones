@@ -10,17 +10,66 @@ function getAlmacenesSoportados(): array
     return [
         '003' => [
             'codigo' => '003',
+            'modo_monitoreo' => 'articulo',
             'almacenes_consulta' => ['003'],
+            'almacenes_nombres' => [
+                '003' => 'Tintas, Solventes y Adhesivos',
+            ],
             'nombre' => 'Tintas y Solventes',
             'nombre_erp' => 'ALMACEN TINTAS SOLVENTES Y ADHESIVOS'
         ],
         '001' => [
             'codigo' => '001',
+            'modo_monitoreo' => 'categoria',
             'almacenes_consulta' => ['001', '208', '209'],
+            'almacenes_nombres' => [
+                '001' => 'Almacén Verde MP',
+                '208' => 'Depósito Temporal Callao',
+                '209' => 'Almacén Nuevo',
+            ],
             'nombre' => 'Materia Prima',
-            'nombre_erp' => 'ALMACEN VERDE MP · DEPOSITO TEMPORAL CALLAO · ALMACEN NUEVO'
+            'nombre_erp' => 'ALMACEN VERDE MP | DEPOSITO TEMPORAL CALLAO | ALMACEN NUEVO'
         ]
     ];
+}
+
+/**
+ * Retorna el modo de monitoreo configurado para un almacén ('articulo' o 'categoria').
+ */
+function getModoMonitoreoAlmacen(string $almCodigo): string
+{
+    $codigo = trim($almCodigo);
+    $alms = getAlmacenesSoportados();
+    $modo = $alms[$codigo]['modo_monitoreo'] ?? 'articulo';
+
+    return $modo === 'categoria' ? 'categoria' : 'articulo';
+}
+
+/**
+ * Indica si el almacén monitorea el stock agrupado por categoría (mae_linea).
+ */
+function esMonitoreoPorCategoria(string $almCodigo): bool
+{
+    return getModoMonitoreoAlmacen($almCodigo) === 'categoria';
+}
+
+/**
+ * Retorna la lista de códigos de almacén soportados que operan bajo un modo dado ('articulo' o 'categoria').
+ *
+ * @return string[]
+ */
+function getAlmacenesPorModo(string $modo): array
+{
+    $modoNormalizado = $modo === 'categoria' ? 'categoria' : 'articulo';
+    $resultado = [];
+
+    foreach (getAlmacenesSoportados() as $codigo => $info) {
+        if (getModoMonitoreoAlmacen((string) $codigo) === $modoNormalizado) {
+            $resultado[] = (string) $codigo;
+        }
+    }
+
+    return $resultado;
 }
 
 /**
@@ -63,6 +112,28 @@ function getEtiquetaAlmacenes(string $almCodigo): string
     }
 
     return implode(', ', $codigos);
+}
+
+/**
+ * Retorna un mapa código => nombre descriptivo de cada almacén físico consultado.
+ *
+ * @return array<string, string>
+ */
+function getNombresAlmacenesConsulta(string $almCodigo): array
+{
+    $codigo = trim($almCodigo);
+    $alms = getAlmacenesSoportados();
+    $nombresConfig = (isset($alms[$codigo]['almacenes_nombres']) && is_array($alms[$codigo]['almacenes_nombres']))
+        ? $alms[$codigo]['almacenes_nombres']
+        : [];
+
+    $mapa = [];
+    foreach (getAlmacenesConsulta($codigo) as $cod) {
+        $nombre = isset($nombresConfig[$cod]) ? trim((string) $nombresConfig[$cod]) : '';
+        $mapa[$cod] = $nombre !== '' ? $nombre : "Almacén {$cod}";
+    }
+
+    return $mapa;
 }
 
 /**

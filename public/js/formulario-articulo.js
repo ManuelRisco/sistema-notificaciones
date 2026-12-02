@@ -12,6 +12,9 @@ let consultaArticuloAbortController = null;
 function renderInfoArticulo(data, opciones = {}) {
   const infoContainer = document.getElementById("info_articulo");
   const sufijoUme = document.getElementById("sufijo-unidad-minimo");
+  const esPorCategoria = Boolean(
+    opciones.esPorCategoria || (data && data.modo_monitoreo === "categoria"),
+  );
 
   const inputCat = document.getElementById("art_categoria");
   const inputFam = document.getElementById("art_familia");
@@ -27,10 +30,13 @@ function renderInfoArticulo(data, opciones = {}) {
   }
 
   if (!data.encontrado) {
+    const msgNoEncontrado = esPorCategoria
+      ? "Esta categoría no existe en el catálogo maestro (mae_linea)."
+      : "Este artículo no existe en el catálogo maestro.";
     infoContainer.innerHTML =
       '<span class="badge badge-alerta badge-sm">No encontrado</span>' +
       (opciones.modo === "editar"
-        ? ' <span class="alerta-articulo-error">Este artículo no existe en el catálogo maestro.</span>'
+        ? ` <span class="alerta-articulo-error">${msgNoEncontrado}</span>`
         : "");
     if (sufijoUme) sufijoUme.textContent = "";
     if (inputCat) inputCat.value = "";
@@ -52,7 +58,11 @@ function renderInfoArticulo(data, opciones = {}) {
     (data.stock_actual !== null && data.stock_actual !== undefined
       ? `${data.stock_actual} ${data.unidad_medida || ""}`
       : "0.000");
-  const stockHtml = `<span class="articulo-stock-tag">Stock real: <strong>${escapeHtml(stockTexto)}</strong></span>`;
+  const cantArticulos = Number(data.cant_articulos) || 0;
+  const sufijoCant = esPorCategoria
+    ? ` (${cantArticulos} ${cantArticulos === 1 ? "artículo" : "artículos"})`
+    : "";
+  const stockHtml = `<span class="articulo-stock-tag">Stock real: <strong>${escapeHtml(stockTexto)}</strong>${escapeHtml(sufijoCant)}</span>`;
 
   let estadoBadge = "";
   if (
@@ -64,13 +74,16 @@ function renderInfoArticulo(data, opciones = {}) {
       '<span class="badge badge-activo badge-sm">En uso actualmente</span>';
   } else if (data.registrado) {
     if (data.disponible === 1) {
-      estadoBadge =
-        '<span class="badge badge-alerta badge-sm">Ya está registrado</span>';
+      estadoBadge = `<span class="badge badge-alerta badge-sm">${esPorCategoria ? "Ya está registrada" : "Ya está registrado"}</span>`;
     } else {
       const txt =
         opciones.modo === "crear"
-          ? "Inactivo (se reactivará)"
-          : "Ya registrado (Inactivo)";
+          ? esPorCategoria
+            ? "Inactiva (se reactivará)"
+            : "Inactivo (se reactivará)"
+          : esPorCategoria
+            ? "Ya registrada (Inactiva)"
+            : "Ya registrado (Inactivo)";
       estadoBadge = `<span class="badge badge-inactivo badge-sm">${txt}</span>`;
     }
   }
@@ -85,15 +98,16 @@ function renderInfoArticulo(data, opciones = {}) {
 }
 
 /**
- * Consulta un artículo al backend (consultar_articulo.php) y actualiza la vista.
+ * Consulta un artículo o categoría al backend (consultar_articulo.php) y actualiza la vista.
  *
- * @param {string} codigo Código de artículo
+ * @param {string} codigo Código de artículo o categoría
  * @param {string} almCodigo Código del almacén activo
  * @param {Object} [opciones]
  * @returns {Promise<Object|null>}
  */
 function consultarArticulo(codigo, almCodigo, opciones = {}) {
   codigo = (codigo || "").trim();
+  const esPorCategoria = Boolean(opciones.esPorCategoria);
   const infoContainer = document.getElementById("info_articulo");
   const artInput = document.getElementById("art_codigo");
 
@@ -108,8 +122,7 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
   }
 
   if (infoContainer) {
-    infoContainer.innerHTML =
-      '<span class="texto-buscando">Buscando artículo...</span>';
+    infoContainer.innerHTML = `<span class="texto-buscando">${esPorCategoria ? "Buscando categoría..." : "Buscando artículo..."}</span>`;
   }
 
   if (consultaArticuloAbortController) {
@@ -146,11 +159,24 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
  * @param {string} almCodigo Código del almacén
  * @param {string} almNombre Nombre descriptivo del almacén
  */
-function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
+function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCategoria = false) {
   if (typeof Swal === "undefined") return;
 
   const etiquetaMostrar = (almEtiqueta || almCodigo || "").trim();
   const prefijoAlmacen = etiquetaMostrar.includes(",") ? "Almacenes" : "Almacén";
+  const tituloCatalogo = esPorCategoria ? "Catálogo de Categorías" : "Catálogo de Artículos";
+  const subtituloCatalogo = esPorCategoria
+    ? "Buscar categoría por código o nombre"
+    : "Buscar artículo por código o nombre";
+  const placeholderCatalogo = esPorCategoria
+    ? "044 | MB COLORES"
+    : "020100149 | AMARILLO HUEVO";
+  const titleSoloStock = esPorCategoria
+    ? "Mostrar únicamente categorías con stock físico mayor a cero"
+    : "Mostrar únicamente artículos con stock físico mayor a cero";
+  const textoCargando = esPorCategoria
+    ? "Cargando categorías..."
+    : "Cargando artículos...";
 
   let paginaActual = 1;
   let porPaginaActual = 10;
@@ -159,35 +185,56 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
   let busquedaConsultada = "";
   let timerBusqueda = null;
   let abortController = null;
+  let controladorDesglose = null;
   let itemsPaginaActual = [];
 
+  const htmlVistaDesglose = esPorCategoria
+    ? `
+            <div id="swal-vista-desglose" class="catalogo-desglose-vista" style="display: none;">
+                <div class="catalogo-desglose-barra-top">
+                    <div class="catalogo-desglose-barra-izq">
+                        <button type="button" id="swal-cat-desglose-volver" class="btn btn-secundario btn-desglose-volver">
+                            ← Volver al catálogo
+                        </button>
+                        <div id="swal-cat-desglose-titulo" class="catalogo-desglose-titulo"></div>
+                    </div>
+                    <div id="swal-cat-desglose-accion"></div>
+                </div>
+                ${construirHtmlPanelDesglose("swal-cat-desglose")}
+            </div>
+        `
+    : "";
+
   Swal.fire({
-    title: `Catálogo de Artículos (${prefijoAlmacen} ${escapeHtml(etiquetaMostrar)} - ${escapeHtml(almNombre)})`,
+    title: `${tituloCatalogo} (${prefijoAlmacen} ${escapeHtml(etiquetaMostrar)} - ${escapeHtml(almNombre)})`,
     html: `
             <div class="catalogo-modal">
-                <p class="catalogo-subtitulo">
-                    Buscar artículo por código o nombre
-                </p>
-                <div class="catalogo-controles">
-                    <input type="search" id="swal-buscador-catalogo" class="swal2-input catalogo-buscador" placeholder="020100149 | AMARILLO HUEVO" autocomplete="off">
-                    <button type="button" id="swal-btn-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false" title="Mostrar únicamente artículos con stock físico mayor a cero">
-                        Solo con stock
-                    </button>
-                    <div class="catalogo-orden">
-                        <label for="swal-orden-stock" class="catalogo-orden-label">Ordenar:</label>
-                        <select id="swal-orden-stock" class="catalogo-orden-select">
-                            <option value="defecto">Por defecto (Código)</option>
-                            <option value="desc">Stock: mayor a menor (↓)</option>
-                            <option value="asc">Stock: menor a mayor (↑)</option>
-                        </select>
+                <div id="swal-vista-catalogo">
+                    <p class="catalogo-subtitulo">
+                        ${subtituloCatalogo}
+                    </p>
+                    <div class="catalogo-controles">
+                        <input type="search" id="swal-buscador-catalogo" class="swal2-input catalogo-buscador" placeholder="${placeholderCatalogo}" autocomplete="off">
+                        <button type="button" id="swal-btn-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false" title="${titleSoloStock}">
+                            Solo con stock
+                        </button>
+                        <div class="catalogo-orden">
+                            <label for="swal-orden-stock" class="catalogo-orden-label">Ordenar:</label>
+                            <select id="swal-orden-stock" class="catalogo-orden-select">
+                                <option value="defecto">Por defecto (Código)</option>
+                                <option value="desc">Stock: mayor a menor (↓)</option>
+                                <option value="asc">Stock: menor a mayor (↑)</option>
+                            </select>
+                        </div>
                     </div>
-                </div>
-                <div id="swal-lista-catalogo" class="catalogo-lista">
-                    <div class="catalogo-cargando">
-                        Cargando artículos...
+                    <div id="swal-lista-catalogo" class="catalogo-lista">
+                        <div class="catalogo-cargando">
+                            ${textoCargando}
+                        </div>
                     </div>
+                    <div id="swal-paginacion-catalogo"></div>
                 </div>
-                <div id="swal-paginacion-catalogo"></div>
+                ${htmlVistaDesglose}
             </div>
         `,
     width: "min(1160px, 96vw)",
@@ -200,22 +247,38 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
         abortController.abort();
         abortController = null;
       }
+      if (controladorDesglose) {
+        controladorDesglose.cancelar();
+        controladorDesglose = null;
+      }
     },
     didOpen: () => {
+      const vistaCatalogo = document.getElementById("swal-vista-catalogo");
+      const vistaDesglose = document.getElementById("swal-vista-desglose");
       const buscador = document.getElementById("swal-buscador-catalogo");
       const btnSoloStock = document.getElementById("swal-btn-solo-stock");
       const lista = document.getElementById("swal-lista-catalogo");
       const paginacionContenedor = document.getElementById("swal-paginacion-catalogo");
       const selectorOrden = document.getElementById("swal-orden-stock");
+      const btnVolverDesglose = document.getElementById("swal-cat-desglose-volver");
+      const desgloseTituloEl = document.getElementById("swal-cat-desglose-titulo");
+      const desgloseAccionEl = document.getElementById("swal-cat-desglose-accion");
+      controladorDesglose = esPorCategoria
+        ? crearControladorDesgloseCategoria("swal-cat-desglose", { usarCache: true })
+        : null;
 
       function renderizarTabla(items) {
         itemsPaginaActual = Array.isArray(items) ? items : [];
 
         if (itemsPaginaActual.length === 0) {
           const tieneFiltros = soloConStock || (buscador && buscador.value.trim() !== "");
-          const mensajeVacio = tieneFiltros
-            ? "No se encontraron artículos que coincidan con los filtros aplicados."
-            : "No hay artículos pendientes de configurar en este almacén.";
+          const mensajeVacio = esPorCategoria
+            ? (tieneFiltros
+                ? "No se encontraron categorías que coincidan con los filtros aplicados."
+                : "No hay categorías pendientes de configurar en este almacén.")
+            : (tieneFiltros
+                ? "No se encontraron artículos que coincidan con los filtros aplicados."
+                : "No hay artículos pendientes de configurar en este almacén.");
           lista.innerHTML = `<div class="catalogo-vacio">${mensajeVacio}</div>`;
           return;
         }
@@ -224,13 +287,17 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
           document.getElementById("art_codigo")?.value || ""
         ).trim();
 
+        const thColumnaIntermedia = esPorCategoria
+          ? '<th class="catalogo-th-articulos">Artículos</th>'
+          : '<th class="catalogo-th-clasificacion">Clasificación</th>';
+
         let html = '<table class="catalogo-tabla">';
         html += `
                     <thead>
                         <tr>
                             <th class="catalogo-th-codigo">Código</th>
-                            <th>Artículo</th>
-                            <th class="catalogo-th-clasificacion">Clasificación</th>
+                            <th>${esPorCategoria ? "Categoría" : "Artículo"}</th>
+                            ${thColumnaIntermedia}
                             <th class="catalogo-th-stock">
                                 <span class="catalogo-th-stock-wrap">
                                     <span>Stock real</span>
@@ -251,6 +318,19 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
           const esEnUso =
             codigoActualEnFormulario !== "" &&
             art.codigo === codigoActualEnFormulario;
+          const cantArt = Number(art.cant_articulos) || 0;
+          const celdaIntermedia = esPorCategoria
+            ? (cantArt > 0
+                ? `<button type="button" class="btn btn-desglose js-ver-desglose-catalogo" data-codigo="${escapeHtml(art.codigo)}" data-nombre="${escapeHtml(art.nombre)}" title="Ver los ${cantArt} ${cantArt === 1 ? "artículo" : "artículos"} incluidos en esta categoría">Ver artículos (${cantArt})</button>`
+                : '<span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>')
+            : `<div class="catalogo-meta">
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Categoría:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.categoria || "—")}</strong></div>
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Familia:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.fam_nombre || "—")}</strong></div>
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Tipo fam:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.tfa_nombre || "—")}</strong></div>
+               </div>`;
+          const claseCeldaIntermedia = esPorCategoria
+            ? "catalogo-celda-articulos"
+            : "catalogo-celda-clasificacion";
 
           html += `
                         <tr class="fila-catalogo-modal">
@@ -260,12 +340,8 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
                             <td class="catalogo-celda-nombre">
                                 ${escapeHtml(art.nombre)}
                             </td>
-                            <td class="catalogo-celda-clasificacion">
-                                <div class="catalogo-meta">
-                                    <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Categoría:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.categoria || "—")}</strong></div>
-                                    <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Familia:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.fam_nombre || "—")}</strong></div>
-                                    <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Tipo fam:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.tfa_nombre || "—")}</strong></div>
-                                </div>
+                            <td class="${claseCeldaIntermedia}">
+                                ${celdaIntermedia}
                             </td>
                             <td class="catalogo-celda-stock">
                                 <span class="articulo-stock-tag">
@@ -287,6 +363,65 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
         lista.innerHTML = html;
       }
 
+      function seleccionarElementoCatalogo(cod) {
+        if (!cod) return;
+        const inp = document.getElementById("art_codigo");
+        const artObj = itemsPaginaActual.find((x) => x.codigo === cod) || null;
+        if (artObj) {
+          const inputCat = document.getElementById("art_categoria");
+          const inputFam = document.getElementById("art_familia");
+          const inputTfa = document.getElementById("art_tipo_familia");
+          if (inputCat) inputCat.value = artObj.categoria || "";
+          if (inputFam) inputFam.value = artObj.fam_nombre || "";
+          if (inputTfa) inputTfa.value = artObj.tfa_nombre || "";
+        }
+        if (inp) {
+          inp.value = cod;
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          const inpStock = document.getElementById("stock_minimo");
+          if (inpStock) inpStock.focus();
+        }
+        Swal.close();
+      }
+
+      function volverAlCatalogo() {
+        if (controladorDesglose) {
+          controladorDesglose.cancelar();
+        }
+        if (vistaDesglose) vistaDesglose.style.display = "none";
+        if (vistaCatalogo) vistaCatalogo.style.display = "";
+        if (buscador) {
+          setTimeout(() => buscador.focus(), 40);
+        }
+      }
+
+      function abrirVistaDesglose(linCodigo, linNombre) {
+        if (!esPorCategoria || !vistaCatalogo || !vistaDesglose || !linCodigo || !controladorDesglose) return;
+
+        vistaCatalogo.style.display = "none";
+        vistaDesglose.style.display = "";
+
+        if (desgloseTituloEl) {
+          desgloseTituloEl.textContent = linNombre
+            ? `Artículos de ${linNombre} (${linCodigo})`
+            : `Artículos de la categoría ${linCodigo}`;
+        }
+
+        const codigoActualEnFormulario = (
+          document.getElementById("art_codigo")?.value || ""
+        ).trim();
+        const esEnUso =
+          codigoActualEnFormulario !== "" && linCodigo === codigoActualEnFormulario;
+
+        if (desgloseAccionEl) {
+          desgloseAccionEl.innerHTML = esEnUso
+            ? '<span class="badge badge-activo badge-sm">En uso</span>'
+            : `<button type="button" id="swal-cat-desglose-elegir" class="btn btn-primario btn-elegir-art" data-codigo="${escapeHtml(linCodigo)}">Elegir esta categoría</button>`;
+        }
+
+        controladorDesglose.cargar(linCodigo, almCodigo || "");
+      }
+
       function cargarCatalogo(opciones = {}) {
         const termino = buscador ? buscador.value.trim() : "";
 
@@ -296,8 +431,7 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
         abortController = new AbortController();
 
         if (!lista.querySelector("table")) {
-          lista.innerHTML =
-            '<div class="catalogo-cargando">Cargando artículos...</div>';
+          lista.innerHTML = `<div class="catalogo-cargando">${textoCargando}</div>`;
         } else {
           lista.classList.add("catalogo-cargando-estado");
         }
@@ -335,7 +469,7 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
                 totalPaginas: Number(res.total_paginas) || 1,
                 total: Number(res.total) || 0,
                 porPagina: porPaginaActual,
-                etiquetaItem: "artículos",
+                etiquetaItem: esPorCategoria ? "categorías" : "artículos",
                 sufijoExtra: soloConStock ? "(solo con stock)" : "",
               });
             }
@@ -374,28 +508,32 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "") {
           return;
         }
 
+        const btnDesglose = e.target.closest ? e.target.closest(".js-ver-desglose-catalogo") : null;
+        if (btnDesglose) {
+          const codCat = btnDesglose.getAttribute("data-codigo") || "";
+          const nomCat = btnDesglose.getAttribute("data-nombre") || "";
+          abrirVistaDesglose(codCat, nomCat);
+          return;
+        }
+
         const btnElegir = e.target.closest ? e.target.closest(".btn-elegir-art") : null;
         if (btnElegir) {
-          const cod = btnElegir.getAttribute("data-codigo");
-          const inp = document.getElementById("art_codigo");
-          const artObj = itemsPaginaActual.find((x) => x.codigo === cod) || null;
-          if (artObj) {
-            const inputCat = document.getElementById("art_categoria");
-            const inputFam = document.getElementById("art_familia");
-            const inputTfa = document.getElementById("art_tipo_familia");
-            if (inputCat) inputCat.value = artObj.categoria || "";
-            if (inputFam) inputFam.value = artObj.fam_nombre || "";
-            if (inputTfa) inputTfa.value = artObj.tfa_nombre || "";
-          }
-          if (inp) {
-            inp.value = cod;
-            inp.dispatchEvent(new Event("input", { bubbles: true }));
-            const inpStock = document.getElementById("stock_minimo");
-            if (inpStock) inpStock.focus();
-          }
-          Swal.close();
+          seleccionarElementoCatalogo(btnElegir.getAttribute("data-codigo"));
         }
       });
+
+      if (btnVolverDesglose) {
+        btnVolverDesglose.addEventListener("click", volverAlCatalogo);
+      }
+
+      if (desgloseAccionEl) {
+        desgloseAccionEl.addEventListener("click", function (e) {
+          const btnElegirCat = e.target.closest ? e.target.closest("#swal-cat-desglose-elegir") : null;
+          if (btnElegirCat) {
+            seleccionarElementoCatalogo(btnElegirCat.getAttribute("data-codigo"));
+          }
+        });
+      }
 
       if (paginacionContenedor) {
         paginacionContenedor.addEventListener("click", function (e) {
@@ -493,10 +631,11 @@ function iniciarFormularioArticulo(config) {
   const almNombre = config.almNombre || "";
   const artOriginal = config.artOriginal || "";
   const nombreOriginal = config.artNombre || "";
+  const esPorCategoria = Boolean(config.esPorCategoria);
 
   // Si la página tiene botón para el modal de catálogo, vincular función global
   window.abrirModalCatalogo = function () {
-    mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta);
+    mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta, esPorCategoria);
   };
 
   const form = document.querySelector(".formulario");
@@ -511,6 +650,7 @@ function iniciarFormularioArticulo(config) {
         consultarArticulo(artInput.value, almCodigo, {
           modo,
           codigoOriginal: artOriginal,
+          esPorCategoria,
           onData: (d) => {
             currentArtData = d;
           },
@@ -522,6 +662,7 @@ function iniciarFormularioArticulo(config) {
       consultarArticulo(artInput.value, almCodigo, {
         modo,
         codigoOriginal: artOriginal,
+        esPorCategoria,
         onData: (d) => {
           currentArtData = d;
         },
@@ -546,21 +687,24 @@ function iniciarFormularioArticulo(config) {
     const artCodigo = artInput ? artInput.value.trim() : "";
 
     if (modo === "editar") {
-      // En modo edición: el artículo es readonly y su nombre original ya vino renderizado
+      // En modo edición: el código es readonly y su nombre original ya vino renderizado
       if (nombreOriginal === "") {
         swalEntendido(
           "error",
-          "Artículo no encontrado",
-          `El artículo <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo maestro.<br><br>No se puede asociar una alerta a un artículo inexistente.`,
+          esPorCategoria ? "Categoría no encontrada" : "Artículo no encontrado",
+          esPorCategoria
+            ? `La categoría <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo maestro (mae_linea).<br><br>No se puede asociar una alerta a una categoría inexistente.`
+            : `El artículo <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo maestro.<br><br>No se puede asociar una alerta a un artículo inexistente.`,
         );
         return;
       }
 
       const detalleArticulo = `<br><span class="swal-articulo-subtitulo">${escapeHtml(nombreOriginal)}</span>`;
+      const textoObjetivoEdit = esPorCategoria ? "la categoría" : "el artículo";
 
       Swal.fire({
         title: "¿Guardar cambios?",
-        html: `¿Estás seguro de que deseas actualizar la configuración para el artículo <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`,
+        html: `¿Estás seguro de que deseas actualizar la configuración para ${textoObjetivoEdit} <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`,
         icon: "question",
         showCancelButton: true,
         confirmButtonColor: "#2563eb",
@@ -591,7 +735,9 @@ function iniciarFormularioArticulo(config) {
       ) {
         Swal.fire({
           icon: "error",
-          title: "No se pudo consultar el artículo",
+          title: esPorCategoria
+            ? "No se pudo consultar la categoría"
+            : "No se pudo consultar el artículo",
           text: "No se recibió una respuesta válida del servidor. Intenta nuevamente.",
           confirmButtonText: "Entendido",
         });
@@ -605,12 +751,14 @@ function iniciarFormularioArticulo(config) {
       const disponible = data.disponible;
       const noEncontrado = !data.encontrado;
 
-      // 1. Ya registrado y activo en cfg_alerta_stock
+      // 1. Ya registrado y activo en cfg_alerta_stock_articulo / cfg_alerta_stock_categoria
       if (estaRegistrado && disponible === 1) {
         Swal.fire({
           icon: "warning",
-          title: "Artículo ya registrado",
-          html: `El artículo <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br><span class="swal-articulo-alerta">Ya cuenta con una configuración activa registrada.</span>`,
+          title: esPorCategoria
+            ? "Categoría ya registrada"
+            : "Artículo ya registrado",
+          html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br><span class="swal-articulo-alerta">Ya cuenta con una configuración activa registrada.</span>`,
           confirmButtonColor: "#dc2626",
           confirmButtonText: "Entendido",
         });
@@ -622,14 +770,18 @@ function iniciarFormularioArticulo(config) {
         const dispSelect = document.getElementById("disponible");
         const seraActivo = dispSelect ? dispSelect.value === "1" : true;
         const accionTexto = seraActivo
-          ? "reactivarlo como <strong>activo</strong>"
-          : "actualizarlo manteniéndolo como <strong>inactivo</strong>";
+          ? (esPorCategoria
+              ? "reactivarla como <strong>activa</strong>"
+              : "reactivarlo como <strong>activo</strong>")
+          : (esPorCategoria
+              ? "actualizarla manteniéndola como <strong>inactiva</strong>"
+              : "actualizarlo manteniéndolo como <strong>inactivo</strong>");
 
         Swal.fire({
           title: seraActivo
             ? "¿Reactivar configuración?"
             : "¿Actualizar configuración?",
-          html: `El artículo <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br>Ya se encuentra registrado pero está <strong>inactivo</strong>.<br>¿Deseas ${accionTexto} con el nuevo stock mínimo?`,
+          html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br>Ya se encuentra ${esPorCategoria ? "registrada pero está <strong>inactiva</strong>" : "registrado pero está <strong>inactivo</strong>"}.<br>¿Deseas ${accionTexto} con el nuevo stock mínimo?`,
           icon: "question",
           showCancelButton: true,
           confirmButtonColor: "#059669",
@@ -650,8 +802,10 @@ function iniciarFormularioArticulo(config) {
       if (noEncontrado) {
         Swal.fire({
           icon: "error",
-          title: "Artículo no encontrado",
-          html: `El artículo <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo.<br><br>No se puede registrar una configuración de stock mínimo para un artículo inexistente.<br>Utiliza el botón <strong>"Buscar en catálogo"</strong> para seleccionar un artículo válido.`,
+          title: esPorCategoria
+            ? "Categoría no encontrada"
+            : "Artículo no encontrado",
+          html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo.<br><br>No se puede registrar una configuración de stock mínimo para ${esPorCategoria ? "una categoría inexistente" : "un artículo inexistente"}.<br>Utiliza el botón <strong>"Buscar en catálogo"</strong> para seleccionar ${esPorCategoria ? "una categoría válida" : "un artículo válido"}.`,
           confirmButtonColor: "#dc2626",
           confirmButtonText: "Entendido",
         });
@@ -665,7 +819,7 @@ function iniciarFormularioArticulo(config) {
 
       Swal.fire({
         title: "¿Guardar nuevo registro?",
-        html: `¿Estás seguro de que deseas registrar esta configuración para el artículo <strong>${detalleArticulo}<br>${escapeHtml(artCodigo)}</strong>?`,
+        html: `¿Estás seguro de que deseas registrar esta configuración para ${esPorCategoria ? "la categoría" : "el artículo"} <strong>${detalleArticulo}<br>${escapeHtml(artCodigo)}</strong>?`,
         icon: "question",
         showCancelButton: true,
         confirmButtonColor: "#2563eb",
@@ -685,7 +839,7 @@ function iniciarFormularioArticulo(config) {
       confirmado = true;
       mostrarGuardando(
         "Guardando registro...",
-        "Registrando artículo y stock mínimo en la base de datos.",
+        `Registrando ${esPorCategoria ? "categoría" : "artículo"} y stock mínimo en la base de datos.`,
       );
       form.submit();
     }
@@ -696,6 +850,7 @@ function iniciarFormularioArticulo(config) {
       consultarArticulo(artCodigo, almCodigo, {
         modo,
         codigoOriginal: artOriginal,
+        esPorCategoria,
       }).then((data) => {
         currentArtData = data;
         procesarConfirmacion(data);

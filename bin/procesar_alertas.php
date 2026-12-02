@@ -140,6 +140,11 @@ if (!function_exists('formatearSalidaAlmacen')) {
     $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes')
         ? getEtiquetaAlmacenes($almCodigo)
         : $almCodigo;
+    $esPorCategoria = function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodigo);
+    $itemPlural = $esPorCategoria ? 'categorias' : 'articulos';
+    $itemPluralCap = $esPorCategoria ? 'Categorias' : 'Articulos';
+    $itemSingularCap = $esPorCategoria ? 'Categoria' : 'Articulo';
+    $msgCero = $esPorCategoria ? 'OK: 0 categorias configuradas. Sin alertas.' : 'OK: 0 articulos configurados. Sin alertas.';
 
     $requiereDetalle =
         $articulosPendientes > 0
@@ -149,16 +154,15 @@ if (!function_exists('formatearSalidaAlmacen')) {
 
     if (!$requiereDetalle && !$mostrarDetalleCompleto) {
         if ($total === 0) {
-            return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
-                . "OK: 0 articulos configurados. Sin alertas.";
+            return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] {$msgCero}";
         }
         if ($cantidadAlertasActivas > 0) {
             return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
-                . "{$total} articulos revisados. Alertas activas: {$cantidadAlertasActivas}. "
+                . "{$total} {$itemPlural} revisados. Alertas activas: {$cantidadAlertasActivas}. "
                 . "Sin nuevos correos pendientes.";
         }
         return "[{$fechaHora}] {$prefijoModo}[{$etiquetaAlmacenes} - {$nombreAlmacen}] "
-            . "OK: {$total} articulos revisados. Stock suficiente. Sin alertas.";
+            . "OK: {$total} {$itemPlural} revisados. Stock suficiente. Sin alertas.";
     }
 
     $lineas = [];
@@ -171,9 +175,9 @@ if (!function_exists('formatearSalidaAlmacen')) {
     }
     $lineas[] = "Fecha: {$fechaHora}";
     $lineas[] = "Modo: " . ($modoSimulacion ? "SIMULACION" : "PRODUCCION");
-    $lineas[] = "Articulos procesados: {$total}";
+    $lineas[] = "{$itemPluralCap} procesados: {$total}";
     $lineas[] = "Alertas activas: {$cantidadAlertasActivas}";
-    $lineas[] = "Articulos que requerian notificacion: {$articulosPendientes}";
+    $lineas[] = "{$itemPluralCap} que requerian notificacion: {$articulosPendientes}";
     $lineas[] = "Correos enviados: {$correosEnviados}";
     $lineas[] = "Correos fallidos: {$fallidos}";
     $lineas[] = "Errores al actualizar banderas: {$erroresBanderas}";
@@ -191,7 +195,10 @@ if (!function_exists('formatearSalidaAlmacen')) {
             || !empty($articulo['correo_pendiente']);
 
         if ($esCritico || $mostrarDetalleCompleto) {
-            $lineas[] = "Articulo: " . $articulo['art_codigo'] . " - " . $articulo['descripcion'];
+            $lineas[] = "{$itemSingularCap}: " . $articulo['art_codigo'] . " - " . $articulo['descripcion'];
+            if ($esPorCategoria) {
+                $lineas[] = "Articulos incluidos: " . (int) ($articulo['cant_articulos'] ?? 0);
+            }
             $lineas[] = "Almacen: " . $articulo['alm_codigo'] . " - " . $nombreAlmacen;
             $lineas[] = "Stock actual: " . $articulo['stock_actual'] . " " . ($articulo['unidad_medida'] ?? '');
             $lineas[] = "Stock minimo: " . $articulo['stock_minimo'] . " " . ($articulo['unidad_medida'] ?? '');

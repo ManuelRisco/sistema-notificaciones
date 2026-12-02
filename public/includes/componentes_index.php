@@ -12,10 +12,12 @@ function renderThFiltro(
     string $menuId,
     bool $activo,
     string $tituloBoton,
-    array $opciones
+    array $opciones,
+    string $claseExtra = ''
 ): void {
+    $clasesTh = trim('th-filtrable ' . $claseExtra);
     ?>
-    <th class="th-filtrable">
+    <th class="<?= h($clasesTh) ?>">
         <div class="th-contenido">
             <span><?= h($titulo) ?></span>
             <button
@@ -49,9 +51,9 @@ function renderThFiltro(
 }
 
 /**
- * Renderiza el formulario POST para desactivar o reactivar un artículo configurado.
+ * Renderiza el formulario POST para desactivar o reactivar un artículo o categoría configurado.
  */
-function renderFormCambioEstado(array $registro, bool $activar): void
+function renderFormCambioEstado(array $registro, bool $activar, bool $esPorCategoria = false): void
 {
     $accion = $activar ? 'reactivar' : 'eliminar';
     $claseBtn = $activar ? 'btn-reactivar' : 'btn-eliminar';
@@ -65,6 +67,7 @@ function renderFormCambioEstado(array $registro, bool $activar): void
         <input type="hidden" name="categoria" value="<?= h(trim((string) ($registro['categoria'] ?? ''))) ?>">
         <input type="hidden" name="fam_nombre" value="<?= h(trim((string) ($registro['fam_nombre'] ?? ''))) ?>">
         <input type="hidden" name="tfa_nombre" value="<?= h(trim((string) ($registro['tfa_nombre'] ?? ''))) ?>">
+        <input type="hidden" name="es_categoria" value="<?= $esPorCategoria ? '1' : '0' ?>">
         <input type="hidden" name="accion" value="<?= h($accion) ?>">
         <input type="hidden" name="csrf_token" value="<?= h(generarTokenCsrf()) ?>">
         <button type="submit" class="btn <?= h($claseBtn) ?>">
@@ -129,12 +132,14 @@ function renderResumenFiltrosIndex(bool $hayFiltrosActivos, string $busqueda, in
 /**
  * Renderiza las filas <tr> del cuerpo de tabla de configuraciones en index.php.
  */
-function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos): void
+function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos, bool $esPorCategoria = false): void
 {
+    $colspanVacia = $esPorCategoria ? 8 : 10;
+
     if (empty($registros)) {
         ?>
         <tr>
-            <td colspan="10" class="tabla-vacia">
+            <td colspan="<?= $colspanVacia ?>" class="tabla-vacia">
                 <?= $hayFiltrosActivos
                     ? 'No existen configuraciones que coincidan con la búsqueda o filtros aplicados en la base de datos.'
                     : 'No existen configuraciones registradas.' ?>
@@ -148,41 +153,65 @@ function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos
         $estaDisponible = ((int) ($registro['disponible'] ?? 1) === 1);
         $artCodigo = trim((string) ($registro['art_codigo'] ?? ''));
         $artNombre = trim((string) ($registro['art_nombre'] ?? ''));
+        $almCodigoFila = trim((string) ($registro['alm_codigo'] ?? ''));
         $artEncontrado = !empty($registro['mae_art_codigo']);
+        $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
+        $textoNoEncontradoTitle = $esPorCategoria
+            ? 'La categoría no existe en el catálogo maestro (mae_linea)'
+            : 'El artículo no existe en el catálogo maestro (mae_articulo)';
         ?>
         <tr class="<?= $estaDisponible ? '' : 'fila-inactiva' ?>"
             data-codigo="<?= h($artCodigo) ?>"
             data-nombre="<?= h($artNombre) ?>">
             <td>
                 <strong>
-                    <?= $artEncontrado ? h($artNombre) : '<span class="badge badge-alerta" title="El artículo no existe en el catálogo maestro (mae_articulo)">No encontrado</span>' ?>
+                    <?= $artEncontrado ? h($artNombre) : '<span class="badge badge-alerta" title="' . h($textoNoEncontradoTitle) . '">No encontrado</span>' ?>
                 </strong>
                 <span class="articulo-titulo">
                     <?= h($artCodigo) ?>
                 </span>
             </td>
-            <td>
-                <?php if ($artEncontrado && !empty($registro['categoria'])): ?>
-                    <span class="texto-clasificacion"><?= h($registro['categoria']) ?></span>
-                <?php else: ?>
-                    <span class="badge badge-sin-datos" title="Sin categoría">—</span>
-                <?php endif; ?>
-            </td>
-            <td>
-                <?php if ($artEncontrado && !empty($registro['fam_nombre'])): ?>
-                    <span class="texto-clasificacion"><?= h($registro['fam_nombre']) ?></span>
-                <?php else: ?>
-                    <span class="badge badge-sin-datos" title="Sin familia">—</span>
-                <?php endif; ?>
-            </td>
-            <td>
-                <?php if ($artEncontrado && !empty($registro['tfa_nombre'])): ?>
-                    <span class="texto-clasificacion"><?= h($registro['tfa_nombre']) ?></span>
-                <?php else: ?>
-                    <span class="badge badge-sin-datos" title="Sin tipo de familia">—</span>
-                <?php endif; ?>
-            </td>
-            <td>
+            <?php if ($esPorCategoria): ?>
+                <td class="celda-desglose">
+                    <?php if ($artEncontrado && $cantArticulos > 0): ?>
+                        <button
+                            type="button"
+                            class="btn btn-desglose js-ver-desglose"
+                            data-codigo="<?= h($artCodigo) ?>"
+                            data-nombre="<?= h($artNombre) ?>"
+                            data-almacen="<?= h($almCodigoFila) ?>"
+                            title="Ver los <?= $cantArticulos ?> <?= $cantArticulos === 1 ? 'artículo' : 'artículos' ?> incluidos en esta categoría"
+                        >
+                            Ver artículos (<?= $cantArticulos ?>)
+                        </button>
+                    <?php else: ?>
+                        <span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>
+                    <?php endif; ?>
+                </td>
+            <?php else: ?>
+                <td>
+                    <?php if ($artEncontrado && !empty($registro['categoria'])): ?>
+                        <span class="texto-clasificacion"><?= h($registro['categoria']) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-sin-datos" title="Sin categoría">—</span>
+                    <?php endif; ?>
+                </td>
+                <td>
+                    <?php if ($artEncontrado && !empty($registro['fam_nombre'])): ?>
+                        <span class="texto-clasificacion"><?= h($registro['fam_nombre']) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-sin-datos" title="Sin familia">—</span>
+                    <?php endif; ?>
+                </td>
+                <td>
+                    <?php if ($artEncontrado && !empty($registro['tfa_nombre'])): ?>
+                        <span class="texto-clasificacion"><?= h($registro['tfa_nombre']) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-sin-datos" title="Sin tipo de familia">—</span>
+                    <?php endif; ?>
+                </td>
+            <?php endif; ?>
+            <td class="col-numerica">
                 <?php if (!$artEncontrado): ?>
                     <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">—</span>
                 <?php elseif ($registro['stock_actual'] === null): ?>
@@ -202,7 +231,7 @@ function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos
                     </strong>
                 <?php endif; ?>
             </td>
-            <td>
+            <td class="col-numerica">
                 <?= h(
                     number_format(
                         (float) $registro['stock_minimo'],
@@ -240,13 +269,13 @@ function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos
             <td>
                 <div class="acciones-celda">
                     <a
-                        href="editar.php?emp=<?= urlencode(trim((string) $registro['emp_codigo'])) ?>&art=<?= urlencode($artCodigo) ?>&alm=<?= urlencode(trim((string) $registro['alm_codigo'])) ?>"
+                        href="editar.php?emp=<?= urlencode(trim((string) $registro['emp_codigo'])) ?>&art=<?= urlencode($artCodigo) ?>&alm=<?= urlencode($almCodigoFila) ?>"
                         class="btn btn-editar"
                     >
                         Editar
                     </a>
 
-                    <?php renderFormCambioEstado($registro, !$estaDisponible); ?>
+                    <?php renderFormCambioEstado($registro, !$estaDisponible, $esPorCategoria); ?>
                 </div>
             </td>
         </tr>

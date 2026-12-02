@@ -12,8 +12,114 @@ header('Content-Type: application/json; charset=utf-8');
 $emp = getEmpresaDefecto();
 $almParam = trim((string) ($_GET['alm'] ?? ''));
 $alm = requerirAlmacenAutorizado($almParam !== '' ? $almParam : null);
+$esPorCategoria = function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($alm);
 
-// Si se solicita el catálogo de artículos para la ventana modal
+// Desglose de artículos que componen una categoría (almacenes en modo 'categoria')
+if (isset($_GET['desglose'])) {
+    if (!$esPorCategoria) {
+        http_response_code(400);
+        echo json_encode([
+            'exito' => false,
+            'error' => 'El desglose por categoría no aplica para este almacén.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $codigoCat = trim((string) ($_GET['codigo'] ?? ''));
+    if ($codigoCat === '' || strlen($codigoCat) > 3) {
+        http_response_code(400);
+        echo json_encode([
+            'exito' => false,
+            'error' => 'Código de categoría no válido.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $conexion = null;
+    try {
+        $conexion = getSqlServerConn();
+        $repositorio = new StockRepository($conexion);
+
+        $linNombre = $repositorio->obtenerNombreCategoria($codigoCat);
+        $articulos = $repositorio->listarArticulosPorCategoria($emp, $alm, $codigoCat);
+
+        if ($linNombre === '' && empty($articulos)) {
+            http_response_code(404);
+            echo json_encode([
+                'exito' => false,
+                'error' => 'La categoría solicitada no existe en el catálogo maestro (mae_linea).',
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $almacenesConsulta = getAlmacenesConsulta($alm);
+        $stockTotal = 0.0;
+        $unidadesDistintas = [];
+        foreach ($articulos as $art) {
+            $stockTotal += (float) ($art['stock_actual'] ?? 0.0);
+            $u = trim((string) ($art['unidad_medida'] ?? ''));
+            if ($u !== '') {
+                $unidadesDistintas[$u] = true;
+            }
+        }
+        $unidadCat = match (count($unidadesDistintas)) {
+            0 => '',
+            1 => (string) array_key_first($unidadesDistintas),
+            default => 'MIX',
+        };
+
+        $articulosFormateados = [];
+        foreach ($articulos as $art) {
+            $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
+            $stockPorAlmFmt = [];
+            foreach ($almacenesConsulta as $codAlm) {
+                $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
+                $stockPorAlmFmt[$codAlm] = [
+                    'valor' => $valorAlm,
+                    'formateado' => formatearStockCantidad($valorAlm, $umeArt),
+                ];
+            }
+
+            $stockArt = (float) ($art['stock_actual'] ?? 0.0);
+            $articulosFormateados[] = [
+                'codigo' => (string) $art['art_codigo'],
+                'nombre' => (string) $art['art_nombre'],
+                'unidad_medida' => $umeArt,
+                'fam_nombre' => (string) ($art['fam_nombre'] ?? ''),
+                'tfa_nombre' => (string) ($art['tfa_nombre'] ?? ''),
+                'stock_por_almacen' => $stockPorAlmFmt,
+                'stock_actual' => $stockArt,
+                'stock_formateado' => formatearStockCantidad($stockArt, $umeArt),
+            ];
+        }
+
+        echo json_encode([
+            'exito' => true,
+            'lin_codigo' => $codigoCat,
+            'lin_nombre' => $linNombre,
+            'almacenes' => $almacenesConsulta,
+            'almacenes_nombres' => getNombresAlmacenesConsulta($alm),
+            'unidad_medida' => $unidadCat,
+            'stock_total' => $stockTotal,
+            'stock_total_formateado' => formatearStockCantidad($stockTotal, $unidadCat),
+            'total_articulos' => count($articulosFormateados),
+            'articulos' => $articulosFormateados,
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'exito' => false,
+            'error' => 'Error al consultar el desglose de artículos: ' . $e->getMessage(),
+        ], JSON_UNESCAPED_UNICODE);
+    } finally {
+        if ($conexion !== null && $conexion !== false) {
+            sqlsrv_close($conexion);
+        }
+    }
+    exit;
+}
+
+// Si se solicita el catálogo de artículos o categorías para la ventana modal
 if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
     $conexion = null;
     $artActual = trim((string) ($_GET['art_actual'] ?? ''));
@@ -44,7 +150,11 @@ if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
                 $porPagina
             );
         } catch (Throwable $e) {
-            throw new RuntimeException('Error al consultar el catálogo de artículos.');
+            throw new RuntimeException(
+                $esPorCategoria
+                    ? 'Error al consultar el catálogo de categorías.'
+                    : 'Error al consultar el catálogo de artículos.'
+            );
         }
 
         $articulos = [];
@@ -63,6 +173,7 @@ if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
                 'categoria' => trim((string) ($fila['categoria'] ?? '')),
                 'fam_nombre' => trim((string) ($fila['fam_nombre'] ?? '')),
                 'tfa_nombre' => trim((string) ($fila['tfa_nombre'] ?? '')),
+                'cant_articulos' => (int) ($fila['cant_articulos'] ?? 0),
                 'stock_actual' => $stock,
                 'stock_formateado' => formatearStockCantidad($stock, $ume),
                 'disponible' => $disponible,
@@ -72,6 +183,7 @@ if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
 
         echo json_encode([
             'exito' => true,
+            'modo_monitoreo' => $esPorCategoria ? 'categoria' : 'articulo',
             'total' => $resultado['total'],
             'pagina' => $resultado['pagina'],
             'por_pagina' => $resultado['por_pagina'],
@@ -94,16 +206,19 @@ if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
 }
 
 $codigo = trim((string) ($_GET['codigo'] ?? $_POST['codigo'] ?? ''));
+$maxLongitudCodigo = $esPorCategoria ? 3 : 30;
 
-if ($codigo === '' || strlen($codigo) > 30) {
+if ($codigo === '' || strlen($codigo) > $maxLongitudCodigo) {
     echo json_encode([
         'encontrado' => false,
+        'modo_monitoreo' => $esPorCategoria ? 'categoria' : 'articulo',
         'art_codigo' => $codigo,
         'art_nombre' => null,
         'unidad_medida' => null,
         'categoria' => null,
         'fam_nombre' => null,
         'tfa_nombre' => null,
+        'cant_articulos' => 0,
         'stock_actual' => null,
         'stock_actual_formateado' => null,
         'registrado' => false,
@@ -118,14 +233,17 @@ try {
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
 
-    // 1. Consultar maestro de artículos y calcular su stock físico real en el almacén
-    $filaMae = $repositorio->obtenerArticuloConStock($emp, $alm, $codigo);
+    // 1. Consultar maestro (mae_linea o mae_articulo) y calcular su stock físico consolidado
+    $filaMae = $esPorCategoria
+        ? $repositorio->obtenerCategoriaConStock($emp, $alm, $codigo)
+        : $repositorio->obtenerArticuloConStock($emp, $alm, $codigo);
 
     $artNombre = null;
     $unidadMedida = null;
     $categoria = null;
     $famNombre = null;
     $tfaNombre = null;
+    $cantArticulos = 0;
     $stockActual = null;
     $stockFormateado = null;
     $encontrado = false;
@@ -136,12 +254,13 @@ try {
         $categoria = trim((string) ($filaMae['categoria'] ?? ''));
         $famNombre = trim((string) ($filaMae['fam_nombre'] ?? ''));
         $tfaNombre = trim((string) ($filaMae['tfa_nombre'] ?? ''));
+        $cantArticulos = (int) ($filaMae['cant_articulos'] ?? 0);
         $stockActual = $filaMae['stock_actual'] !== null ? (float) $filaMae['stock_actual'] : null;
         $stockFormateado = formatearStockCantidad($stockActual, $unidadMedida);
         $encontrado = true;
     }
 
-    // 2. Consultar si ya tiene configuración en cfg_alerta_stock
+    // 2. Consultar si ya tiene configuración registrada en la tabla correspondiente
     $registrado = false;
     $disponible = null;
 
@@ -157,12 +276,14 @@ try {
 
     echo json_encode([
         'encontrado' => $encontrado,
+        'modo_monitoreo' => $esPorCategoria ? 'categoria' : 'articulo',
         'art_codigo' => $codigo,
         'art_nombre' => $artNombre,
         'unidad_medida' => $unidadMedida,
         'categoria' => $categoria,
         'fam_nombre' => $famNombre,
         'tfa_nombre' => $tfaNombre,
+        'cant_articulos' => $cantArticulos,
         'stock_actual' => $stockActual,
         'stock_actual_formateado' => $stockFormateado,
         'registrado' => $registrado,
@@ -172,7 +293,7 @@ try {
 } catch (Throwable $e) {
     http_response_code(500);
     echo json_encode([
-        'error' => 'Error al consultar artículo: ' . $e->getMessage()
+        'error' => ($esPorCategoria ? 'Error al consultar categoría: ' : 'Error al consultar artículo: ') . $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
 } finally {
     if ($conexion !== null && $conexion !== false) {

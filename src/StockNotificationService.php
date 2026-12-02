@@ -128,7 +128,13 @@ class StockNotificationService
             $indicesDelAlmacen = array_column($itemsAlmacen, 'indice');
 
             try {
-                $enviado = $this->emailService->enviarAlertasPorAlmacen($almCodigo, $articulosDelAlmacen);
+                $opcionesCorreo = $this->construirOpcionesCorreo($almCodigo, $articulosDelAlmacen);
+                $enviado = $this->emailService->enviarAlertasPorAlmacen(
+                    $almCodigo,
+                    $articulosDelAlmacen,
+                    null,
+                    $opcionesCorreo
+                );
                 if (!$enviado) {
                     throw new RuntimeException(
                         "No se confirmó el envío del correo agrupado para el almacén {$almCodigo}."
@@ -151,6 +157,53 @@ class StockNotificationService
             'correos_fallidos' => $correosFallidos,
             'articulos_notificados' => $articulosNotificados,
             'errores_actualizacion_banderas' => $erroresBanderas,
+        ];
+    }
+
+    /**
+     * Prepara el contexto del almacén y, cuando aplica monitoreo por categoría,
+     * consulta en lote el desglose de artículos de las categorías en alerta.
+     *
+     * @param array<int, array<string, mixed>> $articulosDelAlmacen
+     * @return array<string, mixed>
+     */
+    private function construirOpcionesCorreo(string $almCodigo, array $articulosDelAlmacen): array
+    {
+        $esPorCategoria = function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodigo);
+        $desglosePorCategoria = [];
+
+        if ($esPorCategoria) {
+            $codigosPorEmpresa = [];
+            foreach ($articulosDelAlmacen as $articulo) {
+                $empCod = trim((string) ($articulo['emp_codigo'] ?? ''));
+                $catCod = trim((string) ($articulo['art_codigo'] ?? ''));
+                if ($empCod !== '' && $catCod !== '') {
+                    $codigosPorEmpresa[$empCod][$catCod] = $catCod;
+                }
+            }
+
+            foreach ($codigosPorEmpresa as $empCod => $mapaCodigos) {
+                $lote = $this->repository->listarArticulosPorCategorias(
+                    $empCod,
+                    $almCodigo,
+                    array_values($mapaCodigos)
+                );
+                foreach ($lote as $linCod => $arts) {
+                    $desglosePorCategoria[$linCod] = $arts;
+                }
+            }
+        }
+
+        return [
+            'desglose_por_categoria' => $desglosePorCategoria,
+            'almacenes_consulta' => function_exists('getAlmacenesConsulta')
+                ? getAlmacenesConsulta($almCodigo)
+                : [$almCodigo],
+            'almacenes_nombres' => function_exists('getNombresAlmacenesConsulta')
+                ? getNombresAlmacenesConsulta($almCodigo)
+                : [],
+            'base_datos' => function_exists('getDatabaseName') ? getDatabaseName() : '',
+            'adjuntar_excel' => true,
         ];
     }
 

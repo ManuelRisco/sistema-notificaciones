@@ -15,10 +15,13 @@ declare(strict_types=1);
  * Variables opcionales:
  * - string $unidadMedida
  * - string $placeholderStockMinimo
+ * - bool   $ocultarClasificacion
  */
 $unidadMedida = $unidadMedida ?? '';
 $placeholderStockMinimo = $placeholderStockMinimo ?? '';
+$ocultarClasificacion = $ocultarClasificacion ?? false;
 ?>
+<?php if (!$ocultarClasificacion): ?>
 <!-- Categoría -->
 <div class="campo">
     <label for="art_categoria">
@@ -66,6 +69,7 @@ $placeholderStockMinimo = $placeholderStockMinimo ?? '';
         placeholder="—"
     >
 </div>
+<?php endif; ?>
 
 <!-- Stock mínimo -->
 <div class="campo">

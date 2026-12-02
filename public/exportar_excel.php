@@ -229,10 +229,30 @@ try {
     revisarStockAntesDeExportar($raizProyecto, $almacenAExportar);
 
     // 6. Consultar TODOS los datos actualizados aplicando los filtros y orden activos (sin paginación)
+    $esPorCategoria = esMonitoreoPorCategoria($almacenAExportar);
+
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
 
     $registros = $repositorio->listarConfiguracion($almacenAExportar, $filtros, $orden);
+
+    $desglosePorCategoria = [];
+    if ($esPorCategoria && !empty($registros)) {
+        $codigosCategorias = array_values(array_unique(array_filter(
+            array_map(
+                static fn(array $reg): string => trim((string) ($reg['lin_codigo'] ?? $reg['art_codigo'] ?? '')),
+                $registros
+            ),
+            static fn(string $cod): bool => $cod !== ''
+        )));
+        if (!empty($codigosCategorias)) {
+            $desglosePorCategoria = $repositorio->listarArticulosPorCategorias(
+                getEmpresaDefecto(),
+                $almacenAExportar,
+                $codigosCategorias
+            );
+        }
+    }
 
     // 7. Generar el archivo Excel (.xlsx) con fecha/hora de exportación
     $momentoExportacion = new DateTimeImmutable();
@@ -246,6 +266,9 @@ try {
         'alm_codigo' => $almacenAExportar,
         'alm_nombre' => $nombreAlmacen,
         'almacenes_consulta' => $almacenesConsulta,
+        'almacenes_nombres' => getNombresAlmacenesConsulta($almacenAExportar),
+        'modo_monitoreo' => getModoMonitoreoAlmacen($almacenAExportar),
+        'desglose_por_categoria' => $desglosePorCategoria,
         'base_datos' => $nombreBD,
         'usuario' => $usuarioEtiqueta,
         'fecha_exportacion' => $fechaExportacion,

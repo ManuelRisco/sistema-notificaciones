@@ -12,6 +12,8 @@ $raizProyecto = dirname(__DIR__);
 $almCodigo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
 $almNombre = getNombreAlmacen($almCodigo);
 $empCodigo = getEmpresaDefecto();
+$esPorCategoria = esMonitoreoPorCategoria($almCodigo);
+$maxLenCodigo = $esPorCategoria ? 3 : 30;
 
 $artCodigo = '';
 $artNombre = '';
@@ -47,7 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // 3. Validar campos.
         if ($artCodigo === '' || $stockMinimo === '') {
             throw new RuntimeException(
-                'El código de artículo y el stock mínimo son obligatorios.'
+                $esPorCategoria
+                    ? 'El código de categoría y el stock mínimo son obligatorios.'
+                    : 'El código de artículo y el stock mínimo son obligatorios.'
             );
         }
 
@@ -57,9 +61,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        if (strlen($artCodigo) > 30) {
+        if (strlen($artCodigo) > $maxLenCodigo) {
             throw new RuntimeException(
-                'El código del artículo admite máximo 30 caracteres.'
+                $esPorCategoria
+                    ? 'El código de categoría admite máximo 3 caracteres.'
+                    : 'El código del artículo admite máximo 30 caracteres.'
             );
         }
 
@@ -73,12 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conexion = getSqlServerConn();
         $repositorio = new StockRepository($conexion);
 
-        // 4.1 Consultar nombre del artículo en el maestro de artículos
-        $artNombre = $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
+        // 4.1 Consultar nombre del artículo o categoría en el catálogo maestro
+        $artNombre = $esPorCategoria
+            ? $repositorio->obtenerNombreCategoria($artCodigo)
+            : $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
 
         if ($artNombre === '') {
             throw new RuntimeException(
-                "El artículo con código '{$artCodigo}' no existe en el catálogo maestro (mae_articulo). Seleccione un artículo válido con el botón 'Buscar en catálogo'."
+                $esPorCategoria
+                    ? "La categoría con código '{$artCodigo}' no existe en el catálogo maestro (mae_linea). Seleccione una categoría válida con el botón 'Buscar en catálogo'."
+                    : "El artículo con código '{$artCodigo}' no existe en el catálogo maestro (mae_articulo). Seleccione un artículo válido con el botón 'Buscar en catálogo'."
             );
         }
 
@@ -92,7 +102,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($disponibleExistente !== null) {
             if ($disponibleExistente === 1) {
                 throw new RuntimeException(
-                    "El artículo {$artCodigo} ({$artNombre}) ya tiene una configuración activa para la empresa 001 y el almacén {$almCodigo} ({$almNombre})."
+                    $esPorCategoria
+                        ? "La categoría {$artCodigo} ({$artNombre}) ya tiene una configuración activa para la empresa 001 y el almacén {$almCodigo} ({$almNombre})."
+                        : "El artículo {$artCodigo} ({$artNombre}) ya tiene una configuración activa para la empresa 001 y el almacén {$almCodigo} ({$almNombre})."
                 );
             }
 
@@ -174,17 +186,17 @@ $nombreBD = getDatabaseName();
             value="<?= h(generarTokenCsrf()) ?>"
         >
 
-        <!-- Artículo -->
+        <!-- Artículo o Categoría -->
         <div class="campo">
             <label for="art_codigo">
-                Código Artículo
+                <?= $esPorCategoria ? 'Código Categoría' : 'Código Artículo' ?>
             </label>
             <div class="campo-con-boton">
                 <input
                     type="text"
                     id="art_codigo"
                     name="art_codigo"
-                    maxlength="30"
+                    maxlength="<?= $maxLenCodigo ?>"
                     required
                     value="<?= h($artCodigo) ?>"
                     autocomplete="off"
@@ -195,7 +207,7 @@ $nombreBD = getDatabaseName();
                     class="btn btn-secundario btn-catalogo"
                     id="btn-catalogo"
                     onclick="abrirModalCatalogo()"
-                    title="Buscar artículo en el catálogo"
+                    title="<?= $esPorCategoria ? 'Buscar categoría en el catálogo' : 'Buscar artículo en el catálogo' ?>"
                 >
                     Buscar en catálogo
                 </button>
@@ -207,6 +219,7 @@ $nombreBD = getDatabaseName();
         $unidadMedida = '';
         $placeholderStockMinimo = '20.00000';
         $textoBotonGuardar = 'Guardar registro';
+        $ocultarClasificacion = $esPorCategoria;
         require __DIR__ . '/includes/campos_articulo_form.php';
         ?>
     </form>
@@ -222,7 +235,8 @@ document.addEventListener('DOMContentLoaded', function() {
         modo: 'crear',
         almCodigo: <?= json_encode($almCodigo, JSON_UNESCAPED_UNICODE) ?>,
         almEtiqueta: <?= json_encode(getEtiquetaAlmacenes($almCodigo), JSON_UNESCAPED_UNICODE) ?>,
-        almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>
+        almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>,
+        esPorCategoria: <?= json_encode($esPorCategoria) ?>
     });
 });
 </script>

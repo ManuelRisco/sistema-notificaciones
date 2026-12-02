@@ -930,6 +930,125 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     font-weight: 600;
 }
 
+.catalogo-th-articulos {
+    width: 165px;
+    text-align: center;
+}
+
+.catalogo-celda-articulos {
+    padding: 6px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.btn.btn-desglose {
+    padding: 0 10px;
+    height: 28px;
+    line-height: 26px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    white-space: nowrap;
+}
+
+.btn.btn-desglose:hover {
+    background-color: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af;
+}
+
+/* Modal y vista de desglose de artículos por categoría */
+.desglose-modal,
+.catalogo-desglose-vista {
+    text-align: left;
+    font-size: 13px;
+}
+
+.catalogo-desglose-barra-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.catalogo-desglose-barra-izq {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+}
+
+.catalogo-desglose-titulo {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-texto);
+    word-break: break-word;
+}
+
+.btn.btn-desglose-volver {
+    height: 32px;
+    line-height: 30px;
+    padding: 0 12px;
+    font-size: 12.5px;
+}
+
+.desglose-tabla {
+    table-layout: auto;
+}
+
+.desglose-tabla th.desglose-col-num,
+.desglose-tabla td.desglose-col-num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    padding: 8px 10px;
+}
+
+.desglose-tabla th.desglose-th-almacen {
+    white-space: normal;
+    vertical-align: bottom;
+    line-height: 1.2;
+    min-width: 115px;
+    max-width: 155px;
+}
+
+.desglose-th-alm-nombre {
+    display: block;
+}
+
+.desglose-th-alm-cod {
+    display: block;
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-texto-muted);
+}
+
+.desglose-tabla td.desglose-col-total {
+    font-weight: 700;
+    color: var(--color-texto);
+}
+
+.desglose-tabla td.desglose-valor-cero {
+    color: var(--color-texto-muted);
+    opacity: 0.75;
+}
+
+.desglose-tabla tfoot tr.desglose-footer-total td {
+    background-color: var(--color-secundario-fondo);
+    border-top: 2px solid var(--color-borde-campo);
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--color-texto);
+    padding: 9px 10px;
+}
+
 /* ========================================================================== 
    10. PAGINACIÓN COMPARTIDA (INDEX Y MODALS)
    ========================================================================== */
@@ -1185,6 +1304,11 @@ html.dark-mode .icono-invertible {
     }
 
     /* Catálogo modal y paginación */
+    .catalogo-desglose-barra-top {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
     .btn.catalogo-btn-solo-stock,
     .catalogo-orden,
     .catalogo-orden-select {

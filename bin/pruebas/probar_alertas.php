@@ -44,10 +44,14 @@ try {
     foreach ($resultados as $articulo) {
         $almCod = $articulo['alm_codigo'] ?? '';
         $almNom = function_exists('getNombreAlmacen') ? getNombreAlmacen($almCod) : '';
+        $esCategoria = (($articulo['modo_monitoreo'] ?? 'articulo') === 'categoria');
 
         echo "Almacen: {$almCod}" . ($almNom !== '' ? " - {$almNom}" : '') . "\n";
-        echo "Articulo: {$articulo['art_codigo']}\n";
+        echo ($esCategoria ? "Categoria: " : "Articulo: ") . "{$articulo['art_codigo']}\n";
         echo "Descripcion: {$articulo['descripcion']}\n";
+        if ($esCategoria) {
+            echo "Articulos incluidos: " . (int) ($articulo['cant_articulos'] ?? 0) . "\n";
+        }
         echo "Stock actual: {$articulo['stock_actual']}\n";
         echo "Stock minimo: {$articulo['stock_minimo']}\n";
         echo "Estado: {$articulo['estado']}\n";

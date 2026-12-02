@@ -56,13 +56,25 @@ class ExcelExportService
         $almacenesConsulta = is_array($contexto['almacenes_consulta'] ?? null)
             ? array_values(array_filter(array_map('strval', $contexto['almacenes_consulta']), static fn(string $v): bool => trim($v) !== ''))
             : ($almCodigo !== '' ? [$almCodigo] : []);
+        $almacenesNombres = is_array($contexto['almacenes_nombres'] ?? null)
+            ? $contexto['almacenes_nombres']
+            : [];
+        $modoMonitoreo = trim((string) ($contexto['modo_monitoreo'] ?? 'articulo'));
+        $esPorCategoria = ($modoMonitoreo === 'categoria');
+        $desglosePorCategoria = is_array($contexto['desglose_por_categoria'] ?? null)
+            ? $contexto['desglose_por_categoria']
+            : [];
         $baseDatos = trim((string) ($contexto['base_datos'] ?? ''));
         $usuario = trim((string) ($contexto['usuario'] ?? ''));
         $fechaExportacion = trim((string) ($contexto['fecha_exportacion'] ?? date('d/m/Y H:i:s')));
 
         $textoAlmacen = $almCodigo !== '' ? "{$almCodigo} - {$almNombre}" : $almNombre;
         if (count($almacenesConsulta) > 1) {
-            $textoAlmacen .= ' (Almacenes monitoreados: ' . implode(', ', $almacenesConsulta) . ')';
+            $etiquetasAlm = array_map(static function (string $cod) use ($almacenesNombres): string {
+                $nom = isset($almacenesNombres[$cod]) ? trim((string) $almacenesNombres[$cod]) : '';
+                return $nom !== '' ? "{$nom} ({$cod})" : $cod;
+            }, $almacenesConsulta);
+            $textoAlmacen .= ' (Almacenes monitoreados: ' . implode(', ', $etiquetasAlm) . ')';
         }
 
         $textoOrigen = implode('  |  ', array_filter([
@@ -73,26 +85,39 @@ class ExcelExportService
             $textoOrigen = 'Sistema de Alertas de Stock';
         }
 
-        $encabezados = [
-            'Código',
-            'Artículo',
-            'Categoría',
-            'Familia',
-            'Tipo familia',
-            'Stock físico',
-            'Stock mínimo',
-            'Unidad',
-            'Band. stock',
-            'Band. correo',
-            'Estado',
-            'Última actualización',
-        ];
-        $numColumnas = count($encabezados); // 12 (A..L)
-        $ultimaColumna = self::indiceAColumna($numColumnas);
+        if ($esPorCategoria) {
+            $encabezados = [
+                'Código Categoría',
+                'Categoría',
+                'Cant. Artículos',
+                'Stock físico',
+                'Stock mínimo',
+                'Unidad',
+                'Band. stock',
+                'Band. correo',
+                'Estado',
+            ];
+            $anchosMin = [1 => 18, 2 => 36, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 17, 8 => 20, 9 => 15];
+            $anchosMax = [1 => 22, 2 => 52, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 24, 8 => 24, 9 => 18];
+        } else {
+            $encabezados = [
+                'Código',
+                'Artículo',
+                'Categoría',
+                'Familia',
+                'Tipo familia',
+                'Stock físico',
+                'Stock mínimo',
+                'Unidad',
+                'Band. stock',
+                'Band. correo',
+                'Estado',
+            ];
+            $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 17, 10 => 20, 11 => 15];
+            $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 24, 10 => 24, 11 => 18];
+        }
 
-        // Anchos iniciales mínimos por columna (en caracteres aproximados de Excel)
-        $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 17, 10 => 20, 11 => 15, 12 => 22];
-        $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 24, 10 => 24, 11 => 18, 12 => 24];
+        $numColumnas = count($encabezados); // 9 (A..I) en categoría o 11 (A..K) en artículo
         $anchos = $anchosMin;
 
         foreach ($encabezados as $idx => $tituloCol) {
@@ -100,50 +125,35 @@ class ExcelExportService
             $anchos[$colNum] = max($anchos[$colNum], mb_strlen($tituloCol, 'UTF-8') + 5);
         }
 
-        $filasXml = [];
-        $merges = [];
-
-        // Fila 1: Banner de título
-        $tituloBanner = 'REPORTE DE MONITOREO DE STOCK MÍNIMO - ' . mb_strtoupper($almNombre, 'UTF-8');
-        $filasXml[] = $this->construirFilaCombinadaTexto(1, 1, $numColumnas, $tituloBanner, 1, 30);
-        $merges[] = "A1:{$ultimaColumna}1";
-
-        // Filas 2..4: Metadatos del reporte (almacén, fecha/hora de exportación y origen)
-        $metadatos = [
-            ['Almacén:', $textoAlmacen, 21],
-            ['Fecha y hora de exportación:', $fechaExportacion, 21],
-            ['Origen / Exportado por:', $textoOrigen, 21],
-        ];
-
-        $filaActual = 2;
-        foreach ($metadatos as [$etiqueta, $valor, $altura]) {
-            $celdas = [];
-            $celdas[] = $this->celdaTexto("A{$filaActual}", $etiqueta, 2);
-            $celdas[] = $this->celdaVacia("B{$filaActual}", 2);
-            $celdas[] = $this->celdaTexto("C{$filaActual}", $valor, 3);
-            for ($c = 4; $c <= $numColumnas; $c++) {
-                $celdas[] = $this->celdaVacia(self::indiceAColumna($c) . $filaActual, 3);
-            }
-            $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$altura}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
-            $merges[] = "A{$filaActual}:B{$filaActual}";
-            $merges[] = "C{$filaActual}:{$ultimaColumna}{$filaActual}";
-            $filaActual++;
+        $tituloBanner = trim((string) ($contexto['titulo_banner'] ?? ''));
+        if ($tituloBanner === '') {
+            $tituloBanner = 'REPORTE DE MONITOREO DE STOCK MÍNIMO - ' . mb_strtoupper($almNombre, 'UTF-8');
+        }
+        $tituloBannerDetalle = trim((string) ($contexto['titulo_banner_detalle'] ?? ''));
+        $etiquetaFecha = trim((string) ($contexto['etiqueta_fecha'] ?? ''));
+        if ($etiquetaFecha === '') {
+            $etiquetaFecha = 'Fecha y hora de exportación:';
+        }
+        $etiquetaOrigen = trim((string) ($contexto['etiqueta_origen'] ?? ''));
+        if ($etiquetaOrigen === '') {
+            $etiquetaOrigen = 'Origen / Exportado por:';
         }
 
-        // Fila 5: Separador visual
-        $filaSeparador = $filaActual;
-        $filasXml[] = "<row r=\"{$filaSeparador}\" ht=\"10\" customHeight=\"1\"/>";
-        $filaActual++;
-
-        // Fila 6: Encabezados de la tabla
-        $filaHeader = $filaActual;
-        $celdasHeader = [];
-        foreach ($encabezados as $idx => $tituloCol) {
-            $ref = self::indiceAColumna($idx + 1) . $filaHeader;
-            $celdasHeader[] = $this->celdaTexto($ref, $tituloCol, 4);
-        }
-        $filasXml[] = "<row r=\"{$filaHeader}\" ht=\"26\" customHeight=\"1\">" . implode('', $celdasHeader) . '</row>';
-        $filaActual++;
+        $cabecera = $this->construirCabeceraHoja(
+            $tituloBanner,
+            $textoAlmacen,
+            $fechaExportacion,
+            $textoOrigen,
+            $encabezados,
+            26,
+            $etiquetaFecha,
+            $etiquetaOrigen
+        );
+        $ultimaColumna = $cabecera['ultimaColumna'];
+        $filasXml = $cabecera['filasXml'];
+        $merges = $cabecera['merges'];
+        $filaHeader = $cabecera['filaHeader'];
+        $filaActual = $cabecera['filaInicioDatos'];
 
         // Filas 10+: Datos completos de la tabla filtrada
         if (empty($registros)) {
@@ -177,6 +187,7 @@ class ExcelExportService
                 $stockMinimo = (float) ($registro['stock_minimo'] ?? 0);
                 $tieneStockActual = $artEncontrado && $registro['stock_actual'] !== null;
                 $stockActual = $tieneStockActual ? (float) $registro['stock_actual'] : null;
+                $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
 
                 if (!$artEncontrado) {
                     $textoBandStock = 'No encontrado';
@@ -203,69 +214,105 @@ class ExcelExportService
                 $textoEstado = $estaDisponible ? 'Disponible' : 'No disponible';
                 $estiloEstado = $estaDisponible ? 9 : 10;
 
-                $fechaAct = self::formatearFechaSql($registro['fecha_actualizacion'] ?? null);
-
                 // Estilos base de la fila (inactiva, cebra o normal)
                 if (!$estaDisponible) {
                     $stLeft = 15;
                     $stWrap = 16;
                     $stCenter = 17;
                     $stNum = 18;
+                    $stInt = 22;
                 } elseif ($esPar) {
                     $stLeft = 11;
                     $stWrap = 12;
                     $stCenter = 13;
                     $stNum = 14;
+                    $stInt = 21;
                 } else {
                     $stLeft = 0;
                     $stWrap = 5;
                     $stCenter = 6;
                     $stNum = 7;
+                    $stInt = 20;
                 }
 
-                $celdas = [];
-                $celdas[] = $this->celdaTexto("A{$filaActual}", $artCodigo, $stCenter);
-                $celdas[] = $this->celdaTexto("B{$filaActual}", $artNombre, $artEncontrado ? $stWrap : 8);
-                $celdas[] = $this->celdaTexto("C{$filaActual}", $categoria, $stLeft);
-                $celdas[] = $this->celdaTexto("D{$filaActual}", $familia, $stLeft);
-                $celdas[] = $this->celdaTexto("E{$filaActual}", $tipoFamilia, $stLeft);
-
                 if ($tieneStockActual) {
-                    $celdas[] = $this->celdaNumero("F{$filaActual}", $stockActual, $stNum);
                     $textoStockAncho = number_format($stockActual, 5, '.', ',');
                 } elseif (!$artEncontrado) {
-                    $celdas[] = $this->celdaTexto("F{$filaActual}", '—', $stCenter);
                     $textoStockAncho = '—';
                 } else {
-                    $celdas[] = $this->celdaTexto("F{$filaActual}", 'NULL', 10);
                     $textoStockAncho = 'NULL';
                 }
 
-                $celdas[] = $this->celdaNumero("G{$filaActual}", $stockMinimo, $stNum);
-                $celdas[] = $this->celdaTexto("H{$filaActual}", $unidad, $stCenter);
-                $celdas[] = $this->celdaTexto("I{$filaActual}", $textoBandStock, $estiloBandStock);
-                $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
-                $celdas[] = $this->celdaTexto("K{$filaActual}", $textoEstado, $estiloEstado);
-                $celdas[] = $this->celdaTexto("L{$filaActual}", $fechaAct, $stCenter);
+                $celdas = [];
+                if ($esPorCategoria) {
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $artCodigo, $stCenter);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $artNombre, $artEncontrado ? $stWrap : 8);
+                    $celdas[] = $this->celdaEntero("C{$filaActual}", $cantArticulos, $stInt);
+
+                    if ($tieneStockActual) {
+                        $celdas[] = $this->celdaNumero("D{$filaActual}", $stockActual, $stNum);
+                    } elseif (!$artEncontrado) {
+                        $celdas[] = $this->celdaTexto("D{$filaActual}", '—', $stCenter);
+                    } else {
+                        $celdas[] = $this->celdaTexto("D{$filaActual}", 'NULL', 10);
+                    }
+
+                    $celdas[] = $this->celdaNumero("E{$filaActual}", $stockMinimo, $stNum);
+                    $celdas[] = $this->celdaTexto("F{$filaActual}", $unidad, $stCenter);
+                    $celdas[] = $this->celdaTexto("G{$filaActual}", $textoBandStock, $estiloBandStock);
+                    $celdas[] = $this->celdaTexto("H{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
+                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoEstado, $estiloEstado);
+
+                    $valoresAncho = [
+                        1 => $artCodigo,
+                        2 => $artNombre,
+                        3 => (string) $cantArticulos,
+                        4 => $textoStockAncho,
+                        5 => number_format($stockMinimo, 5, '.', ','),
+                        6 => $unidad,
+                        7 => $textoBandStock,
+                        8 => $textoBandCorreo,
+                        9 => $textoEstado,
+                    ];
+                } else {
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $artCodigo, $stCenter);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $artNombre, $artEncontrado ? $stWrap : 8);
+                    $celdas[] = $this->celdaTexto("C{$filaActual}", $categoria, $stLeft);
+                    $celdas[] = $this->celdaTexto("D{$filaActual}", $familia, $stLeft);
+                    $celdas[] = $this->celdaTexto("E{$filaActual}", $tipoFamilia, $stLeft);
+
+                    if ($tieneStockActual) {
+                        $celdas[] = $this->celdaNumero("F{$filaActual}", $stockActual, $stNum);
+                    } elseif (!$artEncontrado) {
+                        $celdas[] = $this->celdaTexto("F{$filaActual}", '—', $stCenter);
+                    } else {
+                        $celdas[] = $this->celdaTexto("F{$filaActual}", 'NULL', 10);
+                    }
+
+                    $celdas[] = $this->celdaNumero("G{$filaActual}", $stockMinimo, $stNum);
+                    $celdas[] = $this->celdaTexto("H{$filaActual}", $unidad, $stCenter);
+                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoBandStock, $estiloBandStock);
+                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
+                    $celdas[] = $this->celdaTexto("K{$filaActual}", $textoEstado, $estiloEstado);
+
+                    $valoresAncho = [
+                        1 => $artCodigo,
+                        2 => $artNombre,
+                        3 => $categoria,
+                        4 => $familia,
+                        5 => $tipoFamilia,
+                        6 => $textoStockAncho,
+                        7 => number_format($stockMinimo, 5, '.', ','),
+                        8 => $unidad,
+                        9 => $textoBandStock,
+                        10 => $textoBandCorreo,
+                        11 => $textoEstado,
+                    ];
+                }
 
                 $alturaFila = mb_strlen($artNombre, 'UTF-8') > 45 ? 30 : 21;
                 $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
 
-                // Actualizar anchos estimados de columnas
-                $valoresAncho = [
-                    1 => $artCodigo,
-                    2 => $artNombre,
-                    3 => $categoria,
-                    4 => $familia,
-                    5 => $tipoFamilia,
-                    6 => $textoStockAncho,
-                    7 => number_format($stockMinimo, 5, '.', ','),
-                    8 => $unidad,
-                    9 => $textoBandStock,
-                    10 => $textoBandCorreo,
-                    11 => $textoEstado,
-                    12 => $fechaAct,
-                ];
                 foreach ($valoresAncho as $colNum => $valStr) {
                     $largo = mb_strlen($valStr, 'UTF-8') + 3;
                     if ($largo > $anchos[$colNum]) {
@@ -286,21 +333,45 @@ class ExcelExportService
             $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
         }
 
-        $nombreHoja = self::sanitizarNombreHoja('Stock ' . $almNombre);
+        $nombreHoja = self::sanitizarNombreHoja($almNombre);
         $sheetXml = $this->construirSheetXml(
             $ultimaColumna,
             $ultimaFila,
             $filaHeader,
             $colsXml,
             $filasXml,
-            $merges
+            $merges,
+            true
         );
 
+        $hojas = [
+            ['nombre' => $nombreHoja, 'xml' => $sheetXml],
+        ];
+
+        if ($esPorCategoria) {
+            $sheetDetalleXml = $this->construirHojaDesgloseArticulos(
+                $registros,
+                $desglosePorCategoria,
+                $almacenesConsulta,
+                $almacenesNombres,
+                $almNombre,
+                $textoAlmacen,
+                $fechaExportacion,
+                $textoOrigen,
+                $tituloBannerDetalle,
+                $etiquetaFecha,
+                $etiquetaOrigen
+            );
+            $hojas[] = [
+                'nombre' => self::sanitizarNombreHoja('Detalle Artículos'),
+                'xml' => $sheetDetalleXml,
+            ];
+        }
+
         return $this->empaquetarXlsx(
-            $nombreHoja,
+            $hojas,
             $tituloBanner,
-            $usuario !== '' ? $usuario : 'Sistema de Alertas Tecnofilm',
-            $sheetXml
+            $usuario !== '' ? $usuario : 'Sistema de Alertas Tecnofilm'
         );
     }
 
@@ -311,9 +382,11 @@ class ExcelExportService
     public static function construirNombreArchivo(
         string $almCodigo,
         string $nombreAlmacen,
-        ?DateTimeInterface $fecha = null
+        ?DateTimeInterface $fecha = null,
+        string $prefijo = 'stock'
     ): string {
         $momento = $fecha ?? new DateTimeImmutable();
+        $prefijoLimpio = preg_replace('/[^A-Za-z0-9_-]/', '', trim($prefijo)) ?: 'stock';
         $codLimpio = preg_replace('/[^A-Za-z0-9_-]/', '', trim($almCodigo)) ?: 'almacen';
 
         $slug = mb_strtolower(trim($nombreAlmacen), 'UTF-8');
@@ -327,25 +400,325 @@ class ExcelExportService
         }
 
         return sprintf(
-            'stock_%s_%s_%s.xlsx',
+            '%s_%s_%s_%s.xlsx',
+            $prefijoLimpio,
             $codLimpio,
             $slug,
             $momento->format('Y-m-d_H-i-s')
         );
     }
 
-    private static function formatearFechaSql(mixed $valor): string
-    {
-        if ($valor instanceof DateTimeInterface) {
-            return $valor->format('d/m/Y H:i:s');
+    /**
+     * Construye el banner superior, los metadatos y la fila de encabezados compartidos por cada hoja.
+     *
+     * @param string[] $encabezados
+     * @return array{
+     *     ultimaColumna: string,
+     *     numColumnas: int,
+     *     filaHeader: int,
+     *     filaInicioDatos: int,
+     *     filasXml: string[],
+     *     merges: string[]
+     * }
+     */
+    private function construirCabeceraHoja(
+        string $tituloBanner,
+        string $textoAlmacen,
+        string $fechaExportacion,
+        string $textoOrigen,
+        array $encabezados,
+        int $alturaHeader = 26,
+        string $etiquetaFecha = 'Fecha y hora de exportación:',
+        string $etiquetaOrigen = 'Origen / Exportado por:'
+    ): array {
+        $numColumnas = count($encabezados);
+        $ultimaColumna = self::indiceAColumna($numColumnas);
+        $filasXml = [];
+        $merges = [];
+
+        // Fila 1: Banner de título
+        $filasXml[] = $this->construirFilaCombinadaTexto(1, 1, $numColumnas, $tituloBanner, 1, 30);
+        $merges[] = "A1:{$ultimaColumna}1";
+
+        // Filas 2..4: Metadatos del reporte
+        $metadatos = [
+            ['Almacén:', $textoAlmacen, 21],
+            [$etiquetaFecha, $fechaExportacion, 21],
+            [$etiquetaOrigen, $textoOrigen, 21],
+        ];
+
+        $filaActual = 2;
+        foreach ($metadatos as [$etiqueta, $valor, $altura]) {
+            $celdas = [];
+            $celdas[] = $this->celdaTexto("A{$filaActual}", $etiqueta, 2);
+            $celdas[] = $this->celdaVacia("B{$filaActual}", 2);
+            $celdas[] = $this->celdaTexto("C{$filaActual}", $valor, 3);
+            for ($c = 4; $c <= $numColumnas; $c++) {
+                $celdas[] = $this->celdaVacia(self::indiceAColumna($c) . $filaActual, 3);
+            }
+            $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$altura}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
+            $merges[] = "A{$filaActual}:B{$filaActual}";
+            $merges[] = "C{$filaActual}:{$ultimaColumna}{$filaActual}";
+            $filaActual++;
         }
 
-        if (is_string($valor) && trim($valor) !== '') {
-            $ts = strtotime($valor);
-            return $ts !== false ? date('d/m/Y H:i:s', $ts) : trim($valor);
+        // Fila 5: Separador visual
+        $filasXml[] = "<row r=\"{$filaActual}\" ht=\"10\" customHeight=\"1\"/>";
+        $filaActual++;
+
+        // Fila 6: Encabezados de la tabla
+        $filaHeader = $filaActual;
+        $celdasHeader = [];
+        foreach ($encabezados as $idx => $tituloCol) {
+            $ref = self::indiceAColumna($idx + 1) . $filaHeader;
+            $celdasHeader[] = $this->celdaTexto($ref, $tituloCol, 4);
+        }
+        $filasXml[] = "<row r=\"{$filaHeader}\" ht=\"{$alturaHeader}\" customHeight=\"1\">" . implode('', $celdasHeader) . '</row>';
+        $filaActual++;
+
+        return [
+            'ultimaColumna' => $ultimaColumna,
+            'numColumnas' => $numColumnas,
+            'filaHeader' => $filaHeader,
+            'filaInicioDatos' => $filaActual,
+            'filasXml' => $filasXml,
+            'merges' => $merges,
+        ];
+    }
+
+    /**
+     * Construye el XML de la segunda hoja con el desglose de artículos por categoría y almacén físico.
+     *
+     * @param array<int, array<string, mixed>>        $registros
+     * @param array<string, array<int, array<string, mixed>>> $desglosePorCategoria
+     * @param string[]                                $almacenesConsulta
+     * @param array<string, string>                   $almacenesNombres
+     */
+    private function construirHojaDesgloseArticulos(
+        array $registros,
+        array $desglosePorCategoria,
+        array $almacenesConsulta,
+        array $almacenesNombres,
+        string $almNombre,
+        string $textoAlmacen,
+        string $fechaExportacion,
+        string $textoOrigen,
+        string $tituloBannerDetalle = '',
+        string $etiquetaFecha = 'Fecha y hora de exportación:',
+        string $etiquetaOrigen = 'Origen / Exportado por:'
+    ): string {
+        $encabezados = [
+            'Código Categoría',
+            'Categoría',
+            'Código Artículo',
+            'Artículo',
+            'Unidad',
+        ];
+        $anchosMin = [1 => 18, 2 => 30, 3 => 18, 4 => 36, 5 => 10];
+        $anchosMax = [1 => 20, 2 => 44, 3 => 22, 4 => 52, 5 => 14];
+
+        $colIdx = 6;
+        foreach ($almacenesConsulta as $codAlm) {
+            $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
+            $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
+            $anchosMin[$colIdx] = 18;
+            $anchosMax[$colIdx] = 26;
+            $colIdx++;
         }
 
-        return '—';
+        $encabezados[] = 'Stock Total';
+        $anchosMin[$colIdx] = 18;
+        $anchosMax[$colIdx] = 24;
+        $colIdx++;
+
+        $encabezados[] = 'Estado Categoría';
+        $anchosMin[$colIdx] = 16;
+        $anchosMax[$colIdx] = 20;
+
+        $numColumnas = count($encabezados);
+        $anchos = $anchosMin;
+        foreach ($encabezados as $idx => $tituloCol) {
+            $cNum = $idx + 1;
+            $anchos[$cNum] = max($anchos[$cNum], mb_strlen($tituloCol, 'UTF-8') + 4);
+        }
+
+        $tituloBanner = $tituloBannerDetalle !== ''
+            ? $tituloBannerDetalle
+            : 'DESGLOSE DE ARTÍCULOS POR CATEGORÍA - ' . mb_strtoupper($almNombre, 'UTF-8');
+        $cabecera = $this->construirCabeceraHoja(
+            $tituloBanner,
+            $textoAlmacen,
+            $fechaExportacion,
+            $textoOrigen,
+            $encabezados,
+            28,
+            $etiquetaFecha,
+            $etiquetaOrigen
+        );
+        $ultimaColumna = $cabecera['ultimaColumna'];
+        $filasXml = $cabecera['filasXml'];
+        $merges = $cabecera['merges'];
+        $filaHeader = $cabecera['filaHeader'];
+        $filaActual = $cabecera['filaInicioDatos'];
+
+        if (empty($registros)) {
+            $mensajeVacio = 'No existen configuraciones que coincidan con los filtros aplicados.';
+            $filasXml[] = $this->construirFilaCombinadaTexto($filaActual, 1, $numColumnas, $mensajeVacio, 19, 28);
+            $merges[] = "A{$filaActual}:{$ultimaColumna}{$filaActual}";
+            $ultimaFila = $filaActual;
+        } else {
+            $idxDetalle = 0;
+
+            foreach ($registros as $registro) {
+                $linCodigo = trim((string) ($registro['lin_codigo'] ?? $registro['art_codigo'] ?? ''));
+                $artEncontrado = !empty($registro['mae_art_codigo']);
+                $catNombre = $artEncontrado
+                    ? trim((string) ($registro['art_nombre'] ?? ''))
+                    : 'No encontrado en catálogo';
+                $estaDisponible = ((int) ($registro['disponible'] ?? 1) === 1);
+                $textoEstado = $estaDisponible ? 'Disponible' : 'No disponible';
+                $estiloEstado = $estaDisponible ? 9 : 10;
+
+                $arts = $desglosePorCategoria[$linCodigo] ?? [];
+
+                if (empty($arts)) {
+                    $artCodigo = '—';
+                    $artNombre = 'Sin artículos con movimientos registrados';
+                    $unidad = '—';
+
+                    $celdas = [];
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $linCodigo, 17);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $catNombre, $artEncontrado ? 16 : 8);
+                    $celdas[] = $this->celdaTexto("C{$filaActual}", $artCodigo, 17);
+                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artNombre, 16);
+                    $celdas[] = $this->celdaTexto("E{$filaActual}", $unidad, 17);
+
+                    $c = 6;
+                    $valoresAncho = [
+                        1 => $linCodigo,
+                        2 => $catNombre,
+                        3 => $artCodigo,
+                        4 => $artNombre,
+                        5 => $unidad,
+                    ];
+
+                    foreach ($almacenesConsulta as $ignored) {
+                        $ref = self::indiceAColumna($c) . $filaActual;
+                        $celdas[] = $this->celdaNumero($ref, 0.0, 18);
+                        $valoresAncho[$c] = number_format(0.0, 5, '.', ',');
+                        $c++;
+                    }
+
+                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, 0.0, 18);
+                    $valoresAncho[$c] = number_format(0.0, 5, '.', ',');
+                    $c++;
+
+                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
+                    $valoresAncho[$c] = $textoEstado;
+
+                    $alturaFila = mb_strlen($catNombre, 'UTF-8') > 45 ? 30 : 21;
+                    $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
+
+                    foreach ($valoresAncho as $colNum => $valStr) {
+                        $largo = mb_strlen($valStr, 'UTF-8') + 3;
+                        if ($largo > $anchos[$colNum]) {
+                            $anchos[$colNum] = $largo;
+                        }
+                    }
+
+                    $filaActual++;
+                    $idxDetalle++;
+                    continue;
+                }
+
+                foreach ($arts as $art) {
+                    $esPar = ($idxDetalle % 2 === 1);
+                    if (!$estaDisponible) {
+                        $stWrap = 16;
+                        $stCenter = 17;
+                        $stNum = 18;
+                    } elseif ($esPar) {
+                        $stWrap = 12;
+                        $stCenter = 13;
+                        $stNum = 14;
+                    } else {
+                        $stWrap = 5;
+                        $stCenter = 6;
+                        $stNum = 7;
+                    }
+
+                    $artCod = trim((string) ($art['art_codigo'] ?? ''));
+                    $artNom = trim((string) ($art['art_nombre'] ?? ''));
+                    $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
+                    $umeTexto = $umeArt !== '' ? $umeArt : '—';
+                    $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
+                    $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
+
+                    $celdas = [];
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $linCodigo, $stCenter);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $catNombre, $artEncontrado ? $stWrap : 8);
+                    $celdas[] = $this->celdaTexto("C{$filaActual}", $artCod, $stCenter);
+                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artNom, $stWrap);
+                    $celdas[] = $this->celdaTexto("E{$filaActual}", $umeTexto, $stCenter);
+
+                    $c = 6;
+                    $valoresAncho = [
+                        1 => $linCodigo,
+                        2 => $catNombre,
+                        3 => $artCod,
+                        4 => $artNom,
+                        5 => $umeTexto,
+                    ];
+
+                    foreach ($almacenesConsulta as $codAlm) {
+                        $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
+                        $ref = self::indiceAColumna($c) . $filaActual;
+                        $celdas[] = $this->celdaNumero($ref, $valAlm, $stNum);
+                        $valoresAncho[$c] = number_format($valAlm, 5, '.', ',');
+                        $c++;
+                    }
+
+                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotalArt, $stNum);
+                    $valoresAncho[$c] = number_format($stockTotalArt, 5, '.', ',');
+                    $c++;
+
+                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
+                    $valoresAncho[$c] = $textoEstado;
+
+                    $maxLenTexto = max(mb_strlen($catNombre, 'UTF-8'), mb_strlen($artNom, 'UTF-8'));
+                    $alturaFila = $maxLenTexto > 45 ? 30 : 21;
+                    $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
+
+                    foreach ($valoresAncho as $colNum => $valStr) {
+                        $largo = mb_strlen($valStr, 'UTF-8') + 3;
+                        if ($largo > $anchos[$colNum]) {
+                            $anchos[$colNum] = $largo;
+                        }
+                    }
+
+                    $filaActual++;
+                    $idxDetalle++;
+                }
+            }
+
+            $ultimaFila = $filaActual - 1;
+        }
+
+        $colsXml = [];
+        for ($c = 1; $c <= $numColumnas; $c++) {
+            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
+            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
+        }
+
+        return $this->construirSheetXml(
+            $ultimaColumna,
+            $ultimaFila,
+            $filaHeader,
+            $colsXml,
+            $filasXml,
+            $merges,
+            false
+        );
     }
 
     private static function sanitizarNombreHoja(string $nombre): string
@@ -412,6 +785,11 @@ class ExcelExportService
         return "<c r=\"{$ref}\" t=\"n\" s=\"{$estilo}\"><v>{$num}</v></c>";
     }
 
+    private function celdaEntero(string $ref, int $valor, int $estilo): string
+    {
+        return "<c r=\"{$ref}\" t=\"n\" s=\"{$estilo}\"><v>{$valor}</v></c>";
+    }
+
     private function celdaVacia(string $ref, int $estilo): string
     {
         return "<c r=\"{$ref}\" s=\"{$estilo}\"/>";
@@ -442,7 +820,8 @@ class ExcelExportService
         int $filaHeader,
         array $colsXml,
         array $filasXml,
-        array $merges
+        array $merges,
+        bool $tabSelected = true
     ): string {
         $autoFilterXml = "<autoFilter ref=\"A{$filaHeader}:{$ultimaColumna}{$ultimaFila}\"/>";
 
@@ -455,12 +834,16 @@ class ExcelExportService
             $mergeXml = '<mergeCells count="' . count($merges) . '">' . implode('', $mergeTags) . '</mergeCells>';
         }
 
+        $sheetViewXml = $tabSelected
+            ? '<sheetView tabSelected="1" workbookViewId="0"/>'
+            : '<sheetView workbookViewId="0"/>';
+
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . "<dimension ref=\"A1:{$ultimaColumna}{$ultimaFila}\"/>"
             . '<sheetViews>'
-            . '<sheetView tabSelected="1" workbookViewId="0"/>'
+            . $sheetViewXml
             . '</sheetViews>'
             . '<sheetFormatPr defaultRowHeight="20"/>'
             . '<cols>' . implode('', $colsXml) . '</cols>'
@@ -489,31 +872,31 @@ class ExcelExportService
             . '</sst>';
     }
 
-    private function construirStylesXml(): string
+private function construirStylesXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<numFmts count="1">'
+            . '<numFmts count="2">'
             . '<numFmt numFmtId="164" formatCode="#,##0.00000"/>'
+            . '<numFmt numFmtId="165" formatCode="#,##0"/>'
             . '</numFmts>'
             . '<fonts count="7">'
             . '<font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
-            . '<font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+            // fontId="1": cambiado de FFFFFFFF a FF0F172A para que el título sea visible sin fondo
+            . '<font><b/><sz val="13"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
             . '<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Calibri"/></font>'
             . '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
             . '<font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Calibri"/></font>'
             . '<font><b/><sz val="10"/><color rgb="FF15803D"/><name val="Calibri"/></font>'
             . '<font><sz val="10"/><color rgb="FF64748B"/><name val="Calibri"/></font>'
             . '</fonts>'
-            . '<fills count="8">'
+            . '<fills count="3">'
+            // 0: Sin relleno (transparente)
             . '<fill><patternFill patternType="none"/></fill>'
+            // 1: Reservado por Excel (no borrar)
             . '<fill><patternFill patternType="gray125"/></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/><bgColor indexed="64"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/><bgColor indexed="64"/></patternFill></fill>'
+            // 2: Negro / gris oscuro solo para encabezados
             . '<fill><patternFill patternType="solid"><fgColor rgb="FF1F2229"/><bgColor indexed="64"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>'
-            . '<fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>'
             . '</fills>'
             . '<borders count="3">'
             . '<border><left/><right/><top/><bottom/><diagonal/></border>'
@@ -535,47 +918,53 @@ class ExcelExportService
             . '<cellStyleXfs count="1">'
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'
             . '</cellStyleXfs>'
-            . '<cellXfs count="20">'
+            . '<cellXfs count="23">'
             // 0: Normal texto izquierda
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
-            // 1: Banner título
-            . '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>'
+            // 1: Banner título (transparente con texto oscuro)
+            . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>'
             // 2: Etiqueta de metadatos
-            . '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
             // 3: Valor de metadatos
-            . '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
-            // 4: Encabezado de tabla
-            . '<xf numFmtId="0" fontId="3" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+            // 4: Encabezado de tabla (ÚNICO con fondo negro fillId="2")
+            . '<xf numFmtId="0" fontId="3" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             // 5: Normal texto con ajuste de línea
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 6: Normal texto centrado
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 7: Normal numérico #,##0.00000
             . '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-            // 8: Badge Alerta (rojo)
-            . '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-            // 9: Badge Activo / Con Stock (verde)
-            . '<xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-            // 10: Badge Neutro / Muted
-            . '<xf numFmtId="0" fontId="6" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 8: Badge Alerta (solo texto rojo, fondo transparente)
+            . '<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 9: Badge Activo / Con Stock (solo texto verde, fondo transparente)
+            . '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 10: Badge Neutro / Muted (solo texto gris, fondo transparente)
+            . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 11: Cebra texto izquierda
-            . '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
             // 12: Cebra texto con ajuste de línea
-            . '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 13: Cebra texto centrado
-            . '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 14: Cebra numérico #,##0.00000
-            . '<xf numFmtId="164" fontId="0" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+            . '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 15: Inactivo texto izquierda
-            . '<xf numFmtId="0" fontId="6" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
             // 16: Inactivo texto con ajuste de línea
-            . '<xf numFmtId="0" fontId="6" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 17: Inactivo texto centrado
-            . '<xf numFmtId="0" fontId="6" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 18: Inactivo numérico #,##0.00000
-            . '<xf numFmtId="164" fontId="6" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+            . '<xf numFmtId="164" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 19: Fila mensaje vacío
-            . '<xf numFmtId="0" fontId="6" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 20: Normal entero #,##0 centrado
+            . '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 21: Cebra entero #,##0 centrado
+            . '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 22: Inactivo entero #,##0 centrado
+            . '<xf numFmtId="165" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             . '</cellXfs>'
             . '<cellStyles count="1">'
             . '<cellStyle name="Normal" xfId="0" builtinId="0"/>'
@@ -583,12 +972,20 @@ class ExcelExportService
             . '</styleSheet>';
     }
 
+    /**
+     * Empaqueta una o más hojas XML junto con los estilos y cadenas compartidas en un archivo .xlsx.
+     *
+     * @param array<int, array{nombre: string, xml: string}> $hojas
+     */
     private function empaquetarXlsx(
-        string $nombreHoja,
+        array $hojas,
         string $titulo,
-        string $autor,
-        string $sheetXml
+        string $autor
     ): string {
+        if (empty($hojas)) {
+            throw new RuntimeException('Debe existir al menos una hoja para generar el Excel.');
+        }
+
         $archivoTemp = tempnam(sys_get_temp_dir(), 'xlsx_stock_');
         if ($archivoTemp === false) {
             throw new RuntimeException('No se pudo crear el archivo temporal para generar el Excel.');
@@ -601,16 +998,30 @@ class ExcelExportService
         }
 
         $isoUtc = gmdate('Y-m-d\TH:i:s\Z');
-        $hojaEsc = self::limpiarXml($nombreHoja);
         $tituloEsc = self::limpiarXml($titulo);
         $autorEsc = self::limpiarXml($autor);
+
+        $overridesSheetsXml = '';
+        $workbookSheetsXml = '';
+        $relsSheetsXml = '';
+
+        foreach (array_values($hojas) as $idx => $hoja) {
+            $sheetNum = $idx + 1;
+            $hojaEsc = self::limpiarXml((string) $hoja['nombre']);
+            $overridesSheetsXml .= "<Override PartName=\"/xl/worksheets/sheet{$sheetNum}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>";
+            $workbookSheetsXml .= "<sheet name=\"{$hojaEsc}\" sheetId=\"{$sheetNum}\" r:id=\"rId{$sheetNum}\"/>";
+            $relsSheetsXml .= "<Relationship Id=\"rId{$sheetNum}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{$sheetNum}.xml\"/>";
+        }
+
+        $relStylesId = 'rId' . (count($hojas) + 1);
+        $relStringsId = 'rId' . (count($hojas) + 2);
 
         $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             . '<Default Extension="xml" ContentType="application/xml"/>'
             . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            . $overridesSheetsXml
             . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             . '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
             . '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
@@ -620,7 +1031,7 @@ class ExcelExportService
         $rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
             . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
             . '</Relationships>';
 
@@ -628,15 +1039,15 @@ class ExcelExportService
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<sheets>'
-            . "<sheet name=\"{$hojaEsc}\" sheetId=\"1\" r:id=\"rId1\"/>"
+            . $workbookSheetsXml
             . '</sheets>'
             . '</workbook>';
 
         $workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-            . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+            . $relsSheetsXml
+            . "<Relationship Id=\"{$relStylesId}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+            . "<Relationship Id=\"{$relStringsId}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/>"
             . '</Relationships>';
 
         $coreProps = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -666,7 +1077,11 @@ class ExcelExportService
             $zip->addFromString('xl/_rels/workbook.xml.rels', $workbookRels);
             $zip->addFromString('xl/styles.xml', $this->construirStylesXml());
             $zip->addFromString('xl/sharedStrings.xml', $this->construirSharedStringsXml());
-            $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+
+            foreach (array_values($hojas) as $idx => $hoja) {
+                $sheetNum = $idx + 1;
+                $zip->addFromString("xl/worksheets/sheet{$sheetNum}.xml", (string) $hoja['xml']);
+            }
 
             if (!$zip->close()) {
                 throw new RuntimeException('No se pudo finalizar el archivo Excel (.xlsx).');

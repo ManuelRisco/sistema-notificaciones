@@ -1,18 +1,27 @@
 # 1. Variables de entorno y credenciales sensibles
 .env
 .env.*
+!.env.example
 
-# 2. Dependencias de Composer
+# 2. Dependencias y cachés de herramientas
 /vendor/
+/node_modules/
+.phpunit.result.cache
+.php-cs-fixer.cache
 
-# 3. Registros de ejecución (Logs) y candados de concurrencia
-/logs/**/*.log
-/logs/*.log
-/logs/*.lock
+# 3. Registros de ejecución (logs) y candados de concurrencia
+/logs/
+*.log
 
-# 4. Archivos temporales y de depuración
+# 4. Archivos generados, temporales y de depuración
+*.xlsx
 *.tmp
+*.temp
 *.bak
+*.swp
+*.swo
+*~
+*.orig
 error_log
 php_errors.log
 
@@ -20,12 +29,12 @@ php_errors.log
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
 .DS_Store
+._*
 
-# 6. Entornos de desarrollo y configuración local de IDEs
-.idea/workspace.xml
-.idea/shelf/
-.idea/httpRequests/
-.idea/dataSources.local.xml
-.vscode/*
-!.vscode/settings.json
+# 6. Entornos de desarrollo y configuración local de IDEs / editores
+.idea/
+.vscode/
+*.iml

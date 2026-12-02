@@ -32,12 +32,18 @@ try {
     foreach ($articulos as $articulo) {
         $almCod = $articulo['alm_codigo'] ?? '';
         $almNom = function_exists('getNombreAlmacen') ? getNombreAlmacen($almCod) : '';
+        $esCategoria = (($articulo['modo_monitoreo'] ?? 'articulo') === 'categoria');
 
-        echo "Artículo: "
+        echo ($esCategoria ? "Categoría: " : "Artículo: ")
             . $articulo['art_codigo'] . "\n";
 
         echo "Descripción: "
             . $articulo['descripcion'] . "\n";
+
+        if ($esCategoria) {
+            echo "Artículos incluidos: "
+                . (int) ($articulo['cant_articulos'] ?? 0) . "\n";
+        }
 
         echo "Almacén: "
             . $almCod . ($almNom !== '' ? " ({$almNom})" : '') . "\n";

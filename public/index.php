@@ -14,6 +14,7 @@ $raizProyecto = dirname(__DIR__);
 // Validar autorización y recuperar almacén activo
 $almActivo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
 $nombreAlmacen = getNombreAlmacen($almActivo);
+$esPorCategoria = esMonitoreoPorCategoria($almActivo);
 
 $conexion = null;
 $registros = [];
@@ -38,9 +39,9 @@ $filtroCatalogo = isset($_GET['catalogo']) && $_GET['catalogo'] === 'no_encontra
     ? 'no_encontrado'
     : '';
 
-$filtroCategoria = isset($_GET['categoria']) ? trim((string)$_GET['categoria']) : '';
-$filtroFamilia = isset($_GET['familia']) ? trim((string)$_GET['familia']) : '';
-$filtroTfa = isset($_GET['tfa']) ? trim((string)$_GET['tfa']) : '';
+$filtroCategoria = (!$esPorCategoria && isset($_GET['categoria'])) ? trim((string)$_GET['categoria']) : '';
+$filtroFamilia = (!$esPorCategoria && isset($_GET['familia'])) ? trim((string)$_GET['familia']) : '';
+$filtroTfa = (!$esPorCategoria && isset($_GET['tfa'])) ? trim((string)$_GET['tfa']) : '';
 
 $ordenValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc'];
 $orden = isset($_GET['orden']) && in_array((string)$_GET['orden'], $ordenValidos, true)
@@ -97,8 +98,8 @@ try {
     $porPagina = $resultadoPaginado['por_pagina'];
     $totalPaginas = $resultadoPaginado['total_paginas'];
 
-    // 7. Opciones de Detalle (Categoría, Familia, Tipo familia) para los filtros
-    if (!$esAjax) {
+    // 7. Opciones de Detalle (Categoría, Familia, Tipo familia) para los filtros (solo modo artículo)
+    if (!$esAjax && !$esPorCategoria) {
         $opcionesDetalle = $repositorio->obtenerOpcionesClasificacion($almActivo);
         $opcionesCategoria = $opcionesDetalle['categorias'];
         $opcionesFamilia = $opcionesDetalle['familias'];
@@ -164,7 +165,7 @@ if ($esAjax) {
     }
 
     ob_start();
-    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos);
+    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria);
     $tbodyHtml = (string) ob_get_clean();
 
     ob_start();
@@ -197,8 +198,9 @@ $artParam = trim((string) ($_GET['art'] ?? ''));
 $nomParam = trim((string) ($_GET['nom'] ?? ''));
 
 $detalleArticuloParam = '';
+$etiquetaParaObjeto = $esPorCategoria ? 'para la categoría' : 'para el artículo';
 if ($artParam !== '') {
-    $detalleArticuloParam = ' para el artículo <strong>' . htmlspecialchars($artParam, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong>';
+    $detalleArticuloParam = ' ' . $etiquetaParaObjeto . ' <strong>' . htmlspecialchars($artParam, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</strong>';
     if ($nomParam !== '') {
         $detalleArticuloParam .= '<br><span class="articulo-nombre-secundario">' . htmlspecialchars($nomParam, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</span>';
     }
@@ -257,7 +259,6 @@ $nombreBD = getDatabaseName();
     $tituloEncabezado = 'ALMACÉN - ' . strtoupper(getNombreAlmacen($almActivo));
     $etiquetaAlmsActivo = getEtiquetaAlmacenes($almActivo);
     $prefijoAlmsActivo = esAlmacenCompuesto($almActivo) ? 'Almacenes' : 'Almacén';
-    $subtituloEncabezado = "Sistema de Alertas y Monitoreo de Stock Mínimo · {$prefijoAlmsActivo}: {$etiquetaAlmsActivo}";
     ob_start();
     ?>
         <a href="seleccionar_almacen.php" class="btn btn-secundario" title="Cambiar de almacén">
@@ -308,13 +309,13 @@ $nombreBD = getDatabaseName();
                 <?php if ($filtroCatalogo !== ''): ?>
                     <input type="hidden" name="catalogo" value="<?= h($filtroCatalogo) ?>">
                 <?php endif; ?>
-                <?php if ($filtroCategoria !== ''): ?>
+                <?php if (!$esPorCategoria && $filtroCategoria !== ''): ?>
                     <input type="hidden" name="categoria" value="<?= h($filtroCategoria) ?>">
                 <?php endif; ?>
-                <?php if ($filtroFamilia !== ''): ?>
+                <?php if (!$esPorCategoria && $filtroFamilia !== ''): ?>
                     <input type="hidden" name="familia" value="<?= h($filtroFamilia) ?>">
                 <?php endif; ?>
-                <?php if ($filtroTfa !== ''): ?>
+                <?php if (!$esPorCategoria && $filtroTfa !== ''): ?>
                     <input type="hidden" name="tfa" value="<?= h($filtroTfa) ?>">
                 <?php endif; ?>
                 <?php if ($orden !== ''): ?>
@@ -324,7 +325,7 @@ $nombreBD = getDatabaseName();
 
                 <div class="busqueda-campo busqueda-campo-texto">
                     <label for="articulo">
-                        Buscar artículo por código o nombre
+                        <?= $esPorCategoria ? 'Buscar categoría por código o nombre' : 'Buscar artículo por código o nombre' ?>
                     </label>
                     <input
                             type="search"
@@ -332,7 +333,7 @@ $nombreBD = getDatabaseName();
                             name="q"
                             maxlength="50"
                             value="<?= h($busqueda) ?>"
-                            placeholder="020100427 | ROJO BANDERA 409"
+                            placeholder="<?= $esPorCategoria ? '044 | MB COLORES' : '020100427 | ROJO BANDERA 409' ?>"
                             autocomplete="off"
                     >
                 </div>
@@ -408,50 +409,56 @@ $nombreBD = getDatabaseName();
 
         <?php if ($error === null || !empty($registros) || $hayFiltrosActivos): ?>
             <div class="tabla-contenedor">
-                <table>
+                <table class="<?= $esPorCategoria ? 'tabla-modo-categoria' : '' ?>">
                     <thead>
                     <tr>
-                        <th>Artículo</th>
+                        <th><?= $esPorCategoria ? 'Categoría' : 'Artículo' ?></th>
+                        <?php if ($esPorCategoria): ?>
+                            <th>Artículos</th>
+                        <?php else: ?>
+                            <?php
+                            $construirOpcionesClasificacion = static function (string $claveParam, string $valorActivo, array $lista): array {
+                                $opciones = [[
+                                    'href' => urlConFiltros([$claveParam => '', 'pagina' => '']),
+                                    'seleccionada' => ($valorActivo === ''),
+                                    'texto' => 'Todas las opciones',
+                                ]];
+                                foreach ($lista as $item) {
+                                    $opciones[] = [
+                                        'href' => urlConFiltros([$claveParam => ($valorActivo === $item ? '' : $item), 'pagina' => '']),
+                                        'seleccionada' => ($valorActivo === $item),
+                                        'texto' => $item,
+                                        'title' => $item,
+                                    ];
+                                }
+                                return $opciones;
+                            };
+
+                            renderThFiltro(
+                                'Categoría',
+                                'menu-filtro-categoria',
+                                $filtroCategoria !== '',
+                                'Filtrar por Categoría',
+                                $construirOpcionesClasificacion('categoria', $filtroCategoria, $opcionesCategoria)
+                            );
+                            renderThFiltro(
+                                'Familia',
+                                'menu-filtro-familia',
+                                $filtroFamilia !== '',
+                                'Filtrar por Familia',
+                                $construirOpcionesClasificacion('familia', $filtroFamilia, $opcionesFamilia)
+                            );
+                            renderThFiltro(
+                                'Tipo familia',
+                                'menu-filtro-tfa',
+                                $filtroTfa !== '',
+                                'Filtrar por Tipo familia',
+                                $construirOpcionesClasificacion('tfa', $filtroTfa, $opcionesTfa)
+                            );
+                            ?>
+                        <?php endif; ?>
+
                         <?php
-                        $construirOpcionesClasificacion = static function (string $claveParam, string $valorActivo, array $lista): array {
-                            $opciones = [[
-                                'href' => urlConFiltros([$claveParam => '', 'pagina' => '']),
-                                'seleccionada' => ($valorActivo === ''),
-                                'texto' => 'Todas las opciones',
-                            ]];
-                            foreach ($lista as $item) {
-                                $opciones[] = [
-                                    'href' => urlConFiltros([$claveParam => ($valorActivo === $item ? '' : $item), 'pagina' => '']),
-                                    'seleccionada' => ($valorActivo === $item),
-                                    'texto' => $item,
-                                    'title' => $item,
-                                ];
-                            }
-                            return $opciones;
-                        };
-
-                        renderThFiltro(
-                            'Categoría',
-                            'menu-filtro-categoria',
-                            $filtroCategoria !== '',
-                            'Filtrar por Categoría',
-                            $construirOpcionesClasificacion('categoria', $filtroCategoria, $opcionesCategoria)
-                        );
-                        renderThFiltro(
-                            'Familia',
-                            'menu-filtro-familia',
-                            $filtroFamilia !== '',
-                            'Filtrar por Familia',
-                            $construirOpcionesClasificacion('familia', $filtroFamilia, $opcionesFamilia)
-                        );
-                        renderThFiltro(
-                            'Tipo familia',
-                            'menu-filtro-tfa',
-                            $filtroTfa !== '',
-                            'Filtrar por Tipo familia',
-                            $construirOpcionesClasificacion('tfa', $filtroTfa, $opcionesTfa)
-                        );
-
                         renderThFiltro(
                             'Stock físico',
                             'menu-filtro-stock-fisico',
@@ -473,7 +480,8 @@ $nombreBD = getDatabaseName();
                                     'seleccionada' => ($orden === 'stock_asc'),
                                     'texto' => 'De menor a mayor (↑)',
                                 ],
-                            ]
+                            ],
+                            'col-numerica'
                         );
 
                         renderThFiltro(
@@ -497,7 +505,8 @@ $nombreBD = getDatabaseName();
                                     'seleccionada' => ($orden === 'minimo_asc'),
                                     'texto' => 'De menor a mayor (↑)',
                                 ],
-                            ]
+                            ],
+                            'col-numerica'
                         );
 
                         $opcionesFiltroStock = [
@@ -585,7 +594,7 @@ $nombreBD = getDatabaseName();
                     </tr>
                     </thead>
                     <tbody id="tabla-configuraciones-body">
-                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos); ?>
+                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria); ?>
                     </tbody>
                 </table>
             </div>
@@ -609,7 +618,9 @@ document.addEventListener('DOMContentLoaded', function() {
         pagina: <?= (int) $paginaActual ?>,
         porPagina: <?= (int) $porPagina ?>,
         totalPaginas: <?= (int) $totalPaginas ?>,
-        busqueda: <?= json_encode($busqueda, JSON_UNESCAPED_UNICODE) ?>
+        busqueda: <?= json_encode($busqueda, JSON_UNESCAPED_UNICODE) ?>,
+        esPorCategoria: <?= json_encode($esPorCategoria) ?>,
+        almCodigo: <?= json_encode($almActivo, JSON_UNESCAPED_UNICODE) ?>
     });
 });
 </script>

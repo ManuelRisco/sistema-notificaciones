@@ -83,6 +83,15 @@ class StockAlertService
                 );
             }
 
+            $almCodItem = trim((string) ($articulo['alm_codigo'] ?? ''));
+            $modoMonitoreo = (string) (
+                $articulo['modo_monitoreo']
+                ?? (function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodItem)
+                    ? 'categoria'
+                    : 'articulo')
+            );
+            $cantArticulos = (int) ($articulo['cant_articulos'] ?? ($modoMonitoreo === 'articulo' ? 1 : 0));
+
             // Preparar el resultado del procesamiento
             $resultados[] = [
                 'emp_codigo' => $articulo['emp_codigo'],
@@ -90,6 +99,8 @@ class StockAlertService
                 'art_codigo' => trim($articulo['art_codigo']),
                 'descripcion' => $articulo['descripcion'],
                 'alm_codigo' => $articulo['alm_codigo'],
+                'modo_monitoreo' => $modoMonitoreo,
+                'cant_articulos' => $cantArticulos,
 
                 'categoria' => trim((string) ($articulo['categoria'] ?? '')),
                 'fam_nombre' => trim((string) ($articulo['fam_nombre'] ?? '')),

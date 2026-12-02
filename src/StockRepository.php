@@ -8,8 +8,19 @@ use RuntimeException;
 
 class StockRepository
 {
+    private const TABLA_ARTICULO = 'cfg_alerta_stock_articulo';
+    private const TABLA_CATEGORIA = 'cfg_alerta_stock_categoria';
+
     private mixed $connection;
     private string $database;
+
+    /**
+     * Indica si el almacén indicado opera en modo de monitoreo por categoría.
+     */
+    private function esPorCategoria(string $almCodigo): bool
+    {
+        return function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodigo);
+    }
 
     /**
      * Recibe la conexión existente de SQL Server y opcionalmente el nombre de la BD.
@@ -89,12 +100,12 @@ class StockRepository
 
         if (count($limpios) === 1) {
             return [
-                'sql' => "{$columna} = ?",
+                'sql' => "{$columna} = CAST(? AS CHAR(3))",
                 'params' => $limpios,
             ];
         }
 
-        $placeholders = implode(', ', array_fill(0, count($limpios), '?'));
+        $placeholders = implode(', ', array_fill(0, count($limpios), 'CAST(? AS CHAR(3))'));
 
         return [
             'sql' => "{$columna} IN ({$placeholders})",
@@ -103,22 +114,68 @@ class StockRepository
     }
 
     /**
-     * Obtiene el stock físico total de los artículos configurados y DISPONIBLES (disponible = 1).
+     * Obtiene el stock físico total de los elementos configurados y DISPONIBLES (disponible = 1).
      * Suma todos los lotes y todos los almacenes asociados a cada almacén lógico configurado.
      * Puede filtrar por un almacén específico o retornar todos los configurados si $almCodigo es null.
      */
     public function obtenerStockConfigurado(?string $almCodigo = null): array
     {
         $almLimpio = ($almCodigo !== null && trim($almCodigo) !== '') ? trim($almCodigo) : null;
-        $cte = $this->cteStockConfigurado($almLimpio, 'AND cfg.disponible = 1');
+
+        if ($almLimpio !== null) {
+            return $this->esPorCategoria($almLimpio)
+                ? $this->obtenerStockConfiguradoCategoria($almLimpio)
+                : $this->obtenerStockConfiguradoArticulo($almLimpio);
+        }
+
+        if (!function_exists('getAlmacenesSoportados')) {
+            return $this->obtenerStockConfiguradoArticulo(null);
+        }
+
+        $resultados = [];
+        foreach (array_keys(getAlmacenesSoportados()) as $codSop) {
+            $codStr = trim((string) $codSop);
+            if ($codStr === '') {
+                continue;
+            }
+
+            $filas = $this->esPorCategoria($codStr)
+                ? $this->obtenerStockConfiguradoCategoria($codStr)
+                : $this->obtenerStockConfiguradoArticulo($codStr);
+
+            foreach ($filas as $fila) {
+                $resultados[] = $fila;
+            }
+        }
+
+        usort($resultados, static function (array $a, array $b): int {
+            $cmpAlm = strcmp(trim((string) ($a['alm_codigo'] ?? '')), trim((string) ($b['alm_codigo'] ?? '')));
+            if ($cmpAlm !== 0) {
+                return $cmpAlm;
+            }
+
+            return strcmp(trim((string) ($a['art_codigo'] ?? '')), trim((string) ($b['art_codigo'] ?? '')));
+        });
+
+        return $resultados;
+    }
+
+    /**
+     * Obtiene el stock físico configurado por artículo (modo 'articulo').
+     */
+    private function obtenerStockConfiguradoArticulo(?string $almCodigo = null): array
+    {
+        $cte = $this->cteStockConfigurado($almCodigo, 'AND cfg.disponible = 1');
 
         $condicionAlmMain = '';
         $params = $cte['params'];
 
-        if ($almLimpio !== null) {
+        if ($almCodigo !== null && trim($almCodigo) !== '') {
             $condicionAlmMain = 'AND cfg.alm_codigo = ?';
-            $params[] = $almLimpio;
+            $params[] = trim($almCodigo);
         }
+
+        $tabla = self::TABLA_ARTICULO;
 
         $sql = "
             {$cte['sql']}
@@ -135,13 +192,15 @@ class StockRepository
                 RTRIM(tf.tfa_nombre) AS tfa_nombre,
 
                 ISNULL(s.stock_actual, 0) AS stock_actual,
+                CAST(1 AS INT) AS cant_articulos,
 
                 cfg.stock_minimo,
                 cfg.band_stock,
                 cfg.band_correo,
-                cfg.disponible
+                cfg.disponible,
+                'articulo' AS modo_monitoreo
 
-            FROM [{$this->database}].dbo.cfg_alerta_stock cfg
+            FROM [{$this->database}].dbo.{$tabla} cfg
 
             INNER JOIN [{$this->database}].dbo.mae_articulo c
                 ON c.emp_codigo = cfg.emp_codigo
@@ -168,7 +227,64 @@ class StockRepository
     }
 
     /**
-     * Actualiza las banderas de un artículo.
+     * Obtiene el stock físico consolidado por categoría (modo 'categoria').
+     */
+    private function obtenerStockConfiguradoCategoria(string $almCodigo): array
+    {
+        $almLimpio = trim($almCodigo);
+        $cte = $this->cteStockConfiguradoCategoria($almLimpio, 'AND cfg.disponible = 1');
+        $params = array_merge($cte['params'], [$almLimpio]);
+        $tabla = self::TABLA_CATEGORIA;
+
+        $sql = "
+            {$cte['sql']}
+
+            SELECT
+                cfg.emp_codigo,
+                RTRIM(cfg.lin_codigo) AS art_codigo,
+                RTRIM(cfg.lin_codigo) AS lin_codigo,
+                RTRIM(l.lin_nombre) AS descripcion,
+                cfg.alm_codigo,
+                ISNULL(s.unidad_medida, '') AS unidad_medida,
+
+                RTRIM(l.lin_nombre) AS categoria,
+                '' AS fam_nombre,
+                '' AS tfa_nombre,
+
+                ISNULL(s.stock_actual, 0) AS stock_actual,
+                ISNULL(s.cant_articulos, 0) AS cant_articulos,
+
+                cfg.stock_minimo,
+                cfg.band_stock,
+                cfg.band_correo,
+                cfg.disponible,
+                'categoria' AS modo_monitoreo
+
+            FROM [{$this->database}].dbo.{$tabla} cfg
+
+            INNER JOIN [{$this->database}].dbo.mae_linea l
+                ON l.lin_codigo = cfg.lin_codigo
+
+            LEFT JOIN StockCalculado s
+                ON s.emp_codigo = cfg.emp_codigo
+                AND s.lin_codigo = cfg.lin_codigo
+                AND s.alm_codigo = cfg.alm_codigo
+
+            WHERE cfg.disponible = 1
+              AND cfg.alm_codigo = CAST(? AS CHAR(3))
+
+            ORDER BY cfg.alm_codigo, cfg.lin_codigo;
+        ";
+
+        return $this->consultar(
+            $sql,
+            $params,
+            'No se pudo obtener el stock configurado'
+        );
+    }
+
+    /**
+     * Actualiza las banderas de un artículo o categoría según el modo del almacén.
      */
     public function actualizarBanderas(
         string $empresa,
@@ -184,15 +300,25 @@ class StockRepository
             );
         }
 
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $codigoParam = trim($articulo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $condCodigo = 'art_codigo = ?';
+            $codigoParam = $articulo;
+        }
+
         $sql = "
-            UPDATE [{$this->database}].dbo.cfg_alerta_stock
+            UPDATE [{$this->database}].dbo.{$tabla}
             SET
                 band_stock = ?,
                 band_correo = ?,
                 fecha_actualizacion = SYSDATETIME()
             WHERE
                 emp_codigo = ?
-                AND art_codigo = ?
+                AND {$condCodigo}
                 AND alm_codigo = ?
                 AND (
                     band_stock <> ?
@@ -206,7 +332,7 @@ class StockRepository
                 $bandStock,
                 $bandCorreo,
                 $empresa,
-                $articulo,
+                $codigoParam,
                 $almacen,
                 $bandStock,
                 $bandCorreo
@@ -217,21 +343,31 @@ class StockRepository
     }
 
     /**
-     * Marca una alerta como notificada.
+     * Marca una alerta como notificada (artículo o categoría según el modo del almacén).
      */
     public function marcarCorreoEnviado(
         string $empresa,
         string $articulo,
         string $almacen
     ): void {
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $codigoParam = trim($articulo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $condCodigo = 'art_codigo = ?';
+            $codigoParam = $articulo;
+        }
+
         $sql = "
-            UPDATE [{$this->database}].dbo.cfg_alerta_stock
+            UPDATE [{$this->database}].dbo.{$tabla}
             SET
                 band_correo = 1,
                 fecha_actualizacion = SYSDATETIME()
             WHERE
                 emp_codigo = ?
-                AND art_codigo = ?
+                AND {$condCodigo}
                 AND alm_codigo = ?
                 AND band_stock = 1
                 AND band_correo = 0;
@@ -239,7 +375,7 @@ class StockRepository
 
         $this->ejecutar(
             $sql,
-            [$empresa, $articulo, $almacen],
+            [$empresa, $codigoParam, $almacen],
             'No se pudo marcar el correo como enviado',
             true
         );
@@ -396,6 +532,8 @@ class StockRepository
             }
         }
 
+        $tabla = self::TABLA_ARTICULO;
+
         $sql = "
             ;WITH StockCalculado AS
             (
@@ -404,7 +542,7 @@ class StockRepository
                     cfg.art_codigo,
                     cfg.alm_codigo,
                     {$stock} AS stock_actual
-                FROM [{$db}].dbo.cfg_alerta_stock cfg
+                FROM [{$db}].dbo.{$tabla} cfg
                 INNER JOIN [{$db}].dbo.log_detmov a
                     ON a.emp_codigo = cfg.emp_codigo
                     AND a.art_codigo = cfg.art_codigo
@@ -425,6 +563,66 @@ class StockRepository
         return [
             'sql' => $sql,
             'params' => $params,
+        ];
+    }
+
+    /**
+     * CTE reutilizable para calcular el stock físico consolidado por categoría (mae_linea)
+     * sumando todos los artículos de cada categoría a través de todos los almacenes asociados.
+     *
+     * @return array{sql: string, params: array}
+     */
+    private function cteStockConfiguradoCategoria(string $almCodigo, string $condicionExtra = ''): array
+    {
+        $db = $this->database;
+        $stock = $this->expresionStock();
+        $almLimpio = trim($almCodigo);
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $tabla = self::TABLA_CATEGORIA;
+
+        $sql = "
+            ;WITH StockCalculado AS
+            (
+                SELECT
+                    cfg.emp_codigo,
+                    cfg.lin_codigo,
+                    cfg.alm_codigo,
+                    {$stock} AS stock_actual,
+                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
+                    CASE
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM [{$db}].dbo.{$tabla} cfg
+                INNER JOIN [{$db}].dbo.mae_articulo m
+                    ON m.emp_codigo = cfg.emp_codigo
+                    AND m.lin_codigo = cfg.lin_codigo
+                INNER JOIN [{$db}].dbo.log_detmov a
+                    ON a.emp_codigo = m.emp_codigo
+                    AND a.art_codigo = m.art_codigo
+                INNER JOIN [{$db}].dbo.log_cabmov b
+                    ON b.emp_codigo = a.emp_codigo
+                    AND b.mov_id = a.mov_id
+                    AND {$filtroMov['sql']}
+                LEFT JOIN [{$db}].dbo.mae_cabumedida d
+                    ON d.ume_codigo = m.ume_codigo
+                WHERE cfg.alm_codigo = CAST(? AS CHAR(3))
+                  AND b.mov_flag <> 'A'
+                  AND b.mov_fecemi <= GETDATE()
+                  {$condicionExtra}
+                GROUP BY
+                    cfg.emp_codigo,
+                    cfg.lin_codigo,
+                    cfg.alm_codigo
+            )
+        ";
+
+        return [
+            'sql' => $sql,
+            'params' => array_merge($filtroMov['params'], [$almLimpio]),
         ];
     }
 
@@ -555,22 +753,42 @@ class StockRepository
 
         $db = $this->database;
 
-        $sql = "
-            SELECT
-                COUNT(*) AS total,
-                SUM(CASE WHEN cfg.disponible = 1 THEN 1 ELSE 0 END) AS disponibles,
-                SUM(CASE WHEN cfg.disponible = 0 THEN 1 ELSE 0 END) AS no_disponibles,
-                SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_stock = 0 THEN 1 ELSE 0 END) AS con_stock,
-                SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_stock = 1 THEN 1 ELSE 0 END) AS sin_stock,
-                SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_correo = 1 THEN 1 ELSE 0 END) AS correo_enviado,
-                SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_correo = 0 THEN 1 ELSE 0 END) AS correo_no_enviado,
-                SUM(CASE WHEN m.art_codigo IS NULL THEN 1 ELSE 0 END) AS no_encontrados
-            FROM [{$db}].dbo.cfg_alerta_stock cfg
-            LEFT JOIN [{$db}].dbo.mae_articulo m
-                ON m.emp_codigo = cfg.emp_codigo
-                AND m.art_codigo = cfg.art_codigo
-            WHERE cfg.alm_codigo = ?;
-        ";
+        if ($this->esPorCategoria($almCodigo)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $sql = "
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN cfg.disponible = 1 THEN 1 ELSE 0 END) AS disponibles,
+                    SUM(CASE WHEN cfg.disponible = 0 THEN 1 ELSE 0 END) AS no_disponibles,
+                    SUM(CASE WHEN l.lin_codigo IS NOT NULL AND cfg.band_stock = 0 THEN 1 ELSE 0 END) AS con_stock,
+                    SUM(CASE WHEN l.lin_codigo IS NOT NULL AND cfg.band_stock = 1 THEN 1 ELSE 0 END) AS sin_stock,
+                    SUM(CASE WHEN l.lin_codigo IS NOT NULL AND cfg.band_correo = 1 THEN 1 ELSE 0 END) AS correo_enviado,
+                    SUM(CASE WHEN l.lin_codigo IS NOT NULL AND cfg.band_correo = 0 THEN 1 ELSE 0 END) AS correo_no_enviado,
+                    SUM(CASE WHEN l.lin_codigo IS NULL THEN 1 ELSE 0 END) AS no_encontrados
+                FROM [{$db}].dbo.{$tabla} cfg
+                LEFT JOIN [{$db}].dbo.mae_linea l
+                    ON RTRIM(l.lin_codigo) = RTRIM(cfg.lin_codigo)
+                WHERE cfg.alm_codigo = ?;
+            ";
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $sql = "
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN cfg.disponible = 1 THEN 1 ELSE 0 END) AS disponibles,
+                    SUM(CASE WHEN cfg.disponible = 0 THEN 1 ELSE 0 END) AS no_disponibles,
+                    SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_stock = 0 THEN 1 ELSE 0 END) AS con_stock,
+                    SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_stock = 1 THEN 1 ELSE 0 END) AS sin_stock,
+                    SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_correo = 1 THEN 1 ELSE 0 END) AS correo_enviado,
+                    SUM(CASE WHEN m.art_codigo IS NOT NULL AND cfg.band_correo = 0 THEN 1 ELSE 0 END) AS correo_no_enviado,
+                    SUM(CASE WHEN m.art_codigo IS NULL THEN 1 ELSE 0 END) AS no_encontrados
+                FROM [{$db}].dbo.{$tabla} cfg
+                LEFT JOIN [{$db}].dbo.mae_articulo m
+                    ON m.emp_codigo = cfg.emp_codigo
+                    AND m.art_codigo = cfg.art_codigo
+                WHERE cfg.alm_codigo = ?;
+            ";
+        }
 
         $fila = $this->consultarFila($sql, [$almCodigo]);
 
@@ -673,6 +891,94 @@ class StockRepository
     }
 
     /**
+     * Ejecuta una consulta paginada en una sola ida usando COUNT(*) OVER() AS total_registros.
+     * Solo ejecuta la consulta de conteo de respaldo si una página > 1 quedó fuera de rango.
+     *
+     * @return array{items: array<int, array>, total: int, pagina: int, por_pagina: int, total_paginas: int}
+     */
+    private function ejecutarConsultaPaginadaVentana(
+        string $sqlDatosConTotal,
+        string $sqlConteoFallback,
+        array $paramsBase,
+        int $pagina,
+        int $porPagina,
+        string $mensajeError
+    ): array {
+        $porPagina = max(1, min(100, $porPagina));
+        $pagina = max(1, $pagina);
+        $offset = ($pagina - 1) * $porPagina;
+
+        $filas = $this->consultar(
+            $sqlDatosConTotal,
+            array_merge($paramsBase, [$offset, $porPagina]),
+            $mensajeError
+        );
+
+        if (!empty($filas)) {
+            $total = (int) ($filas[0]['total_registros'] ?? 0);
+            foreach ($filas as &$fila) {
+                unset($fila['total_registros']);
+            }
+            unset($fila);
+
+            $totalPaginas = max(1, (int) ceil($total / $porPagina));
+
+            return [
+                'items' => $filas,
+                'total' => $total,
+                'pagina' => $pagina,
+                'por_pagina' => $porPagina,
+                'total_paginas' => $totalPaginas,
+            ];
+        }
+
+        if ($pagina === 1) {
+            return [
+                'items' => [],
+                'total' => 0,
+                'pagina' => 1,
+                'por_pagina' => $porPagina,
+                'total_paginas' => 1,
+            ];
+        }
+
+        $filaConteo = $this->consultarFila($sqlConteoFallback, $paramsBase, $mensajeError);
+        $total = (int) ($filaConteo['total'] ?? 0);
+
+        if ($total === 0) {
+            return [
+                'items' => [],
+                'total' => 0,
+                'pagina' => 1,
+                'por_pagina' => $porPagina,
+                'total_paginas' => 1,
+            ];
+        }
+
+        $totalPaginas = max(1, (int) ceil($total / $porPagina));
+        $paginaActual = min($pagina, $totalPaginas);
+        $offset = ($paginaActual - 1) * $porPagina;
+
+        $filas = $this->consultar(
+            $sqlDatosConTotal,
+            array_merge($paramsBase, [$offset, $porPagina]),
+            $mensajeError
+        );
+        foreach ($filas as &$fila) {
+            unset($fila['total_registros']);
+        }
+        unset($fila);
+
+        return [
+            'items' => $filas,
+            'total' => $total,
+            'pagina' => $paginaActual,
+            'por_pagina' => $porPagina,
+            'total_paginas' => $totalPaginas,
+        ];
+    }
+
+    /**
      * Construye CTE, FROM/WHERE, ORDER BY y parámetros compartidos para listar configuraciones.
      *
      * @return array{cte: string, fromWhere: string, orderBy: string, params: array}
@@ -747,9 +1053,10 @@ class StockRepository
         };
 
         $cte = $this->cteStockConfigurado($almCodigo);
+        $tabla = self::TABLA_ARTICULO;
 
         $fromWhere = "
-            FROM [{$db}].dbo.cfg_alerta_stock cfg
+            FROM [{$db}].dbo.{$tabla} cfg
 
             LEFT JOIN StockCalculado s
                 ON s.emp_codigo = cfg.emp_codigo
@@ -774,6 +1081,87 @@ class StockRepository
     }
 
     /**
+     * Construye CTE, FROM/WHERE, ORDER BY y parámetros compartidos para listar configuraciones por categoría.
+     *
+     * @return array{cte: string, fromWhere: string, orderBy: string, params: array}
+     */
+    private function construirConsultaConfiguracionCategoria(string $almCodigo, array $filtros = [], string $orden = ''): array
+    {
+        $db = $this->database;
+        $tabla = self::TABLA_CATEGORIA;
+
+        $condiciones = ['cfg.alm_codigo = CAST(? AS CHAR(3))'];
+        $whereParams = [$almCodigo];
+
+        $disponible = (string) ($filtros['disponible'] ?? '');
+        $catalogo = (string) ($filtros['catalogo'] ?? '');
+        $bandStock = (string) ($filtros['stock'] ?? '');
+        $bandCorreo = (string) ($filtros['correo'] ?? '');
+        $busqueda = (string) ($filtros['busqueda'] ?? '');
+
+        if ($disponible !== '') {
+            $condiciones[] = 'cfg.disponible = ?';
+            $whereParams[] = (int) $disponible;
+        }
+
+        if ($catalogo === 'no_encontrado') {
+            $condiciones[] = 'l.lin_codigo IS NULL';
+        }
+
+        if ($bandStock !== '') {
+            $condiciones[] = 'cfg.band_stock = ? AND l.lin_codigo IS NOT NULL';
+            $whereParams[] = (int) $bandStock;
+        }
+
+        if ($bandCorreo !== '') {
+            $condiciones[] = 'cfg.band_correo = ? AND l.lin_codigo IS NOT NULL';
+            $whereParams[] = (int) $bandCorreo;
+        }
+
+        $clausulaBusqueda = $this->construirClausulasBusqueda(
+            $busqueda,
+            ['RTRIM(cfg.lin_codigo)', "ISNULL(RTRIM(l.lin_nombre), '')"],
+            $whereParams
+        );
+        if ($clausulaBusqueda !== null) {
+            $condiciones[] = $clausulaBusqueda;
+        }
+
+        $where = 'WHERE ' . implode(' AND ', $condiciones);
+
+        $orderBy = match ($orden) {
+            'stock_desc'  => 'ORDER BY ISNULL(s.stock_actual, 0) DESC, cfg.disponible DESC, cfg.lin_codigo ASC',
+            'stock_asc'   => 'ORDER BY ISNULL(s.stock_actual, 0) ASC, cfg.disponible DESC, cfg.lin_codigo ASC',
+            'minimo_desc' => 'ORDER BY ISNULL(cfg.stock_minimo, 0) DESC, cfg.disponible DESC, cfg.lin_codigo ASC',
+            'minimo_asc'  => 'ORDER BY ISNULL(cfg.stock_minimo, 0) ASC, cfg.disponible DESC, cfg.lin_codigo ASC',
+            default       => 'ORDER BY cfg.disponible DESC, cfg.emp_codigo, cfg.lin_codigo, cfg.alm_codigo',
+        };
+
+        $cte = $this->cteStockConfiguradoCategoria($almCodigo);
+
+        $fromWhere = "
+            FROM [{$db}].dbo.{$tabla} cfg
+
+            LEFT JOIN StockCalculado s
+                ON s.emp_codigo = cfg.emp_codigo
+                AND s.lin_codigo = cfg.lin_codigo
+                AND s.alm_codigo = cfg.alm_codigo
+
+            LEFT JOIN [{$db}].dbo.mae_linea l
+                ON l.lin_codigo = cfg.lin_codigo
+
+            {$where}
+        ";
+
+        return [
+            'cte' => $cte['sql'],
+            'fromWhere' => $fromWhere,
+            'orderBy' => $orderBy,
+            'params' => array_merge($cte['params'], $whereParams),
+        ];
+    }
+
+    /**
      * Lista la configuración de un almacén con su stock físico, aplicando filtros y orden.
      *
      * @param array $filtros Claves opcionales (cadena vacía = sin filtro):
@@ -783,6 +1171,45 @@ class StockRepository
      */
     public function listarConfiguracion(string $almCodigo, array $filtros = [], string $orden = ''): array
     {
+        if ($this->esPorCategoria($almCodigo)) {
+            $partes = $this->construirConsultaConfiguracionCategoria($almCodigo, $filtros, $orden);
+
+            $sql = "
+                {$partes['cte']}
+
+                SELECT
+                    cfg.emp_codigo,
+                    RTRIM(cfg.lin_codigo) AS art_codigo,
+                    RTRIM(cfg.lin_codigo) AS lin_codigo,
+                    cfg.alm_codigo,
+                    cfg.stock_minimo,
+                    cfg.band_stock,
+                    cfg.band_correo,
+                    cfg.disponible,
+
+                    l.lin_codigo AS mae_art_codigo,
+                    RTRIM(l.lin_nombre) AS art_nombre,
+                    ISNULL(s.unidad_medida, '') AS unidad_medida,
+                    RTRIM(l.lin_nombre) AS categoria,
+                    '' AS fam_nombre,
+                    '' AS tfa_nombre,
+
+                    ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    s.stock_actual AS stock_actual,
+                    cfg.fecha_actualizacion
+
+                {$partes['fromWhere']}
+
+                {$partes['orderBy']};
+            ";
+
+            return $this->consultar(
+                $sql,
+                $partes['params'],
+                'No se pudo consultar la configuración de stock'
+            );
+        }
+
         $partes = $this->construirConsultaConfiguracion($almCodigo, $filtros, $orden);
 
         $sql = "
@@ -827,6 +1254,55 @@ class StockRepository
         int $pagina = 1,
         int $porPagina = 10
     ): array {
+        if ($this->esPorCategoria($almCodigo)) {
+            $partes = $this->construirConsultaConfiguracionCategoria($almCodigo, $filtros, $orden);
+
+            $sqlConteo = "
+                {$partes['cte']}
+                SELECT COUNT(*) AS total
+                {$partes['fromWhere']};
+            ";
+
+            $sqlDatos = "
+                {$partes['cte']}
+
+                SELECT
+                    cfg.emp_codigo,
+                    RTRIM(cfg.lin_codigo) AS art_codigo,
+                    RTRIM(cfg.lin_codigo) AS lin_codigo,
+                    cfg.alm_codigo,
+                    cfg.stock_minimo,
+                    cfg.band_stock,
+                    cfg.band_correo,
+                    cfg.disponible,
+
+                    l.lin_codigo AS mae_art_codigo,
+                    RTRIM(l.lin_nombre) AS art_nombre,
+                    ISNULL(s.unidad_medida, '') AS unidad_medida,
+                    RTRIM(l.lin_nombre) AS categoria,
+                    '' AS fam_nombre,
+                    '' AS tfa_nombre,
+
+                    ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    s.stock_actual AS stock_actual,
+                    COUNT(*) OVER() AS total_registros
+
+                {$partes['fromWhere']}
+
+                {$partes['orderBy']}
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
+            ";
+
+            return $this->ejecutarConsultaPaginadaVentana(
+                $sqlDatos,
+                $sqlConteo,
+                $partes['params'],
+                $pagina,
+                $porPagina,
+                'No se pudo consultar la configuración de stock'
+            );
+        }
+
         $partes = $this->construirConsultaConfiguracion($almCodigo, $filtros, $orden);
 
         $sqlConteo = "
@@ -871,19 +1347,29 @@ class StockRepository
     /**
      * Opciones distintas de clasificación (categoría, familia, tipo de familia)
      * de los artículos configurados en un almacén, ordenadas alfabéticamente.
+     * En almacenes por categoría devuelve listas vacías (no aplica).
      *
      * @return array{categorias: string[], familias: string[], tipos_familia: string[]}
      */
     public function obtenerOpcionesClasificacion(string $almCodigo): array
     {
+        if ($this->esPorCategoria($almCodigo)) {
+            return [
+                'categorias' => [],
+                'familias' => [],
+                'tipos_familia' => [],
+            ];
+        }
+
         $db = $this->database;
+        $tabla = self::TABLA_ARTICULO;
 
         $sql = "
             SELECT DISTINCT
                 RTRIM(l.lin_nombre) AS categoria,
                 RTRIM(f.fam_nombre) AS fam_nombre,
                 RTRIM(tf.tfa_nombre) AS tfa_nombre
-            FROM [{$db}].dbo.cfg_alerta_stock cfg
+            FROM [{$db}].dbo.{$tabla} cfg
             INNER JOIN [{$db}].dbo.mae_articulo m
                 ON m.emp_codigo = cfg.emp_codigo
                 AND m.art_codigo = cfg.art_codigo
@@ -933,12 +1419,17 @@ class StockRepository
     }
 
     /**
-     * Registro de configuración (cfg_alerta_stock) con los datos del maestro y su stock físico consolidado.
+     * Registro de configuración (artículo o categoría según el almacén) con los datos del maestro y su stock físico consolidado.
      * Devuelve null si el registro no existe.
      */
     public function obtenerConfiguracion(string $empresa, string $articulo, string $almacen): ?array
     {
+        if ($this->esPorCategoria($almacen)) {
+            return $this->obtenerConfiguracionCategoria($empresa, $articulo, $almacen);
+        }
+
         $db = $this->database;
+        $tabla = self::TABLA_ARTICULO;
         $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
         $cte = $this->cteStockArticulo($almacenesConsulta);
 
@@ -952,7 +1443,7 @@ class StockRepository
                 cfg.disponible,
                 {$this->columnasMaestro()},
                 s.stock_actual
-            FROM [{$db}].dbo.cfg_alerta_stock cfg
+            FROM [{$db}].dbo.{$tabla} cfg
             LEFT JOIN [{$db}].dbo.mae_articulo m
                 ON m.emp_codigo = cfg.emp_codigo
                 AND m.art_codigo = cfg.art_codigo
@@ -970,6 +1461,403 @@ class StockRepository
             array_merge($cte['params'], [$empresa, $articulo, $empresa, $articulo, $almacen]),
             'No se pudo consultar el registro'
         );
+    }
+
+    /**
+     * Registro de configuración de una categoría (cfg_alerta_stock_categoria) con su stock consolidado.
+     */
+    private function obtenerConfiguracionCategoria(string $empresa, string $linCodigo, string $almacen): ?array
+    {
+        $db = $this->database;
+        $tabla = self::TABLA_CATEGORIA;
+        $linLimpio = trim($linCodigo);
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $stock = $this->expresionStock();
+
+        $sql = "
+            ;WITH StockCalculado AS
+            (
+                SELECT
+                    m.emp_codigo,
+                    m.lin_codigo,
+                    {$stock} AS stock_actual,
+                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
+                    CASE
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM [{$db}].dbo.mae_articulo m
+                INNER JOIN [{$db}].dbo.log_detmov a
+                    ON a.emp_codigo = m.emp_codigo
+                    AND a.art_codigo = m.art_codigo
+                INNER JOIN [{$db}].dbo.log_cabmov b
+                    ON b.emp_codigo = a.emp_codigo
+                    AND b.mov_id = a.mov_id
+                    AND {$filtroMov['sql']}
+                LEFT JOIN [{$db}].dbo.mae_cabumedida d
+                    ON d.ume_codigo = m.ume_codigo
+                WHERE m.emp_codigo = CAST(? AS CHAR(3))
+                  AND m.lin_codigo = CAST(? AS CHAR(3))
+                  AND b.mov_flag <> 'A'
+                  AND b.mov_fecemi <= GETDATE()
+                GROUP BY m.emp_codigo, m.lin_codigo
+            )
+            SELECT
+                cfg.emp_codigo,
+                RTRIM(cfg.lin_codigo) AS art_codigo,
+                RTRIM(cfg.lin_codigo) AS lin_codigo,
+                cfg.alm_codigo,
+                cfg.stock_minimo,
+                cfg.disponible,
+                RTRIM(l.lin_nombre) AS art_nombre,
+                RTRIM(l.lin_nombre) AS categoria,
+                '' AS fam_nombre,
+                '' AS tfa_nombre,
+                ISNULL(s.unidad_medida, '') AS unidad_medida,
+                ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                s.stock_actual
+            FROM [{$db}].dbo.{$tabla} cfg
+            LEFT JOIN [{$db}].dbo.mae_linea l
+                ON l.lin_codigo = cfg.lin_codigo
+            LEFT JOIN StockCalculado s
+                ON s.emp_codigo = cfg.emp_codigo
+                AND s.lin_codigo = cfg.lin_codigo
+            WHERE cfg.emp_codigo = CAST(? AS CHAR(3))
+              AND cfg.lin_codigo = CAST(? AS CHAR(3))
+              AND cfg.alm_codigo = CAST(? AS CHAR(3));
+        ";
+
+        return $this->consultarFila(
+            $sql,
+            array_merge($filtroMov['params'], [$empresa, $linLimpio, $empresa, $linLimpio, $almacen]),
+            'No se pudo consultar el registro'
+        );
+    }
+
+    /**
+     * Indica si la categoría existe en el maestro (mae_linea).
+     * No filtra por lin_status porque en el ERP las líneas operativas pueden tener lin_status = 0.
+     */
+    public function existeCategoria(string $linCodigo): bool
+    {
+        $linLimpio = trim($linCodigo);
+        if ($linLimpio === '') {
+            return false;
+        }
+
+        $sql = "
+            SELECT 1 AS existe
+            FROM [{$this->database}].dbo.mae_linea
+            WHERE lin_codigo = CAST(? AS VARCHAR(3));
+        ";
+
+        return $this->consultarFila($sql, [$linLimpio]) !== null;
+    }
+
+    /**
+     * Nombre de la categoría en el maestro (mae_linea). Devuelve '' si no existe.
+     */
+    public function obtenerNombreCategoria(string $linCodigo): string
+    {
+        $linLimpio = trim($linCodigo);
+        if ($linLimpio === '') {
+            return '';
+        }
+
+        $sql = "
+            SELECT RTRIM(lin_nombre) AS lin_nombre
+            FROM [{$this->database}].dbo.mae_linea
+            WHERE lin_codigo = CAST(? AS VARCHAR(3));
+        ";
+
+        $fila = $this->consultarFila($sql, [$linLimpio]);
+
+        return $fila ? trim((string) ($fila['lin_nombre'] ?? '')) : '';
+    }
+
+    /**
+     * Datos del maestro de una categoría (mae_linea) con su stock físico consolidado en los almacenes del grupo.
+     * Devuelve null si la categoría no existe en mae_linea.
+     */
+    public function obtenerCategoriaConStock(string $empresa, string $almacen, string $linCodigo): ?array
+    {
+        $db = $this->database;
+        $linLimpio = trim($linCodigo);
+        if ($linLimpio === '') {
+            return null;
+        }
+
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $stock = $this->expresionStock();
+
+        $sql = "
+            ;WITH StockCalculado AS
+            (
+                SELECT
+                    m.lin_codigo,
+                    {$stock} AS stock_actual,
+                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
+                    CASE
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM [{$db}].dbo.mae_articulo m
+                INNER JOIN [{$db}].dbo.log_detmov a
+                    ON a.emp_codigo = m.emp_codigo
+                    AND a.art_codigo = m.art_codigo
+                INNER JOIN [{$db}].dbo.log_cabmov b
+                    ON b.emp_codigo = a.emp_codigo
+                    AND b.mov_id = a.mov_id
+                    AND {$filtroMov['sql']}
+                LEFT JOIN [{$db}].dbo.mae_cabumedida d
+                    ON d.ume_codigo = m.ume_codigo
+                WHERE m.emp_codigo = CAST(? AS CHAR(3))
+                  AND m.lin_codigo = CAST(? AS CHAR(3))
+                  AND b.mov_flag <> 'A'
+                  AND b.mov_fecemi <= GETDATE()
+                GROUP BY m.lin_codigo
+            )
+            SELECT
+                RTRIM(l.lin_codigo) AS lin_codigo,
+                RTRIM(l.lin_nombre) AS art_nombre,
+                RTRIM(l.lin_nombre) AS categoria,
+                '' AS fam_nombre,
+                '' AS tfa_nombre,
+                ISNULL(s.unidad_medida, '') AS unidad_medida,
+                ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                s.stock_actual
+            FROM [{$db}].dbo.mae_linea l
+            LEFT JOIN StockCalculado s
+                ON s.lin_codigo = l.lin_codigo
+            WHERE l.lin_codigo = CAST(? AS VARCHAR(3));
+        ";
+
+        $fila = $this->consultarFila(
+            $sql,
+            array_merge($filtroMov['params'], [$empresa, $linLimpio, $linLimpio])
+        );
+
+        return ($fila && isset($fila['art_nombre'])) ? $fila : null;
+    }
+
+    /**
+     * Lista todos los artículos de una categoría con su stock desglosado por cada almacén físico del grupo.
+     *
+     * @return array<int, array{
+     *     art_codigo: string,
+     *     art_nombre: string,
+     *     unidad_medida: string,
+     *     fam_nombre: string,
+     *     tfa_nombre: string,
+     *     stock_por_almacen: array<string, float>,
+     *     stock_actual: float
+     * }>
+     */
+    public function listarArticulosPorCategoria(string $empresa, string $almacen, string $linCodigo): array
+    {
+        $db = $this->database;
+        $linLimpio = trim($linCodigo);
+        if ($linLimpio === '') {
+            return [];
+        }
+
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $stock = $this->expresionStock();
+
+        $sql = "
+            SELECT
+                RTRIM(a.art_codigo) AS art_codigo,
+                RTRIM(b.alm_codigo) AS alm_codigo,
+                RTRIM(m.art_nombre) AS art_nombre,
+                ISNULL(RTRIM(d.ume_abrv), '') AS unidad_medida,
+                ISNULL(RTRIM(f.fam_nombre), '') AS fam_nombre,
+                ISNULL(RTRIM(tf.tfa_nombre), '') AS tfa_nombre,
+                {$stock} AS stock_alm
+            FROM [{$db}].dbo.log_cabmov b
+            INNER JOIN [{$db}].dbo.log_detmov a
+                ON a.emp_codigo = b.emp_codigo
+                AND a.mov_id = b.mov_id
+            INNER JOIN [{$db}].dbo.mae_articulo m
+                ON m.emp_codigo = a.emp_codigo
+                AND m.art_codigo = a.art_codigo
+            {$this->joinsMaestro('m')}
+            WHERE b.emp_codigo = CAST(? AS CHAR(3))
+              AND {$filtroMov['sql']}
+              AND m.lin_codigo = CAST(? AS CHAR(3))
+              AND b.mov_flag <> 'A'
+              AND b.mov_fecemi <= GETDATE()
+            GROUP BY
+                RTRIM(a.art_codigo),
+                RTRIM(b.alm_codigo),
+                RTRIM(m.art_nombre),
+                ISNULL(RTRIM(d.ume_abrv), ''),
+                ISNULL(RTRIM(f.fam_nombre), ''),
+                ISNULL(RTRIM(tf.tfa_nombre), '')
+            ORDER BY
+                RTRIM(a.art_codigo) ASC,
+                RTRIM(b.alm_codigo) ASC;
+        ";
+
+        $filas = $this->consultar(
+            $sql,
+            array_merge([$empresa], $filtroMov['params'], [$linLimpio]),
+            'No se pudo consultar el desglose de artículos de la categoría'
+        );
+
+        $agrupado = $this->agruparDesglosePorCategoria($filas, $almacenesConsulta, $linLimpio);
+
+        return $agrupado[$linLimpio] ?? [];
+    }
+
+    /**
+     * Lista los artículos desglosados por almacén físico para múltiples categorías en una sola consulta SQL.
+     * Devuelve un mapa lin_codigo => lista de artículos (con la misma estructura que listarArticulosPorCategoria).
+     *
+     * @param string[] $linCodigos
+     * @return array<string, array<int, array{
+     *     art_codigo: string,
+     *     art_nombre: string,
+     *     unidad_medida: string,
+     *     fam_nombre: string,
+     *     tfa_nombre: string,
+     *     stock_por_almacen: array<string, float>,
+     *     stock_actual: float
+     * }>>
+     */
+    public function listarArticulosPorCategorias(string $empresa, string $almacen, array $linCodigos): array
+    {
+        $codigosLimpios = array_values(array_unique(array_filter(
+            array_map(static fn(mixed $c): string => trim((string) $c), $linCodigos),
+            static fn(string $c): bool => $c !== ''
+        )));
+
+        if (empty($codigosLimpios)) {
+            return [];
+        }
+
+        $db = $this->database;
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $stock = $this->expresionStock();
+        $placeholdersCat = implode(', ', array_fill(0, count($codigosLimpios), 'CAST(? AS CHAR(3))'));
+
+        $sql = "
+            SELECT
+                RTRIM(m.lin_codigo) AS lin_codigo,
+                RTRIM(a.art_codigo) AS art_codigo,
+                RTRIM(b.alm_codigo) AS alm_codigo,
+                RTRIM(m.art_nombre) AS art_nombre,
+                ISNULL(RTRIM(d.ume_abrv), '') AS unidad_medida,
+                ISNULL(RTRIM(f.fam_nombre), '') AS fam_nombre,
+                ISNULL(RTRIM(tf.tfa_nombre), '') AS tfa_nombre,
+                {$stock} AS stock_alm
+            FROM [{$db}].dbo.log_cabmov b
+            INNER JOIN [{$db}].dbo.log_detmov a
+                ON a.emp_codigo = b.emp_codigo
+                AND a.mov_id = b.mov_id
+            INNER JOIN [{$db}].dbo.mae_articulo m
+                ON m.emp_codigo = a.emp_codigo
+                AND m.art_codigo = a.art_codigo
+            {$this->joinsMaestro('m')}
+            WHERE b.emp_codigo = CAST(? AS CHAR(3))
+              AND {$filtroMov['sql']}
+              AND m.lin_codigo IN ({$placeholdersCat})
+              AND b.mov_flag <> 'A'
+              AND b.mov_fecemi <= GETDATE()
+            GROUP BY
+                RTRIM(m.lin_codigo),
+                RTRIM(a.art_codigo),
+                RTRIM(b.alm_codigo),
+                RTRIM(m.art_nombre),
+                ISNULL(RTRIM(d.ume_abrv), ''),
+                ISNULL(RTRIM(f.fam_nombre), ''),
+                ISNULL(RTRIM(tf.tfa_nombre), '')
+            ORDER BY
+                RTRIM(m.lin_codigo) ASC,
+                RTRIM(a.art_codigo) ASC,
+                RTRIM(b.alm_codigo) ASC;
+        ";
+
+        $filas = $this->consultar(
+            $sql,
+            array_merge([$empresa], $filtroMov['params'], $codigosLimpios),
+            'No se pudo consultar el desglose de artículos de las categorías'
+        );
+
+        return $this->agruparDesglosePorCategoria($filas, $almacenesConsulta);
+    }
+
+    /**
+     * Pivotea y ordena filas de stock por almacén en un mapa lin_codigo => lista de artículos.
+     *
+     * @param array<int, array<string, mixed>> $filas
+     * @param string[]                         $almacenesConsulta
+     * @return array<string, array<int, array{
+     *     art_codigo: string,
+     *     art_nombre: string,
+     *     unidad_medida: string,
+     *     fam_nombre: string,
+     *     tfa_nombre: string,
+     *     stock_por_almacen: array<string, float>,
+     *     stock_actual: float
+     * }>>
+     */
+    private function agruparDesglosePorCategoria(
+        array $filas,
+        array $almacenesConsulta,
+        string $linFallback = ''
+    ): array {
+        $porCategoria = [];
+
+        foreach ($filas as $fila) {
+            $linCod = trim((string) ($fila['lin_codigo'] ?? $linFallback));
+            $artCod = trim((string) ($fila['art_codigo'] ?? ''));
+            if ($linCod === '' || $artCod === '') {
+                continue;
+            }
+
+            if (!isset($porCategoria[$linCod][$artCod])) {
+                $porCategoria[$linCod][$artCod] = [
+                    'art_codigo' => $artCod,
+                    'art_nombre' => trim((string) ($fila['art_nombre'] ?? '')),
+                    'unidad_medida' => trim((string) ($fila['unidad_medida'] ?? '')),
+                    'fam_nombre' => trim((string) ($fila['fam_nombre'] ?? '')),
+                    'tfa_nombre' => trim((string) ($fila['tfa_nombre'] ?? '')),
+                    'stock_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
+                    'stock_actual' => 0.0,
+                ];
+            }
+
+            $almMov = trim((string) ($fila['alm_codigo'] ?? ''));
+            $stockAlm = (float) ($fila['stock_alm'] ?? 0);
+            if ($almMov !== '' && array_key_exists($almMov, $porCategoria[$linCod][$artCod]['stock_por_almacen'])) {
+                $porCategoria[$linCod][$artCod]['stock_por_almacen'][$almMov] += $stockAlm;
+            }
+            $porCategoria[$linCod][$artCod]['stock_actual'] += $stockAlm;
+        }
+
+        $resultado = [];
+        foreach ($porCategoria as $linCod => $mapaArticulos) {
+            $lista = array_values($mapaArticulos);
+            usort($lista, static function (array $a, array $b): int {
+                $cmpStock = $b['stock_actual'] <=> $a['stock_actual'];
+                if ($cmpStock !== 0) {
+                    return $cmpStock;
+                }
+
+                return strcmp($a['art_codigo'], $b['art_codigo']);
+            });
+            $resultado[$linCod] = $lista;
+        }
+
+        return $resultado;
     }
 
     /**
@@ -1046,6 +1934,7 @@ class StockRepository
         $almLimpio = trim($almacen);
         $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
         $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $tabla = self::TABLA_ARTICULO;
 
         $cte = "
             ;WITH StockCalculado AS
@@ -1070,7 +1959,7 @@ class StockRepository
                 SELECT emp_codigo, art_codigo FROM StockCalculado
                 UNION
                 SELECT emp_codigo, art_codigo
-                FROM [{$db}].dbo.cfg_alerta_stock
+                FROM [{$db}].dbo.{$tabla}
                 WHERE emp_codigo = ? AND alm_codigo = ?
             )
         ";
@@ -1084,7 +1973,7 @@ class StockRepository
             LEFT JOIN StockCalculado s
                 ON s.emp_codigo = obj.emp_codigo
                 AND s.art_codigo = obj.art_codigo
-            LEFT JOIN [{$db}].dbo.cfg_alerta_stock c
+            LEFT JOIN [{$db}].dbo.{$tabla} c
                 ON c.emp_codigo = obj.emp_codigo
                 AND c.alm_codigo = ?
                 AND c.art_codigo = obj.art_codigo
@@ -1103,13 +1992,110 @@ class StockRepository
     }
 
     /**
-     * Catálogo de artículos con movimientos o configuración en el almacén (o sus almacenes asociados),
+     * Construye CTE, FROM/JOIN y parámetros compartidos para el catálogo de categorías (mae_linea).
+     *
+     * @return array{cte: string, fromJoins: string, params: array}
+     */
+    private function construirBaseCatalogoCategoria(string $empresa, string $almacen): array
+    {
+        $db = $this->database;
+        $stock = $this->expresionStock();
+        $almLimpio = trim($almacen);
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
+        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
+        $tabla = self::TABLA_CATEGORIA;
+
+        $cte = "
+            ;WITH StockCalculado AS
+            (
+                SELECT
+                    m.lin_codigo,
+                    {$stock} AS stock_actual,
+                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
+                    CASE
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM [{$db}].dbo.log_cabmov b
+                INNER JOIN [{$db}].dbo.log_detmov a
+                    ON a.emp_codigo = b.emp_codigo
+                    AND a.mov_id = b.mov_id
+                INNER JOIN [{$db}].dbo.mae_articulo m
+                    ON m.emp_codigo = a.emp_codigo
+                    AND m.art_codigo = a.art_codigo
+                LEFT JOIN [{$db}].dbo.mae_cabumedida d
+                    ON d.ume_codigo = m.ume_codigo
+                WHERE b.emp_codigo = CAST(? AS CHAR(3))
+                  AND {$filtroMov['sql']}
+                  AND b.mov_flag <> 'A'
+                  AND b.mov_fecemi <= GETDATE()
+                  AND m.lin_codigo IS NOT NULL
+                  AND m.lin_codigo <> ''
+                GROUP BY m.lin_codigo
+            )
+        ";
+
+        $fromJoins = "
+            FROM [{$db}].dbo.mae_linea l
+            LEFT JOIN StockCalculado s
+                ON s.lin_codigo = l.lin_codigo
+            LEFT JOIN [{$db}].dbo.{$tabla} c
+                ON c.emp_codigo = CAST(? AS CHAR(3))
+                AND c.alm_codigo = CAST(? AS CHAR(3))
+                AND c.lin_codigo = l.lin_codigo
+        ";
+
+        $params = array_merge(
+            [$empresa],
+            $filtroMov['params'],
+            [$empresa, $almLimpio]
+        );
+
+        return [
+            'cte' => $cte,
+            'fromJoins' => $fromJoins,
+            'params' => $params,
+        ];
+    }
+
+    /**
+     * Catálogo de artículos o categorías con movimientos o configuración en el almacén (o sus almacenes asociados),
      * con su stock físico consolidado y su disponibilidad actual (null si no está configurado).
      *
      * @throws RuntimeException Si la consulta falla.
      */
     public function listarCatalogo(string $empresa, string $almacen): array
     {
+        if ($this->esPorCategoria($almacen)) {
+            $base = $this->construirBaseCatalogoCategoria($empresa, $almacen);
+
+            $sql = "
+                {$base['cte']}
+                SELECT
+                    RTRIM(l.lin_codigo) AS art_codigo,
+                    RTRIM(l.lin_codigo) AS lin_codigo,
+                    RTRIM(l.lin_nombre) AS art_nombre,
+                    ISNULL(s.unidad_medida, '') AS unidad_medida,
+                    RTRIM(l.lin_nombre) AS categoria,
+                    '' AS fam_nombre,
+                    '' AS tfa_nombre,
+                    ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    s.stock_actual,
+                    c.disponible
+                {$base['fromJoins']}
+                WHERE (s.lin_codigo IS NOT NULL OR c.lin_codigo IS NOT NULL)
+                ORDER BY l.lin_codigo ASC;
+            ";
+
+            return $this->consultar(
+                $sql,
+                $base['params'],
+                'Error al consultar el catálogo de categorías'
+            );
+        }
+
         $base = $this->construirBaseCatalogo($empresa, $almacen);
 
         $sql = "
@@ -1131,8 +2117,8 @@ class StockRepository
     }
 
     /**
-     * Catálogo paginado de artículos disponibles para configurar en un almacén,
-     * con búsqueda por código/nombre/clasificación, filtro opcional solo con stock y ordenamiento.
+     * Catálogo paginado de artículos o categorías disponibles para configurar en un almacén,
+     * con búsqueda, filtro opcional solo con stock y ordenamiento.
      *
      * @param array $filtros Claves opcionales: busqueda (string), solo_stock (bool), art_actual (string).
      * @param string $orden  defecto | desc | asc
@@ -1147,6 +2133,83 @@ class StockRepository
         int $pagina = 1,
         int $porPagina = 10
     ): array {
+        if ($this->esPorCategoria($almacen)) {
+            $base = $this->construirBaseCatalogoCategoria($empresa, $almacen);
+            $params = $base['params'];
+            $condiciones = ['(s.lin_codigo IS NOT NULL OR c.lin_codigo IS NOT NULL)'];
+
+            $artActual = trim((string) ($filtros['art_actual'] ?? ''));
+            $soloStock = !empty($filtros['solo_stock']);
+            $busqueda = (string) ($filtros['busqueda'] ?? '');
+
+            if ($artActual !== '') {
+                $condiciones[] = '(c.disponible IS NULL OR c.disponible <> 1 OR l.lin_codigo = CAST(? AS VARCHAR(3)))';
+                $params[] = $artActual;
+            } else {
+                $condiciones[] = '(c.disponible IS NULL OR c.disponible <> 1)';
+            }
+
+            if ($soloStock) {
+                $condiciones[] = 'ISNULL(s.stock_actual, 0) > 0';
+            }
+
+            $clausulaBusqueda = $this->construirClausulasBusqueda(
+                $busqueda,
+                [
+                    'RTRIM(l.lin_codigo)',
+                    "ISNULL(RTRIM(l.lin_nombre), '')",
+                ],
+                $params
+            );
+            if ($clausulaBusqueda !== null) {
+                $condiciones[] = $clausulaBusqueda;
+            }
+
+            $where = 'WHERE ' . implode(' AND ', $condiciones);
+
+            $orderBy = match ($orden) {
+                'desc' => 'ORDER BY ISNULL(s.stock_actual, 0) DESC, l.lin_codigo ASC',
+                'asc'  => 'ORDER BY ISNULL(s.stock_actual, 0) ASC, l.lin_codigo ASC',
+                default => 'ORDER BY l.lin_codigo ASC',
+            };
+
+            $sqlConteo = "
+                {$base['cte']}
+                SELECT COUNT(*) AS total
+                {$base['fromJoins']}
+                {$where};
+            ";
+
+            $sqlDatos = "
+                {$base['cte']}
+                SELECT
+                    RTRIM(l.lin_codigo) AS art_codigo,
+                    RTRIM(l.lin_codigo) AS lin_codigo,
+                    RTRIM(l.lin_nombre) AS art_nombre,
+                    ISNULL(s.unidad_medida, '') AS unidad_medida,
+                    RTRIM(l.lin_nombre) AS categoria,
+                    '' AS fam_nombre,
+                    '' AS tfa_nombre,
+                    ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    s.stock_actual,
+                    c.disponible,
+                    COUNT(*) OVER() AS total_registros
+                {$base['fromJoins']}
+                {$where}
+                {$orderBy}
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
+            ";
+
+            return $this->ejecutarConsultaPaginadaVentana(
+                $sqlDatos,
+                $sqlConteo,
+                $params,
+                $pagina,
+                $porPagina,
+                'Error al consultar el catálogo de categorías'
+            );
+        }
+
         $base = $this->construirBaseCatalogo($empresa, $almacen);
         $params = $base['params'];
         $condiciones = [];
@@ -1220,24 +2283,34 @@ class StockRepository
     }
 
     /**
-     * Disponibilidad (1/0) de la configuración de un artículo en un almacén.
-     * Devuelve null si el artículo no está configurado.
+     * Disponibilidad (1/0) de la configuración de un artículo o categoría en un almacén.
+     * Devuelve null si no está configurado.
      *
      * @throws RuntimeException Si la consulta falla.
      */
     public function obtenerDisponibleConfiguracion(string $empresa, string $almacen, string $articulo): ?int
     {
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $codigoParam = trim($articulo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $condCodigo = 'art_codigo = ?';
+            $codigoParam = $articulo;
+        }
+
         $sql = "
             SELECT disponible
-            FROM [{$this->database}].dbo.cfg_alerta_stock
+            FROM [{$this->database}].dbo.{$tabla}
             WHERE emp_codigo = ?
-              AND art_codigo = ?
+              AND {$condCodigo}
               AND alm_codigo = ?;
         ";
 
         $fila = $this->consultarFila(
             $sql,
-            [$empresa, $articulo, $almacen],
+            [$empresa, $codigoParam, $almacen],
             'No se pudo verificar el registro existente.'
         );
 
@@ -1245,7 +2318,7 @@ class StockRepository
     }
 
     /**
-     * Inserta una nueva configuración de stock mínimo.
+     * Inserta una nueva configuración de stock mínimo (artículo o categoría según el almacén).
      */
     public function insertarConfiguracion(
         string $empresa,
@@ -1254,11 +2327,21 @@ class StockRepository
         string $stockMinimo,
         int $disponible
     ): void {
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $columnaCodigo = 'lin_codigo';
+            $codigoParam = trim($articulo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $columnaCodigo = 'art_codigo';
+            $codigoParam = $articulo;
+        }
+
         $sql = "
-            INSERT INTO [{$this->database}].dbo.cfg_alerta_stock
+            INSERT INTO [{$this->database}].dbo.{$tabla}
             (
                 emp_codigo,
-                art_codigo,
+                {$columnaCodigo},
                 alm_codigo,
                 stock_minimo,
                 disponible
@@ -1275,7 +2358,7 @@ class StockRepository
 
         $this->ejecutar(
             $sql,
-            [$empresa, $articulo, $almacen, $stockMinimo, $disponible],
+            [$empresa, $codigoParam, $almacen, $stockMinimo, $disponible],
             'No se pudo registrar la configuración.'
         );
     }
@@ -1291,26 +2374,38 @@ class StockRepository
         string $stockMinimo,
         int $disponible
     ): void {
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $codigoParam = trim($articulo);
+            $mensajeError = 'No se pudo actualizar la configuración de la categoría.';
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $condCodigo = 'art_codigo = ?';
+            $codigoParam = $articulo;
+            $mensajeError = 'No se pudo actualizar la configuración del artículo.';
+        }
+
         $sql = "
-            UPDATE [{$this->database}].dbo.cfg_alerta_stock
+            UPDATE [{$this->database}].dbo.{$tabla}
             SET stock_minimo = CAST(? AS NUMERIC(14,5)),
                 disponible = ?,
                 fecha_actualizacion = SYSDATETIME()
             WHERE emp_codigo = ?
-              AND art_codigo = ?
+              AND {$condCodigo}
               AND alm_codigo = ?;
         ";
 
         $this->ejecutar(
             $sql,
-            [$stockMinimo, $disponible, $empresa, $articulo, $almacen],
-            'No se pudo actualizar la configuración del artículo.'
+            [$stockMinimo, $disponible, $empresa, $codigoParam, $almacen],
+            $mensajeError
         );
     }
 
     /**
      * Actualiza una configuración desde la pantalla de edición.
-     * Las banderas se conservan salvo que cambie el código de artículo.
+     * Las banderas se conservan salvo que cambie el código de artículo o categoría.
      *
      * @throws RuntimeException Si la clave nueva ya existe o no se actualizó exactamente un registro.
      */
@@ -1324,10 +2419,26 @@ class StockRepository
         bool $reiniciarBanderas,
         string $almacenNombre = ''
     ): void {
+        $esCategoria = $this->esPorCategoria($almacen);
+
+        if ($esCategoria) {
+            $tabla = self::TABLA_CATEGORIA;
+            $columnaCodigo = 'lin_codigo';
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $origParam = trim($articuloOriginal);
+            $nuevoParam = trim($articuloNuevo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $columnaCodigo = 'art_codigo';
+            $condCodigo = 'art_codigo = ?';
+            $origParam = $articuloOriginal;
+            $nuevoParam = $articuloNuevo;
+        }
+
         $sql = "
-            UPDATE [{$this->database}].dbo.cfg_alerta_stock
+            UPDATE [{$this->database}].dbo.{$tabla}
             SET
-                art_codigo = ?,
+                {$columnaCodigo} = ?,
                 stock_minimo = CAST(? AS NUMERIC(14,5)),
                 disponible = ?,
 
@@ -1344,7 +2455,7 @@ class StockRepository
                 fecha_actualizacion = SYSDATETIME()
 
             WHERE emp_codigo = ?
-              AND art_codigo = ?
+              AND {$condCodigo}
               AND alm_codigo = ?;
         ";
 
@@ -1354,13 +2465,13 @@ class StockRepository
             $filas = $this->ejecutar(
                 $sql,
                 [
-                    $articuloNuevo,
+                    $nuevoParam,
                     $stockMinimo,
                     $disponible,
                     $reiniciar,
                     $reiniciar,
                     $empresa,
-                    $articuloOriginal,
+                    $origParam,
                     $almacen
                 ],
                 'No se pudo actualizar la configuración.'
@@ -1368,8 +2479,9 @@ class StockRepository
         } catch (RuntimeException $e) {
             // Clave primaria duplicada.
             if ($e->getCode() === 2601 || $e->getCode() === 2627) {
+                $entidad = $esCategoria ? 'La nueva categoría' : 'El nuevo código de artículo';
                 throw new RuntimeException(
-                    "El nuevo código de artículo ya tiene una configuración registrada para la empresa {$empresa} y el almacén {$almacen} ({$almacenNombre})."
+                    "{$entidad} ya tiene una configuración registrada para la empresa {$empresa} y el almacén {$almacen} ({$almacenNombre})."
                 );
             }
 
@@ -1397,19 +2509,29 @@ class StockRepository
             );
         }
 
+        if ($this->esPorCategoria($almacen)) {
+            $tabla = self::TABLA_CATEGORIA;
+            $condCodigo = 'RTRIM(lin_codigo) = ?';
+            $codigoParam = trim($articulo);
+        } else {
+            $tabla = self::TABLA_ARTICULO;
+            $condCodigo = 'art_codigo = ?';
+            $codigoParam = $articulo;
+        }
+
         $sql = "
-            UPDATE [{$this->database}].dbo.cfg_alerta_stock
+            UPDATE [{$this->database}].dbo.{$tabla}
             SET
                 disponible = ?,
                 fecha_actualizacion = SYSDATETIME()
             WHERE emp_codigo = ?
-              AND art_codigo = ?
+              AND {$condCodigo}
               AND alm_codigo = ?;
         ";
 
         return $this->ejecutar(
             $sql,
-            [$disponible, $empresa, $articulo, $almacen],
+            [$disponible, $empresa, $codigoParam, $almacen],
             'No se pudo actualizar el estado del registro.'
         );
     }

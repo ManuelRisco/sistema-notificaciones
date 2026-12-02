@@ -139,6 +139,9 @@ function mostrarResultadoRevisionStock(data) {
  * @param {number} [config.totalRegistros]
  */
 function iniciarIndex(config = {}) {
+    const esPorCategoria = Boolean(config.esPorCategoria);
+    const almCodigoActivo = config.almCodigo ? String(config.almCodigo) : '';
+
     // 1. Mostrar modales para mensajes de sesión o URL (sin alertas estáticas en HTML)
     if (config.mensajeAdvertencia) {
         Swal.fire({
@@ -267,6 +270,7 @@ function iniciarIndex(config = {}) {
         const categoria = form.querySelector('input[name="categoria"]')?.value || '';
         const famNombre = form.querySelector('input[name="fam_nombre"]')?.value || '';
         const tfaNombre = form.querySelector('input[name="tfa_nombre"]')?.value || '';
+        const esCategoriaItem = (form.querySelector('input[name="es_categoria"]')?.value === '1') || esPorCategoria;
         const esReactivar = (accion === 'reactivar');
 
         let detalleArticulo = '';
@@ -274,7 +278,7 @@ function iniciarIndex(config = {}) {
             detalleArticulo += `<div class="swal-articulo-nombre">${escapeHtml(artNombre)}</div>`;
         }
 
-        if (categoria || famNombre || tfaNombre) {
+        if (!esCategoriaItem && (categoria || famNombre || tfaNombre)) {
             detalleArticulo += `
                 <div class="swal-articulo-detalle">
                     <div class="swal-articulo-detalle-fila"><span>Categoría:</span> <strong>${escapeHtml(categoria || '—')}</strong></div>
@@ -284,10 +288,11 @@ function iniciarIndex(config = {}) {
             `;
         }
 
+        const objetoTexto = esCategoriaItem ? 'la categoría' : 'el artículo';
         const titulo = esReactivar ? '¿Reactivar configuración?' : '¿Desactivar configuración?';
         const mensaje = esReactivar
-            ? `¿Deseas volver a habilitar el artículo <strong>${escapeHtml(artCodigo)}</strong> para el monitoreo de stock?${detalleArticulo}`
-            : `¿Estás seguro de desactivar el artículo <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`;
+            ? `¿Deseas volver a habilitar ${objetoTexto} <strong>${escapeHtml(artCodigo)}</strong> para el monitoreo de stock?${detalleArticulo}`
+            : `¿Estás seguro de desactivar ${objetoTexto} <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`;
         const icono = esReactivar ? 'question' : 'warning';
         const colorConfirmar = esReactivar ? '#059669' : '#dc2626';
         const textoConfirmar = esReactivar ? 'Sí, reactivar' : 'Sí, desactivar';
@@ -766,6 +771,48 @@ function iniciarIndex(config = {}) {
             });
         });
     }
+
+    // 7. Modal de desglose de artículos por categoría (modo Materia Prima)
+    function abrirModalDesgloseCategoria(linCodigo, linNombre, almacenParam) {
+        if (typeof Swal === 'undefined') return;
+
+        let controlador = null;
+
+        const tituloModal = linNombre
+            ? `Artículos de ${escapeHtml(linNombre)} (${escapeHtml(linCodigo)})`
+            : `Artículos de la categoría ${escapeHtml(linCodigo)}`;
+
+        Swal.fire({
+            title: tituloModal,
+            html: `<div class="desglose-modal">${construirHtmlPanelDesglose('swal-desglose', 'Cargando artículos de la categoría...')}</div>`,
+            width: 'min(1160px, 96vw)',
+            customClass: { popup: 'swal-catalogo-ancho' },
+            showConfirmButton: false,
+            showCloseButton: true,
+            didClose: () => {
+                if (controlador) {
+                    controlador.cancelar();
+                    controlador = null;
+                }
+            },
+            didOpen: () => {
+                controlador = crearControladorDesgloseCategoria('swal-desglose');
+                controlador.cargar(linCodigo, almacenParam || almCodigoActivo || '');
+            }
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        const btnDesglose = e.target.closest ? e.target.closest('.js-ver-desglose') : null;
+        if (!btnDesglose) return;
+
+        const linCodigo = btnDesglose.dataset.codigo || '';
+        const linNombre = btnDesglose.dataset.nombre || '';
+        const almBtn = btnDesglose.dataset.almacen || almCodigoActivo || '';
+        if (linCodigo) {
+            abrirModalDesgloseCategoria(linCodigo, linNombre, almBtn);
+        }
+    });
 
     if (btnPantallaCompleta && panelTabla && tablaContenedor) {
         btnPantallaCompleta.addEventListener('click', function() {

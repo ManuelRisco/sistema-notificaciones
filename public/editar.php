@@ -23,6 +23,8 @@ $categoria = '';
 $famNombre = '';
 $tfaNombre = '';
 $stockActual = null;
+$cantArticulos = 0;
+$esPorCategoria = false;
 
 $error = null;
 $registroEncontrado = false;
@@ -37,13 +39,15 @@ try {
     // Validar autorización del usuario para el almacén
     requerirAlmacenAutorizado($almOriginal);
     $almNombre = getNombreAlmacen($almOriginal);
+    $esPorCategoria = esMonitoreoPorCategoria($almOriginal);
+    $maxLenCodigo = $esPorCategoria ? 3 : 30;
 
     // 1. Validar identificación original.
     if (
         $empOriginal !== getEmpresaDefecto()
         || !esAlmacenSoportado($almOriginal)
         || $artOriginal === ''
-        || strlen($artOriginal) > 30
+        || strlen($artOriginal) > $maxLenCodigo
     ) {
         throw new RuntimeException(
             'La identificación del registro no es válida.'
@@ -73,7 +77,9 @@ try {
         // 5. Validar campos obligatorios.
         if ($artCodigo === '' || $stockMinimo === '') {
             throw new RuntimeException(
-                'El código de artículo y el stock mínimo son obligatorios.'
+                $esPorCategoria
+                    ? 'El código de categoría y el stock mínimo son obligatorios.'
+                    : 'El código de artículo y el stock mínimo son obligatorios.'
             );
         }
 
@@ -85,9 +91,11 @@ try {
         }
 
         // 7. Validar longitud del código.
-        if (strlen($artCodigo) > 30) {
+        if (strlen($artCodigo) > $maxLenCodigo) {
             throw new RuntimeException(
-                'El código de artículo admite máximo 30 caracteres.'
+                $esPorCategoria
+                    ? 'El código de categoría admite máximo 3 caracteres.'
+                    : 'El código de artículo admite máximo 30 caracteres.'
             );
         }
 
@@ -112,20 +120,27 @@ try {
         }
 
         $artNombre = trim((string) ($registroActual['art_nombre'] ?? ''));
+        $unidadMedida = trim((string) ($registroActual['unidad_medida'] ?? ''));
+        $stockActual = $registroActual['stock_actual'] !== null ? (float) $registroActual['stock_actual'] : null;
+        $cantArticulos = (int) ($registroActual['cant_articulos'] ?? 0);
 
         // 10. Comparar cambios en código, stock mínimo y disponible.
         $articuloCambio =
             $artCodigo !== trim((string) $registroActual['art_codigo']);
 
-        // Si se modificó el código de artículo, consultar el nombre del nuevo artículo
+        // Si se modificó el código, consultar el nombre del nuevo elemento
         if ($articuloCambio && $artCodigo !== '') {
-            $artNombre = $repositorio->obtenerNombreArticulo($empOriginal, $artCodigo);
+            $artNombre = $esPorCategoria
+                ? $repositorio->obtenerNombreCategoria($artCodigo)
+                : $repositorio->obtenerNombreArticulo($empOriginal, $artCodigo);
         }
 
-        // Validar que el artículo exista en el catálogo maestro (mae_articulo)
+        // Validar que exista en el catálogo maestro (mae_linea o mae_articulo)
         if ($artNombre === '') {
             throw new RuntimeException(
-                "El artículo con código '{$artCodigo}' no existe en el catálogo maestro (mae_articulo)."
+                $esPorCategoria
+                    ? "La categoría con código '{$artCodigo}' no existe en el catálogo maestro (mae_linea)."
+                    : "El artículo con código '{$artCodigo}' no existe en el catálogo maestro (mae_articulo)."
             );
         }
 
@@ -183,6 +198,7 @@ try {
         $famNombre = trim((string) ($registro['fam_nombre'] ?? ''));
         $tfaNombre = trim((string) ($registro['tfa_nombre'] ?? ''));
         $stockActual = $registro['stock_actual'] !== null ? (float) $registro['stock_actual'] : null;
+        $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
         $stockMinimo = normalizarStock($registro['stock_minimo']);
         $disponible = (int) ($registro['disponible'] ?? 1);
         $registroEncontrado = true;
@@ -264,16 +280,16 @@ $nombreBD = getDatabaseName();
                 value="<?= h($almOriginal) ?>"
             >
 
-            <!-- Artículo editable. -->
+            <!-- Artículo o Categoría editable. -->
             <div class="campo">
                 <label for="art_codigo">
-                    Código Artículo
+                    <?= $esPorCategoria ? 'Código Categoría' : 'Código Artículo' ?>
                 </label>
                 <input
                     type="text"
                     id="art_codigo"
                     name="art_codigo"
-                    maxlength="30"
+                    maxlength="<?= $esPorCategoria ? 3 : 30 ?>"
                     required
                     value="<?= h($artCodigo) ?>"
                     autocomplete="off"
@@ -286,10 +302,17 @@ $nombreBD = getDatabaseName();
                             <span class="articulo-stock-tag">
                                 Stock real: <strong><?= h(formatearStockCantidad($stockActual !== null ? (float) $stockActual : null, $unidadMedida)) ?></strong>
                             </span>
+                            <?php if ($esPorCategoria): ?>
+                                <span class="badge badge-inactivo badge-sm">
+                                    <?= (int) $cantArticulos ?> <?= (int) $cantArticulos === 1 ? 'artículo' : 'artículos' ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
                     <?php else: ?>
                         <span class="badge badge-alerta badge-sm">No encontrado</span>
-                        <span class="alerta-articulo-error">Este artículo no existe en el catálogo maestro.</span>
+                        <span class="alerta-articulo-error">
+                            <?= $esPorCategoria ? 'Esta categoría no existe en el catálogo maestro (mae_linea).' : 'Este artículo no existe en el catálogo maestro.' ?>
+                        </span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -297,6 +320,7 @@ $nombreBD = getDatabaseName();
             <?php
             $placeholderStockMinimo = '';
             $textoBotonGuardar = 'Guardar cambios';
+            $ocultarClasificacion = $esPorCategoria;
             require __DIR__ . '/includes/campos_articulo_form.php';
             ?>
         </form>
@@ -328,7 +352,8 @@ document.addEventListener('DOMContentLoaded', function() {
         almEtiqueta: <?= json_encode(getEtiquetaAlmacenes($almOriginal), JSON_UNESCAPED_UNICODE) ?>,
         almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>,
         artOriginal: <?= json_encode($artOriginal, JSON_UNESCAPED_UNICODE) ?>,
-        artNombre: <?= json_encode($artNombre, JSON_UNESCAPED_UNICODE) ?>
+        artNombre: <?= json_encode($artNombre, JSON_UNESCAPED_UNICODE) ?>,
+        esPorCategoria: <?= json_encode($esPorCategoria) ?>
     });
 });
 </script>

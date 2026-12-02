@@ -91,11 +91,6 @@ if (isset($_GET['alm'])) {
                             $etiquetaAlms = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
                             $esCompuesto = function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo);
                             ?>
-                            <div class="tarjeta-almacen-header">
-                                <span class="badge badge-inactivo">
-                                    <?= $esCompuesto ? 'ALMACENES' : 'ALMACÉN' ?> <?= htmlspecialchars($etiquetaAlms, ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            </div>
 
                             <h2 class="tarjeta-almacen-titulo">
                                 <?= htmlspecialchars($info['nombre'], ENT_QUOTES, 'UTF-8') ?>

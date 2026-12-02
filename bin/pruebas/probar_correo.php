@@ -21,15 +21,52 @@ try {
 
     $nombreAlmacen = function_exists('getNombreAlmacen') ? getNombreAlmacen($almCodigo) : "Almacén {$almCodigo}";
 
-    // Artículo simulado en alerta para la prueba
+    $esPorCategoria = function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodigo);
+
+    // Artículo o categoría simulada en alerta para la prueba
     $articulo = [
-        'art_codigo'    => 'PRUEBA-TEST',
-        'descripcion'   => "ARTÍCULO DE PRUEBA ({$nombreAlmacen})",
+        'art_codigo'    => $esPorCategoria ? '999' : 'PRUEBA-TEST',
+        'descripcion'   => $esPorCategoria
+            ? "CATEGORÍA DE PRUEBA ({$nombreAlmacen})"
+            : "ARTÍCULO DE PRUEBA ({$nombreAlmacen})",
         'alm_codigo'    => $almCodigo,
-        'unidad_medida' => 'UND',
+        'modo_monitoreo' => $esPorCategoria ? 'categoria' : 'articulo',
+        'unidad_medida' => 'KG',
+        'categoria'     => 'PRUEBA',
+        'fam_nombre'    => 'FAMILIA TEST',
+        'tfa_nombre'    => 'TIPO TEST',
         'stock_actual'  => 10,
-        'stock_minimo'  => 25
+        'stock_minimo'  => 25,
     ];
+
+    if ($esPorCategoria) {
+        $almacenesConsulta = function_exists('getAlmacenesConsulta') ? getAlmacenesConsulta($almCodigo) : [$almCodigo];
+        $stockEjemplo1 = array_fill_keys($almacenesConsulta, 0.0);
+        $stockEjemplo2 = array_fill_keys($almacenesConsulta, 0.0);
+        if (!empty($almacenesConsulta)) {
+            $stockEjemplo1[$almacenesConsulta[0]] = 6.0;
+            $ultimoAlm = $almacenesConsulta[count($almacenesConsulta) - 1];
+            $stockEjemplo2[$ultimoAlm] = 4.0;
+        }
+
+        $articulo['cant_articulos'] = 2;
+        $articulo['articulos_desglose'] = [
+            [
+                'art_codigo'        => 'TEST-ART-001',
+                'art_nombre'        => 'ARTÍCULO DE PRUEBA 1 (DESGLOSE)',
+                'unidad_medida'     => 'KG',
+                'stock_por_almacen' => $stockEjemplo1,
+                'stock_actual'      => 6.0,
+            ],
+            [
+                'art_codigo'        => 'TEST-ART-002',
+                'art_nombre'        => 'ARTÍCULO DE PRUEBA 2 (DESGLOSE)',
+                'unidad_medida'     => 'KG',
+                'stock_por_almacen' => $stockEjemplo2,
+                'stock_actual'      => 4.0,
+            ],
+        ];
+    }
 
     $destinatarios = $emailService->obtenerDestinatariosPorAlmacen($almCodigo);
 
