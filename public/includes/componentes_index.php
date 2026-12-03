@@ -68,6 +68,9 @@ function renderFormCambioEstado(array $registro, bool $activar, bool $esPorCateg
         <input type="hidden" name="fam_nombre" value="<?= h(trim((string) ($registro['fam_nombre'] ?? ''))) ?>">
         <input type="hidden" name="tfa_nombre" value="<?= h(trim((string) ($registro['tfa_nombre'] ?? ''))) ?>">
         <input type="hidden" name="es_categoria" value="<?= $esPorCategoria ? '1' : '0' ?>">
+        <?php if (!empty($registro['es_grupo']) && !empty($registro['id_grupo'])): ?>
+            <input type="hidden" name="id_grupo" value="<?= (int) $registro['id_grupo'] ?>">
+        <?php endif; ?>
         <input type="hidden" name="accion" value="<?= h($accion) ?>">
         <input type="hidden" name="csrf_token" value="<?= h(generarTokenCsrf()) ?>">
         <button type="submit" class="btn <?= h($claseBtn) ?>">
@@ -132,9 +135,13 @@ function renderResumenFiltrosIndex(bool $hayFiltrosActivos, string $busqueda, in
 /**
  * Renderiza las filas <tr> del cuerpo de tabla de configuraciones en index.php.
  */
-function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos, bool $esPorCategoria = false): void
-{
-    $colspanVacia = $esPorCategoria ? 8 : 10;
+function renderFilasTablaConfiguracion(
+    array $registros,
+    bool $hayFiltrosActivos,
+    bool $esPorCategoria = false,
+    array $grupos = []
+): void {
+    $colspanVacia = $esPorCategoria ? 9 : 10;
 
     if (empty($registros)) {
         ?>
@@ -156,24 +163,112 @@ function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos
         $almCodigoFila = trim((string) ($registro['alm_codigo'] ?? ''));
         $artEncontrado = !empty($registro['mae_art_codigo']);
         $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
+        $esGrupoFila = $esPorCategoria && !empty($registro['es_grupo']) && !empty($registro['id_grupo']);
+        $idGrupoFila = $esGrupoFila ? (int) $registro['id_grupo'] : 0;
+        $grupoNombreFila = $esGrupoFila ? trim((string) ($registro['grupo_nombre'] ?? $artNombre)) : '';
+        $catsGrupoFila = ($esGrupoFila && is_array($registro['categorias'] ?? null)) ? $registro['categorias'] : [];
         $textoNoEncontradoTitle = $esPorCategoria
             ? 'La categoría no existe en el catálogo maestro (mae_linea)'
             : 'El artículo no existe en el catálogo maestro (mae_articulo)';
         ?>
-        <tr class="<?= $estaDisponible ? '' : 'fila-inactiva' ?>"
+        <tr class="<?= $estaDisponible ? '' : 'fila-inactiva' ?><?= $esGrupoFila ? ' fila-es-grupo' : '' ?>"
             data-codigo="<?= h($artCodigo) ?>"
-            data-nombre="<?= h($artNombre) ?>">
-            <td>
-                <strong>
-                    <?= $artEncontrado ? h($artNombre) : '<span class="badge badge-alerta" title="' . h($textoNoEncontradoTitle) . '">No encontrado</span>' ?>
-                </strong>
-                <span class="articulo-titulo">
-                    <?= h($artCodigo) ?>
-                </span>
+            data-nombre="<?= h($artNombre) ?>"
+            data-id-grupo="<?= $idGrupoFila > 0 ? $idGrupoFila : '' ?>">
+            <?php if ($esPorCategoria): ?>
+                <td class="celda-grupo">
+                    <?php if ($esGrupoFila): ?>
+                        <span class="badge-grupo-nombre" title="Grupo de categorías">
+                            <?= h($grupoNombreFila) ?>
+                        </span>
+                    <?php else: ?>
+                        <div class="grupo-dropdown-wrap">
+                            <button
+                                type="button"
+                                class="btn-grupo-dropdown sin-grupo js-toggle-grupo-menu"
+                                aria-expanded="false"
+                                title="Asignar esta categoría a un grupo"
+                            >
+                                <span class="btn-grupo-texto">Sin grupo</span>
+                                <svg class="btn-grupo-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </button>
+                            <div class="menu-grupo-dropdown">
+                                <div class="menu-grupo-lista">
+                                    <?php if (empty($grupos)): ?>
+                                        <div class="menu-grupo-vacio">No hay grupos creados</div>
+                                    <?php else: ?>
+                                        <?php foreach ($grupos as $grpOpt): ?>
+                                            <button
+                                                type="button"
+                                                class="opcion-grupo-item js-asignar-grupo"
+                                                data-lin="<?= h($artCodigo) ?>"
+                                                data-lin-nombre="<?= h($artNombre) ?>"
+                                                data-id-grupo="<?= (int) $grpOpt['id_grupo'] ?>"
+                                                data-grupo-nombre="<?= h($grpOpt['nombre']) ?>"
+                                            >
+                                                <span class="indicador-check"></span>
+                                                <span class="opcion-grupo-nombre"><?= h($grpOpt['nombre']) ?></span>
+                                            </button>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="menu-grupo-divisor"></div>
+                                <button
+                                    type="button"
+                                    class="opcion-grupo-item opcion-grupo-crear js-crear-grupo-modal"
+                                    data-lin="<?= h($artCodigo) ?>"
+                                >
+                                    <span class="indicador-check">+</span>
+                                    <span>Crear nuevo grupo</span>
+                                </button>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </td>
+            <?php endif; ?>
+            <td class="<?= $esPorCategoria ? 'celda-categoria-principal' : '' ?>">
+                <?php if ($esGrupoFila): ?>
+                    <?php if (empty($catsGrupoFila)): ?>
+                        <span class="badge badge-sin-datos">Sin categorías asignadas</span>
+                    <?php else: ?>
+                        <div class="lista-categorias-grupo">
+                            <?php foreach ($catsGrupoFila as $cg): ?>
+                                <div class="cat-grupo-item">
+                                    <span class="cat-grupo-cod"><?= h($cg['lin_codigo']) ?></span>
+                                    <span class="cat-grupo-nom"><?= h($cg['nombre']) ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <strong>
+                        <?= $artEncontrado ? h($artNombre) : '<span class="badge badge-alerta" title="' . h($textoNoEncontradoTitle) . '">No encontrado</span>' ?>
+                    </strong>
+                    <span class="articulo-titulo">
+                        <?= h($artCodigo) ?>
+                    </span>
+                <?php endif; ?>
             </td>
             <?php if ($esPorCategoria): ?>
                 <td class="celda-desglose">
-                    <?php if ($artEncontrado && $cantArticulos > 0): ?>
+                    <?php if ($esGrupoFila): ?>
+                        <?php if ($cantArticulos > 0): ?>
+                            <button
+                                type="button"
+                                class="btn btn-desglose js-ver-desglose-grupo"
+                                data-grupo="<?= $idGrupoFila ?>"
+                                data-nombre="<?= h($grupoNombreFila) ?>"
+                                data-almacen="<?= h($almCodigoFila) ?>"
+                                title="Ver los <?= $cantArticulos ?> <?= $cantArticulos === 1 ? 'artículo' : 'artículos' ?> agrupados por categoría"
+                            >
+                                Ver artículos (<?= $cantArticulos ?>)
+                            </button>
+                        <?php else: ?>
+                            <span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>
+                        <?php endif; ?>
+                    <?php elseif ($artEncontrado && $cantArticulos > 0): ?>
                         <button
                             type="button"
                             class="btn btn-desglose js-ver-desglose"
@@ -268,12 +363,22 @@ function renderFilasTablaConfiguracion(array $registros, bool $hayFiltrosActivos
             </td>
             <td>
                 <div class="acciones-celda">
-                    <a
-                        href="editar.php?emp=<?= urlencode(trim((string) $registro['emp_codigo'])) ?>&art=<?= urlencode($artCodigo) ?>&alm=<?= urlencode($almCodigoFila) ?>"
-                        class="btn btn-editar"
-                    >
-                        Editar
-                    </a>
+                    <?php if ($esGrupoFila): ?>
+                        <button
+                            type="button"
+                            class="btn btn-editar js-editar-grupo"
+                            data-id-grupo="<?= $idGrupoFila ?>"
+                        >
+                            Editar
+                        </button>
+                    <?php else: ?>
+                        <a
+                            href="editar.php?emp=<?= urlencode(trim((string) $registro['emp_codigo'])) ?>&art=<?= urlencode($artCodigo) ?>&alm=<?= urlencode($almCodigoFila) ?>"
+                            class="btn btn-editar"
+                        >
+                            Editar
+                        </a>
+                    <?php endif; ?>
 
                     <?php renderFormCambioEstado($registro, !$estaDisponible, $esPorCategoria); ?>
                 </div>

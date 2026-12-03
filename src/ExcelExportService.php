@@ -87,8 +87,8 @@ class ExcelExportService
 
         if ($esPorCategoria) {
             $encabezados = [
-                'Código Categoría',
-                'Categoría',
+                'Grupo',
+                'Categoría(s)',
                 'Cant. Artículos',
                 'Stock físico',
                 'Stock mínimo',
@@ -97,8 +97,8 @@ class ExcelExportService
                 'Band. correo',
                 'Estado',
             ];
-            $anchosMin = [1 => 18, 2 => 36, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 17, 8 => 20, 9 => 15];
-            $anchosMax = [1 => 22, 2 => 52, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 24, 8 => 24, 9 => 18];
+            $anchosMin = [1 => 22, 2 => 40, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 17, 8 => 20, 9 => 15];
+            $anchosMax = [1 => 34, 2 => 64, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 24, 8 => 24, 9 => 18];
         } else {
             $encabezados = [
                 'Código',
@@ -245,8 +245,32 @@ class ExcelExportService
 
                 $celdas = [];
                 if ($esPorCategoria) {
-                    $celdas[] = $this->celdaTexto("A{$filaActual}", $artCodigo, $stCenter);
-                    $celdas[] = $this->celdaTexto("B{$filaActual}", $artNombre, $artEncontrado ? $stWrap : 8);
+                    $esGrupoFila = !empty($registro['es_grupo']) || !empty($registro['id_grupo']);
+                    $grupoTexto = $esGrupoFila
+                        ? trim((string) ($registro['grupo_nombre'] ?? $artNombre))
+                        : '—';
+
+                    if ($esGrupoFila) {
+                        $catsGrupo = is_array($registro['categorias'] ?? null) ? $registro['categorias'] : [];
+                        if (!empty($catsGrupo)) {
+                            $partesCats = [];
+                            foreach ($catsGrupo as $cg) {
+                                $cCod = trim((string) ($cg['lin_codigo'] ?? ''));
+                                $cNom = trim((string) ($cg['nombre'] ?? ''));
+                                $partesCats[] = $cNom !== '' ? "{$cCod} - {$cNom}" : $cCod;
+                            }
+                            $categoriasTexto = implode(' | ', $partesCats);
+                        } else {
+                            $categoriasTexto = 'Sin categorías asignadas';
+                        }
+                    } else {
+                        $categoriasTexto = $artEncontrado
+                            ? "{$artCodigo} - {$artNombre}"
+                            : "{$artCodigo} - No encontrado en catálogo";
+                    }
+
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoTexto, $esGrupoFila ? $stLeft : $stCenter);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $categoriasTexto, ($esGrupoFila || $artEncontrado) ? $stWrap : 8);
                     $celdas[] = $this->celdaEntero("C{$filaActual}", $cantArticulos, $stInt);
 
                     if ($tieneStockActual) {
@@ -264,8 +288,8 @@ class ExcelExportService
                     $celdas[] = $this->celdaTexto("I{$filaActual}", $textoEstado, $estiloEstado);
 
                     $valoresAncho = [
-                        1 => $artCodigo,
-                        2 => $artNombre,
+                        1 => $grupoTexto,
+                        2 => $categoriasTexto,
                         3 => (string) $cantArticulos,
                         4 => $textoStockAncho,
                         5 => number_format($stockMinimo, 5, '.', ','),
@@ -508,16 +532,17 @@ class ExcelExportService
         string $etiquetaOrigen = 'Origen / Exportado por:'
     ): string {
         $encabezados = [
+            'Grupo',
             'Código Categoría',
             'Categoría',
             'Código Artículo',
             'Artículo',
             'Unidad',
         ];
-        $anchosMin = [1 => 18, 2 => 30, 3 => 18, 4 => 36, 5 => 10];
-        $anchosMax = [1 => 20, 2 => 44, 3 => 22, 4 => 52, 5 => 14];
+        $anchosMin = [1 => 22, 2 => 18, 3 => 30, 4 => 18, 5 => 36, 6 => 10];
+        $anchosMax = [1 => 34, 2 => 20, 3 => 44, 4 => 22, 5 => 52, 6 => 14];
 
-        $colIdx = 6;
+        $colIdx = 7;
         foreach ($almacenesConsulta as $codAlm) {
             $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
             $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
@@ -569,13 +594,41 @@ class ExcelExportService
         } else {
             $idxDetalle = 0;
 
+            // Expandir grupos en sus categorías asignadas para listar el detalle artículo por artículo
+            $bloquesDetalle = [];
             foreach ($registros as $registro) {
-                $linCodigo = trim((string) ($registro['lin_codigo'] ?? $registro['art_codigo'] ?? ''));
-                $artEncontrado = !empty($registro['mae_art_codigo']);
-                $catNombre = $artEncontrado
-                    ? trim((string) ($registro['art_nombre'] ?? ''))
-                    : 'No encontrado en catálogo';
-                $estaDisponible = ((int) ($registro['disponible'] ?? 1) === 1);
+                $esGrp = !empty($registro['es_grupo']) || !empty($registro['id_grupo']);
+                $estaDisp = ((int) ($registro['disponible'] ?? 1) === 1);
+                if ($esGrp) {
+                    $nomGrp = trim((string) ($registro['grupo_nombre'] ?? $registro['art_nombre'] ?? 'Grupo'));
+                    $catsG = is_array($registro['categorias'] ?? null) ? $registro['categorias'] : [];
+                    foreach ($catsG as $cg) {
+                        $bloquesDetalle[] = [
+                            'grupo' => $nomGrp,
+                            'lin_codigo' => trim((string) ($cg['lin_codigo'] ?? '')),
+                            'cat_nombre' => trim((string) ($cg['nombre'] ?? '')),
+                            'encontrado' => true,
+                            'disponible' => $estaDisp,
+                        ];
+                    }
+                } else {
+                    $artEnc = !empty($registro['mae_art_codigo']);
+                    $bloquesDetalle[] = [
+                        'grupo' => '—',
+                        'lin_codigo' => trim((string) ($registro['lin_codigo'] ?? $registro['art_codigo'] ?? '')),
+                        'cat_nombre' => $artEnc ? trim((string) ($registro['art_nombre'] ?? '')) : 'No encontrado en catálogo',
+                        'encontrado' => $artEnc,
+                        'disponible' => $estaDisp,
+                    ];
+                }
+            }
+
+            foreach ($bloquesDetalle as $bloqueDet) {
+                $grupoDet = $bloqueDet['grupo'];
+                $linCodigo = $bloqueDet['lin_codigo'];
+                $artEncontrado = $bloqueDet['encontrado'];
+                $catNombre = $bloqueDet['cat_nombre'];
+                $estaDisponible = $bloqueDet['disponible'];
                 $textoEstado = $estaDisponible ? 'Disponible' : 'No disponible';
                 $estiloEstado = $estaDisponible ? 9 : 10;
 
@@ -587,19 +640,21 @@ class ExcelExportService
                     $unidad = '—';
 
                     $celdas = [];
-                    $celdas[] = $this->celdaTexto("A{$filaActual}", $linCodigo, 17);
-                    $celdas[] = $this->celdaTexto("B{$filaActual}", $catNombre, $artEncontrado ? 16 : 8);
-                    $celdas[] = $this->celdaTexto("C{$filaActual}", $artCodigo, 17);
-                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artNombre, 16);
-                    $celdas[] = $this->celdaTexto("E{$filaActual}", $unidad, 17);
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '—' ? 15 : 17);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $linCodigo, 17);
+                    $celdas[] = $this->celdaTexto("C{$filaActual}", $catNombre, $artEncontrado ? 16 : 8);
+                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artCodigo, 17);
+                    $celdas[] = $this->celdaTexto("E{$filaActual}", $artNombre, 16);
+                    $celdas[] = $this->celdaTexto("F{$filaActual}", $unidad, 17);
 
-                    $c = 6;
+                    $c = 7;
                     $valoresAncho = [
-                        1 => $linCodigo,
-                        2 => $catNombre,
-                        3 => $artCodigo,
-                        4 => $artNombre,
-                        5 => $unidad,
+                        1 => $grupoDet,
+                        2 => $linCodigo,
+                        3 => $catNombre,
+                        4 => $artCodigo,
+                        5 => $artNombre,
+                        6 => $unidad,
                     ];
 
                     foreach ($almacenesConsulta as $ignored) {
@@ -655,19 +710,21 @@ class ExcelExportService
                     $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
 
                     $celdas = [];
-                    $celdas[] = $this->celdaTexto("A{$filaActual}", $linCodigo, $stCenter);
-                    $celdas[] = $this->celdaTexto("B{$filaActual}", $catNombre, $artEncontrado ? $stWrap : 8);
-                    $celdas[] = $this->celdaTexto("C{$filaActual}", $artCod, $stCenter);
-                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artNom, $stWrap);
-                    $celdas[] = $this->celdaTexto("E{$filaActual}", $umeTexto, $stCenter);
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '—' ? $stWrap : $stCenter);
+                    $celdas[] = $this->celdaTexto("B{$filaActual}", $linCodigo, $stCenter);
+                    $celdas[] = $this->celdaTexto("C{$filaActual}", $catNombre, $artEncontrado ? $stWrap : 8);
+                    $celdas[] = $this->celdaTexto("D{$filaActual}", $artCod, $stCenter);
+                    $celdas[] = $this->celdaTexto("E{$filaActual}", $artNom, $stWrap);
+                    $celdas[] = $this->celdaTexto("F{$filaActual}", $umeTexto, $stCenter);
 
-                    $c = 6;
+                    $c = 7;
                     $valoresAncho = [
-                        1 => $linCodigo,
-                        2 => $catNombre,
-                        3 => $artCod,
-                        4 => $artNom,
-                        5 => $umeTexto,
+                        1 => $grupoDet,
+                        2 => $linCodigo,
+                        3 => $catNombre,
+                        4 => $artCod,
+                        5 => $artNom,
+                        6 => $umeTexto,
                     ];
 
                     foreach ($almacenesConsulta as $codAlm) {

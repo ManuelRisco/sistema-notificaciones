@@ -25,6 +25,9 @@ $tfaNombre = '';
 $stockActual = null;
 $cantArticulos = 0;
 $esPorCategoria = false;
+$idGrupo = null;
+$grupoNombre = '';
+$listaGrupos = [];
 
 $error = null;
 $registroEncontrado = false;
@@ -57,6 +60,9 @@ try {
     // 2. Conectar con SQL Server.
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
+    if ($esPorCategoria) {
+        $listaGrupos = $repositorio->listarGrupos($empOriginal, $almOriginal);
+    }
 
     if ($esPost) {
 
@@ -70,12 +76,16 @@ try {
             $stockMinimo = '0' . $stockMinimo;
         }
         $disponible = isset($_POST['disponible']) ? (int) $_POST['disponible'] : 1;
+        $idGrupoRaw = ($esPorCategoria && isset($_POST['id_grupo'])) ? trim((string) $_POST['id_grupo']) : '';
+        $idGrupo = ($idGrupoRaw !== '' && ctype_digit($idGrupoRaw) && (int) $idGrupoRaw > 0) ? (int) $idGrupoRaw : null;
         $categoria = trim($_POST['categoria'] ?? '');
         $famNombre = trim($_POST['fam_nombre'] ?? '');
         $tfaNombre = trim($_POST['tfa_nombre'] ?? '');
 
+        $stockDeshabilitadoPorGrupo = ($esPorCategoria && $idGrupo !== null && $stockMinimo === '');
+
         // 5. Validar campos obligatorios.
-        if ($artCodigo === '' || $stockMinimo === '') {
+        if ($artCodigo === '' || (!$stockDeshabilitadoPorGrupo && $stockMinimo === '')) {
             throw new RuntimeException(
                 $esPorCategoria
                     ? 'El código de categoría y el stock mínimo son obligatorios.'
@@ -100,7 +110,7 @@ try {
         }
 
         // 8. Validar NUMERIC(14,5).
-        if (!preg_match('/^\d{1,9}(?:\.\d{1,5})?$/D', $stockMinimo)) {
+        if (!$stockDeshabilitadoPorGrupo && !preg_match('/^\d{1,9}(?:\.\d{1,5})?$/D', $stockMinimo)) {
             throw new RuntimeException(
                 'El stock mínimo debe ser positivo o cero, con máximo 5 decimales.'
             );
@@ -144,15 +154,25 @@ try {
             );
         }
 
-        $stockCambio =
+        if ($stockDeshabilitadoPorGrupo) {
+            $stockMinimo = normalizarStock($registroActual['stock_minimo']);
+        }
+
+        $stockCambio = !$stockDeshabilitadoPorGrupo && (
             normalizarStock($stockMinimo)
-            !== normalizarStock($registroActual['stock_minimo']);
+            !== normalizarStock($registroActual['stock_minimo'])
+        );
 
         $disponibleActual = (int) ($registroActual['disponible'] ?? 1);
         $disponibleCambio = ($disponible !== $disponibleActual);
+        $idGrupoActual = isset($registroActual['id_grupo']) && $registroActual['id_grupo'] !== null
+            ? (int) $registroActual['id_grupo']
+            : null;
+        $grupoNombre = trim((string) ($registroActual['grupo_nombre'] ?? ''));
+        $grupoCambio = $esPorCategoria && ($idGrupo !== $idGrupoActual);
 
         // 11. Comprobar si realmente existen modificaciones.
-        if (!$articuloCambio && !$stockCambio && !$disponibleCambio) {
+        if (!$articuloCambio && !$stockCambio && !$disponibleCambio && !$grupoCambio) {
 
             // No ejecutar UPDATE innecesario.
             $sinCambios = true;
@@ -160,18 +180,27 @@ try {
         } else {
 
             // 12. Actualizar si existen cambios.
-            // Las banderas se conservan tal como están al cambiar stock o disponibilidad.
-            // Solamente se reinician si cambia el código de artículo.
-            $repositorio->actualizarConfiguracion(
-                $empOriginal,
-                $artOriginal,
-                $almOriginal,
-                $artCodigo,
-                $stockMinimo,
-                $disponible,
-                $articuloCambio,
-                $almNombre
-            );
+            if ($articuloCambio || $stockCambio || $disponibleCambio) {
+                $repositorio->actualizarConfiguracion(
+                    $empOriginal,
+                    $artOriginal,
+                    $almOriginal,
+                    $artCodigo,
+                    $stockMinimo,
+                    $disponible,
+                    $articuloCambio,
+                    $almNombre
+                );
+            }
+
+            if ($grupoCambio) {
+                $repositorio->asignarCategoriaAGrupo(
+                    $empOriginal,
+                    $artCodigo,
+                    $almOriginal,
+                    $idGrupo
+                );
+            }
 
             $actualizado = true;
         }
@@ -201,6 +230,8 @@ try {
         $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
         $stockMinimo = normalizarStock($registro['stock_minimo']);
         $disponible = (int) ($registro['disponible'] ?? 1);
+        $idGrupo = isset($registro['id_grupo']) && $registro['id_grupo'] !== null ? (int) $registro['id_grupo'] : null;
+        $grupoNombre = trim((string) ($registro['grupo_nombre'] ?? ''));
         $registroEncontrado = true;
     }
 
@@ -317,6 +348,27 @@ $nombreBD = getDatabaseName();
                 </div>
             </div>
 
+            <?php if ($esPorCategoria): ?>
+            <div class="campo">
+                <label for="id_grupo">Grupo (opcional)</label>
+                <select id="id_grupo" name="id_grupo">
+                    <option value="">Sin grupo (evaluación individual)</option>
+                    <?php foreach ($listaGrupos as $grpOpt): ?>
+                        <option
+                            value="<?= (int) $grpOpt['id_grupo'] ?>"
+                            data-stock-minimo="<?= h(normalizarStock($grpOpt['stock_minimo'] ?? 0)) ?>"
+                            <?= $idGrupo === (int) $grpOpt['id_grupo'] ? 'selected' : '' ?>
+                        >
+                            <?= h($grpOpt['nombre']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <small id="aviso-stock-grupo" style="display:none;margin-top:6px;color:var(--color-texto-muted);">
+                    El stock mínimo se controla directamente desde el grupo seleccionado.
+                </small>
+            </div>
+            <?php endif; ?>
+
             <?php
             $placeholderStockMinimo = '';
             $textoBotonGuardar = 'Guardar cambios';
@@ -355,6 +407,35 @@ document.addEventListener('DOMContentLoaded', function() {
         artNombre: <?= json_encode($artNombre, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>
     });
+
+    const selectGrupo = document.getElementById('id_grupo');
+    const inputStockMin = document.getElementById('stock_minimo');
+    const avisoGrupo = document.getElementById('aviso-stock-grupo');
+    if (selectGrupo && inputStockMin) {
+        let stockIndividualPrevio = inputStockMin.value;
+
+        function sincronizarEstadoStockPorGrupo() {
+            const tieneGrupo = selectGrupo.value !== '';
+            if (tieneGrupo) {
+                if (!inputStockMin.disabled) {
+                    stockIndividualPrevio = inputStockMin.value;
+                }
+                const opt = selectGrupo.options[selectGrupo.selectedIndex];
+                inputStockMin.value = (opt && opt.dataset.stockMinimo) ? opt.dataset.stockMinimo : stockIndividualPrevio;
+                inputStockMin.disabled = true;
+                inputStockMin.required = false;
+                if (avisoGrupo) avisoGrupo.style.display = 'block';
+            } else {
+                inputStockMin.disabled = false;
+                inputStockMin.required = true;
+                inputStockMin.value = stockIndividualPrevio;
+                if (avisoGrupo) avisoGrupo.style.display = 'none';
+            }
+        }
+
+        selectGrupo.addEventListener('change', sincronizarEstadoStockPorGrupo);
+        sincronizarEstadoStockPorGrupo();
+    }
 });
 </script>
 </body>

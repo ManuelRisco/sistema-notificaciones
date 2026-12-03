@@ -141,6 +141,7 @@ function mostrarResultadoRevisionStock(data) {
 function iniciarIndex(config = {}) {
     const esPorCategoria = Boolean(config.esPorCategoria);
     const almCodigoActivo = config.almCodigo ? String(config.almCodigo) : '';
+    const csrfTokenIndex = config.csrfToken ? String(config.csrfToken) : '';
 
     // 1. Mostrar modales para mensajes de sesión o URL (sin alertas estáticas en HTML)
     if (config.mensajeAdvertencia) {
@@ -270,15 +271,17 @@ function iniciarIndex(config = {}) {
         const categoria = form.querySelector('input[name="categoria"]')?.value || '';
         const famNombre = form.querySelector('input[name="fam_nombre"]')?.value || '';
         const tfaNombre = form.querySelector('input[name="tfa_nombre"]')?.value || '';
+        const idGrupoItem = form.querySelector('input[name="id_grupo"]')?.value || '';
+        const esGrupoItem = (idGrupoItem !== '');
         const esCategoriaItem = (form.querySelector('input[name="es_categoria"]')?.value === '1') || esPorCategoria;
         const esReactivar = (accion === 'reactivar');
 
         let detalleArticulo = '';
-        if (artNombre) {
+        if (artNombre && !esGrupoItem) {
             detalleArticulo += `<div class="swal-articulo-nombre">${escapeHtml(artNombre)}</div>`;
         }
 
-        if (!esCategoriaItem && (categoria || famNombre || tfaNombre)) {
+        if (!esCategoriaItem && !esGrupoItem && (categoria || famNombre || tfaNombre)) {
             detalleArticulo += `
                 <div class="swal-articulo-detalle">
                     <div class="swal-articulo-detalle-fila"><span>Categoría:</span> <strong>${escapeHtml(categoria || '—')}</strong></div>
@@ -288,11 +291,12 @@ function iniciarIndex(config = {}) {
             `;
         }
 
-        const objetoTexto = esCategoriaItem ? 'la categoría' : 'el artículo';
+        const objetoTexto = esGrupoItem ? 'el grupo' : (esCategoriaItem ? 'la categoría' : 'el artículo');
+        const etiquetaObjetivo = esGrupoItem ? (artNombre || artCodigo) : artCodigo;
         const titulo = esReactivar ? '¿Reactivar configuración?' : '¿Desactivar configuración?';
         const mensaje = esReactivar
-            ? `¿Deseas volver a habilitar ${objetoTexto} <strong>${escapeHtml(artCodigo)}</strong> para el monitoreo de stock?${detalleArticulo}`
-            : `¿Estás seguro de desactivar ${objetoTexto} <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`;
+            ? `¿Deseas volver a habilitar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong> para el monitoreo de stock?${detalleArticulo}`
+            : `¿Estás seguro de desactivar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong>?${detalleArticulo}`;
         const icono = esReactivar ? 'question' : 'warning';
         const colorConfirmar = esReactivar ? '#059669' : '#dc2626';
         const textoConfirmar = esReactivar ? 'Sí, reactivar' : 'Sí, desactivar';
@@ -620,7 +624,7 @@ function iniciarIndex(config = {}) {
     //    revisando primero el stock actualizado del almacén correspondiente.
     const btnExportarExcel = document.getElementById('btn-exportar-excel');
     if (btnExportarExcel) {
-        const CLAVES_FILTROS_EXCEL = ['disponible', 'stock', 'correo', 'catalogo', 'categoria', 'familia', 'tfa', 'orden'];
+        const CLAVES_FILTROS_EXCEL = ['disponible', 'stock', 'correo', 'catalogo', 'grupo', 'categoria', 'familia', 'tfa', 'orden'];
 
         function ejecutarExportacionExcel(csrfToken, almacenCodigo, aplicarFiltros, urlActual, valorBusqueda) {
             Swal.fire({
@@ -813,6 +817,448 @@ function iniciarIndex(config = {}) {
             abrirModalDesgloseCategoria(linCodigo, linNombre, almBtn);
         }
     });
+
+    // 8. Gestión completa de Grupos (Crear, Editar, Asignar rápido y Desglose por categoría)
+    if (esPorCategoria) {
+        function cerrarMenusGrupo() {
+            document.querySelectorAll('.grupo-dropdown-wrap.abierto').forEach((wrap) => {
+                wrap.classList.remove('abierto');
+                const btn = wrap.querySelector('.js-toggle-grupo-menu');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            });
+        }
+
+        function abrirModalGrupo(idGrupoEditar = null, preseleccionarLin = '') {
+            const esEdicion = Boolean(idGrupoEditar);
+            Swal.fire({
+                title: esEdicion ? 'Cargando grupo...' : 'Cargando categorías...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            const params = new URLSearchParams({
+                accion: 'datos_modal_grupo',
+                alm: almCodigoActivo
+            });
+            if (esEdicion) {
+                params.set('id_grupo', String(idGrupoEditar));
+            }
+
+            fetch(`gestionar_grupos.php?${params.toString()}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
+            .then(({ ok, data }) => {
+                if (!ok || !data || !data.exito) {
+                    throw new Error((data && data.error) || 'No se pudieron cargar los datos del grupo.');
+                }
+
+                const grupo = data.grupo || null;
+                const categorias = Array.isArray(data.categorias) ? data.categorias : [];
+
+                const nombreInit = grupo ? (grupo.nombre || '') : '';
+                const stockMinInit = grupo ? (grupo.stock_minimo || '0.00000') : '';
+                const dispInit = grupo ? Number(grupo.disponible) : 1;
+
+                let listaCatsHtml = '';
+                if (categorias.length === 0) {
+                    listaCatsHtml = '<div class="modal-grupo-vacio">No hay categorías libres configuradas en este almacén. Primero registra categorías con "+ Nuevo registro".</div>';
+                } else {
+                    listaCatsHtml = categorias.map((cat) => {
+                        const checked = Boolean(cat.seleccionada) || (preseleccionarLin !== '' && cat.lin_codigo === preseleccionarLin);
+                        const textoBusqueda = `${cat.lin_codigo} ${cat.lin_nombre}`.toLowerCase();
+                        return `
+                            <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
+                                <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" ${checked ? 'checked' : ''}>
+                                <span class="modal-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span>
+                                <span class="modal-grupo-cat-nom">${escapeHtml(cat.lin_nombre)}</span>
+                                <span class="modal-grupo-cat-stock">${escapeHtml(cat.stock_formateado || '0.000')}</span>
+                            </label>
+                        `;
+                    }).join('');
+                }
+
+                Swal.fire({
+                    title: esEdicion ? `Editar grupo: ${escapeHtml(nombreInit)}` : 'Crear nuevo grupo',
+                    width: 'min(640px, 95vw)',
+                    html: `
+                        <div class="modal-grupo-form">
+                            <div class="modal-grupo-campo">
+                                <label for="swal-grp-nombre">Nombre del grupo</label>
+                                <input type="text" id="swal-grp-nombre" maxlength="50" value="${escapeHtml(nombreInit)}" placeholder="Ej. USO PESADO" autocomplete="off">
+                            </div>
+                            <div class="modal-grupo-fila-2">
+                                <div class="modal-grupo-campo">
+                                    <label for="swal-grp-minimo">Stock mínimo del grupo</label>
+                                    <input type="number" id="swal-grp-minimo" min="0" max="999999999.99999" step="0.00001" value="${escapeHtml(stockMinInit)}" placeholder="0.00000">
+                                </div>
+                                <div class="modal-grupo-campo">
+                                    <label for="swal-grp-disponible">Estado</label>
+                                    <select id="swal-grp-disponible">
+                                        <option value="1" ${dispInit === 1 ? 'selected' : ''}>Disponible (Activo)</option>
+                                        <option value="0" ${dispInit === 0 ? 'selected' : ''}>No disponible (Inactivo)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="modal-grupo-campo">
+                                <div class="modal-grupo-cats-header">
+                                    <label for="swal-grp-buscar-cat">Categorías asignadas al grupo</label>
+                                    <span id="swal-grp-contador" class="modal-grupo-contador"></span>
+                                </div>
+                                <input type="search" id="swal-grp-buscar-cat" class="modal-grupo-buscador" placeholder="Filtrar categoría por código o nombre..." autocomplete="off">
+                                <div id="swal-grp-lista-cats" class="modal-grupo-cats-lista">
+                                    ${listaCatsHtml}
+                                </div>
+                            </div>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    confirmButtonColor: '#2563eb',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: esEdicion ? 'Guardar cambios' : 'Crear grupo',
+                    cancelButtonText: 'Cancelar',
+                    reverseButtons: true,
+                    didOpen: () => {
+                        const inpNom = document.getElementById('swal-grp-nombre');
+                        const inpBusq = document.getElementById('swal-grp-buscar-cat');
+                        const lista = document.getElementById('swal-grp-lista-cats');
+                        const contador = document.getElementById('swal-grp-contador');
+
+                        function actualizarContador() {
+                            if (!lista || !contador) return;
+                            const n = lista.querySelectorAll('.js-chk-cat-grupo:checked').length;
+                            contador.textContent = `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'}`;
+                        }
+
+                        if (lista) {
+                            lista.addEventListener('change', actualizarContador);
+                            actualizarContador();
+                        }
+
+                        if (inpBusq && lista) {
+                            inpBusq.addEventListener('input', () => {
+                                const q = inpBusq.value.trim().toLowerCase();
+                                lista.querySelectorAll('.modal-grupo-cat-item').forEach((el) => {
+                                    const txt = el.dataset.texto || '';
+                                    el.style.display = (q === '' || txt.includes(q)) ? '' : 'none';
+                                });
+                            });
+                        }
+
+                        if (inpNom) inpNom.focus();
+                    },
+                    preConfirm: () => {
+                        const nombre = (document.getElementById('swal-grp-nombre')?.value || '').trim();
+                        const minimo = (document.getElementById('swal-grp-minimo')?.value || '').trim();
+                        const disponible = document.getElementById('swal-grp-disponible')?.value || '1';
+                        const seleccionadas = Array.from(document.querySelectorAll('#swal-grp-lista-cats .js-chk-cat-grupo:checked'))
+                            .map((el) => el.value);
+
+                        if (!nombre) {
+                            Swal.showValidationMessage('Ingresa el nombre del grupo.');
+                            return false;
+                        }
+                        if (nombre.length > 50) {
+                            Swal.showValidationMessage('El nombre admite máximo 50 caracteres.');
+                            return false;
+                        }
+                        if (minimo === '' || !/^\d{1,9}(?:\.\d{1,5})?$/.test(minimo)) {
+                            Swal.showValidationMessage('Ingresa un stock mínimo válido (positivo o cero, máximo 5 decimales).');
+                            return false;
+                        }
+
+                        return { nombre, minimo, disponible, categorias: seleccionadas };
+                    }
+                }).then((res) => {
+                    if (!res.isConfirmed || !res.value) return;
+
+                    Swal.fire({
+                        title: esEdicion ? 'Guardando grupo...' : 'Creando grupo...',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+
+                    const fd = new FormData();
+                    fd.append('accion', esEdicion ? 'editar_grupo' : 'crear_grupo');
+                    fd.append('csrf_token', csrfTokenIndex);
+                    fd.append('almacen', almCodigoActivo);
+                    if (esEdicion) fd.append('id_grupo', String(idGrupoEditar));
+                    fd.append('nombre', res.value.nombre);
+                    fd.append('stock_minimo', res.value.minimo);
+                    fd.append('disponible', res.value.disponible);
+                    res.value.categorias.forEach((cod) => fd.append('categorias[]', cod));
+
+                    fetch('gestionar_grupos.php', {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        body: fd
+                    })
+                    .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
+                    .then(({ ok, data }) => {
+                        if (ok && data && data.exito) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: esEdicion ? '¡Grupo actualizado!' : '¡Grupo creado!',
+                                text: data.mensaje || 'Operación completada.',
+                                timer: 2400,
+                                timerProgressBar: true,
+                                showConfirmButton: false
+                            }).then(() => window.location.reload());
+                        } else {
+                            throw new Error((data && data.error) || 'No se pudo guardar el grupo.');
+                        }
+                    })
+                    .catch((err) => {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: (err && err.message) || 'No se pudo completar la operación.',
+                            confirmButtonColor: '#dc2626'
+                        });
+                    });
+                });
+            })
+            .catch((err) => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: (err && err.message) || 'No se pudo abrir el formulario de grupo.',
+                    confirmButtonColor: '#dc2626'
+                });
+            });
+        }
+
+        function abrirModalDesgloseGrupo(idGrupo, grupoNombre, almacenParam) {
+            if (typeof Swal === 'undefined') return;
+
+            Swal.fire({
+                title: `Grupo: ${escapeHtml(grupoNombre || ('#' + idGrupo))}`,
+                html: '<div style="padding:24px;text-align:center;color:var(--color-texto-muted);">Cargando categorías y artículos del grupo...</div>',
+                width: 'min(1160px, 96vw)',
+                customClass: { popup: 'swal-catalogo-ancho' },
+                showConfirmButton: false,
+                showCloseButton: true,
+                didOpen: () => {
+                    const url = `consultar_articulo.php?desglose=1&grupo=${encodeURIComponent(idGrupo)}&alm=${encodeURIComponent(almacenParam || almCodigoActivo || '')}`;
+                    fetch(url, { headers: { 'Accept': 'application/json' } })
+                        .then((r) => r.json())
+                        .then((data) => {
+                            if (!data || !data.exito) {
+                                throw new Error((data && data.error) || 'No se pudo cargar el desglose del grupo.');
+                            }
+
+                            const almacenes = Array.isArray(data.almacenes) ? data.almacenes : [];
+                            const almNombres = data.almacenes_nombres || {};
+                            const categorias = Array.isArray(data.categorias) ? data.categorias : [];
+
+                            let html = `
+                                <div class="desglose-grupo-resumen">
+                                    <span><strong>${categorias.length}</strong> ${categorias.length === 1 ? 'categoría' : 'categorías'}</span>
+                                    <span>·</span>
+                                    <span><strong>${Number(data.total_articulos) || 0}</strong> ${Number(data.total_articulos) === 1 ? 'artículo' : 'artículos'}</span>
+                                    <span>·</span>
+                                    <span>Stock consolidado: <strong>${escapeHtml(data.stock_total_formateado || '0.000')}</strong></span>
+                                </div>
+                                <div class="desglose-grupo-scroll">
+                            `;
+
+                            if (categorias.length === 0) {
+                                html += '<div class="catalogo-vacio">Este grupo aún no tiene categorías asignadas.</div>';
+                            } else {
+                                const thAlms = almacenes.map((codAlm) => {
+                                    const nomAlm = almNombres[codAlm] || '';
+                                    return `<th class="col-numerica">${escapeHtml(nomAlm ? `${nomAlm} (${codAlm})` : codAlm)}</th>`;
+                                }).join('');
+
+                                categorias.forEach((cat) => {
+                                    const arts = Array.isArray(cat.articulos) ? cat.articulos : [];
+                                    let rowsHtml = '';
+                                    if (arts.length === 0) {
+                                        rowsHtml = `<tr><td colspan="${3 + almacenes.length}" class="tabla-vacia">Sin artículos con movimientos registrados.</td></tr>`;
+                                    } else {
+                                        rowsHtml = arts.map((a) => {
+                                            const tdsAlm = almacenes.map((codAlm) => {
+                                                const stObj = (a.stock_por_almacen && a.stock_por_almacen[codAlm]) || { formateado: '0.000' };
+                                                return `<td class="col-numerica">${escapeHtml(stObj.formateado || '0.000')}</td>`;
+                                            }).join('');
+                                            return `
+                                                <tr>
+                                                    <td style="font-family:Consolas,monospace;font-weight:600;">${escapeHtml(a.codigo)}</td>
+                                                    <td style="white-space:normal;text-align:left;">${escapeHtml(a.nombre)}</td>
+                                                    ${tdsAlm}
+                                                    <td class="col-numerica"><strong>${escapeHtml(a.stock_formateado || '0.000')}</strong></td>
+                                                </tr>
+                                            `;
+                                        }).join('');
+                                    }
+
+                                    html += `
+                                        <div class="desglose-grupo-bloque">
+                                            <div class="desglose-grupo-cat-titulo">
+                                                <span><strong>${escapeHtml(cat.lin_codigo)}</strong> — ${escapeHtml(cat.lin_nombre)}</span>
+                                                <span class="desglose-grupo-cat-total">Stock categoría: <strong>${escapeHtml(cat.stock_total_formateado || '0.000')}</strong> (${cat.total_articulos} art.)</span>
+                                            </div>
+                                            <div class="desglose-grupo-tabla-wrap">
+                                                <table class="catalogo-tabla">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Código</th>
+                                                            <th>Artículo</th>
+                                                            ${thAlms}
+                                                            <th class="col-numerica">Stock Total</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>${rowsHtml}</tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    `;
+                                });
+                            }
+
+                            html += '</div>';
+                            const cont = Swal.getHtmlContainer();
+                            if (cont) cont.innerHTML = html;
+                        })
+                        .catch((err) => {
+                            const cont = Swal.getHtmlContainer();
+                            if (cont) {
+                                cont.innerHTML = `<div class="catalogo-error">${escapeHtml((err && err.message) || 'Error al cargar el desglose.')}</div>`;
+                            }
+                        });
+                }
+            });
+        }
+
+        const btnCrearGrupoHeader = document.getElementById('btn-crear-grupo');
+        if (btnCrearGrupoHeader) {
+            btnCrearGrupoHeader.addEventListener('click', () => abrirModalGrupo(null, ''));
+        }
+
+        document.addEventListener('click', function(e) {
+            const btnEditGrp = e.target.closest ? e.target.closest('.js-editar-grupo') : null;
+            if (btnEditGrp) {
+                const idG = Number(btnEditGrp.dataset.idGrupo || 0);
+                if (idG > 0) abrirModalGrupo(idG, '');
+                return;
+            }
+
+            const btnDesgGrp = e.target.closest ? e.target.closest('.js-ver-desglose-grupo') : null;
+            if (btnDesgGrp) {
+                const idG = btnDesgGrp.dataset.grupo || '';
+                const nomG = btnDesgGrp.dataset.nombre || '';
+                const almB = btnDesgGrp.dataset.almacen || almCodigoActivo || '';
+                if (idG) abrirModalDesgloseGrupo(idG, nomG, almB);
+                return;
+            }
+
+            const btnToggle = e.target.closest ? e.target.closest('.js-toggle-grupo-menu') : null;
+            if (btnToggle) {
+                e.stopPropagation();
+                const wrap = btnToggle.closest('.grupo-dropdown-wrap');
+                if (!wrap) return;
+                const estabaAbierto = wrap.classList.contains('abierto');
+                cerrarMenusGrupo();
+                if (!estabaAbierto) {
+                    wrap.classList.add('abierto');
+                    btnToggle.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
+
+            const btnCrearDesdeFila = e.target.closest ? e.target.closest('.js-crear-grupo-modal') : null;
+            if (btnCrearDesdeFila) {
+                e.stopPropagation();
+                cerrarMenusGrupo();
+                abrirModalGrupo(null, btnCrearDesdeFila.dataset.lin || '');
+                return;
+            }
+
+            const btnAsignar = e.target.closest ? e.target.closest('.js-asignar-grupo') : null;
+            if (btnAsignar) {
+                e.stopPropagation();
+                cerrarMenusGrupo();
+
+                const linCodigo = btnAsignar.dataset.lin || '';
+                const linNombre = btnAsignar.dataset.linNombre || '';
+                const idGrupoNuevo = btnAsignar.dataset.idGrupo || '';
+                const grupoNombreNuevo = btnAsignar.dataset.grupoNombre || '';
+                if (!linCodigo || !idGrupoNuevo) return;
+
+                const textoCat = linNombre
+                    ? `<strong>${escapeHtml(linCodigo)}</strong> - ${escapeHtml(linNombre)}`
+                    : `<strong>${escapeHtml(linCodigo)}</strong>`;
+
+                Swal.fire({
+                    title: '¿Asignar categoría al grupo?',
+                    html: `¿Estás seguro de mover la categoría ${textoCat} al grupo <strong>${escapeHtml(grupoNombreNuevo)}</strong>?<br><small style="color:#64748b;">Su stock pasará a sumarse dentro de ese grupo y se evaluará con el stock mínimo del grupo.</small>`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#2563eb',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: 'Sí, asignar',
+                    cancelButtonText: 'Cancelar',
+                    reverseButtons: true,
+                    focusCancel: true
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    Swal.fire({
+                        title: 'Asignando al grupo...',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+
+                    const fd = new FormData();
+                    fd.append('accion', 'asignar_grupo');
+                    fd.append('csrf_token', csrfTokenIndex);
+                    fd.append('almacen', almCodigoActivo);
+                    fd.append('lin_codigo', linCodigo);
+                    fd.append('id_grupo', idGrupoNuevo);
+
+                    fetch('gestionar_grupos.php', {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        body: fd
+                    })
+                    .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
+                    .then(({ ok, data }) => {
+                        if (ok && data && data.exito) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: '¡Categoría asignada!',
+                                text: data.mensaje || 'Cambio guardado.',
+                                timer: 2400,
+                                timerProgressBar: true,
+                                showConfirmButton: false
+                            }).then(() => window.location.reload());
+                        } else {
+                            throw new Error((data && data.error) || 'No se pudo asignar la categoría.');
+                        }
+                    })
+                    .catch((err) => {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: (err && err.message) || 'No se pudo completar la operación.',
+                            confirmButtonColor: '#dc2626'
+                        });
+                    });
+                });
+                return;
+            }
+
+            if (!e.target.closest || !e.target.closest('.grupo-dropdown-wrap')) {
+                cerrarMenusGrupo();
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') cerrarMenusGrupo();
+        });
+    }
 
     if (btnPantallaCompleta && panelTabla && tablaContenedor) {
         btnPantallaCompleta.addEventListener('click', function() {

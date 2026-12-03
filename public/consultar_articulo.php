@@ -25,6 +25,127 @@ if (isset($_GET['desglose'])) {
         exit;
     }
 
+    // Desglose de un GRUPO completo (separado por cada categoría del grupo)
+    $idGrupoParam = trim((string) ($_GET['grupo'] ?? ''));
+    if ($idGrupoParam !== '' && ctype_digit($idGrupoParam) && (int) $idGrupoParam > 0) {
+        $idGrupo = (int) $idGrupoParam;
+        $conexion = null;
+        try {
+            $conexion = getSqlServerConn();
+            $repositorio = new StockRepository($conexion);
+
+            $grupoObj = $repositorio->obtenerGrupoCompleto($emp, $alm, $idGrupo);
+            if ($grupoObj === null) {
+                http_response_code(404);
+                echo json_encode([
+                    'exito' => false,
+                    'error' => 'El grupo solicitado no existe.',
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            $almacenesConsulta = getAlmacenesConsulta($alm);
+            $catsGrupo = $grupoObj['categorias'] ?? [];
+            $codigosCats = array_values(array_filter(array_map(
+                static fn(array $c): string => trim((string) ($c['lin_codigo'] ?? '')),
+                $catsGrupo
+            )));
+
+            $mapaDesglose = !empty($codigosCats)
+                ? $repositorio->listarArticulosPorCategorias($emp, $alm, $codigosCats)
+                : [];
+
+            $categoriasResp = [];
+            $stockTotalGrupo = 0.0;
+            $totalArticulosGrupo = 0;
+            $unidadesGrupo = [];
+
+            foreach ($catsGrupo as $cg) {
+                $cCod = trim((string) ($cg['lin_codigo'] ?? ''));
+                $cNom = trim((string) ($cg['lin_nombre'] ?? ''));
+                $artsRaw = $mapaDesglose[$cCod] ?? [];
+                $stockCat = 0.0;
+                $unidadesCat = [];
+                $artsFmt = [];
+
+                foreach ($artsRaw as $art) {
+                    $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
+                    if ($umeArt !== '') {
+                        $unidadesCat[$umeArt] = true;
+                        $unidadesGrupo[$umeArt] = true;
+                    }
+                    $stockPorAlmFmt = [];
+                    foreach ($almacenesConsulta as $codAlm) {
+                        $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
+                        $stockPorAlmFmt[$codAlm] = [
+                            'valor' => $valorAlm,
+                            'formateado' => formatearStockCantidad($valorAlm, $umeArt),
+                        ];
+                    }
+                    $stockArt = (float) ($art['stock_actual'] ?? 0.0);
+                    $stockCat += $stockArt;
+                    $artsFmt[] = [
+                        'codigo' => (string) $art['art_codigo'],
+                        'nombre' => (string) $art['art_nombre'],
+                        'unidad_medida' => $umeArt,
+                        'stock_por_almacen' => $stockPorAlmFmt,
+                        'stock_actual' => $stockArt,
+                        'stock_formateado' => formatearStockCantidad($stockArt, $umeArt),
+                    ];
+                }
+
+                $umeCat = match (count($unidadesCat)) {
+                    0 => '',
+                    1 => (string) array_key_first($unidadesCat),
+                    default => 'MIX',
+                };
+                $stockTotalGrupo += $stockCat;
+                $totalArticulosGrupo += count($artsFmt);
+
+                $categoriasResp[] = [
+                    'lin_codigo' => $cCod,
+                    'lin_nombre' => $cNom,
+                    'unidad_medida' => $umeCat,
+                    'stock_total' => $stockCat,
+                    'stock_total_formateado' => formatearStockCantidad($stockCat, $umeCat),
+                    'total_articulos' => count($artsFmt),
+                    'articulos' => $artsFmt,
+                ];
+            }
+
+            $umeGrupo = match (count($unidadesGrupo)) {
+                0 => '',
+                1 => (string) array_key_first($unidadesGrupo),
+                default => 'MIX',
+            };
+
+            echo json_encode([
+                'exito' => true,
+                'es_grupo' => true,
+                'id_grupo' => $idGrupo,
+                'grupo_nombre' => $grupoObj['nombre'],
+                'almacenes' => $almacenesConsulta,
+                'almacenes_nombres' => getNombresAlmacenesConsulta($alm),
+                'unidad_medida' => $umeGrupo,
+                'stock_total' => $stockTotalGrupo,
+                'stock_total_formateado' => formatearStockCantidad($stockTotalGrupo, $umeGrupo),
+                'total_articulos' => $totalArticulosGrupo,
+                'categorias' => $categoriasResp,
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            http_response_code(500);
+            echo json_encode([
+                'exito' => false,
+                'error' => 'Error al consultar el desglose del grupo: ' . $e->getMessage(),
+            ], JSON_UNESCAPED_UNICODE);
+        } finally {
+            if ($conexion !== null && $conexion !== false) {
+                sqlsrv_close($conexion);
+            }
+        }
+        exit;
+    }
+
     $codigoCat = trim((string) ($_GET['codigo'] ?? ''));
     if ($codigoCat === '' || strlen($codigoCat) > 3) {
         http_response_code(400);

@@ -22,6 +22,8 @@ $categoria = '';
 $famNombre = '';
 $tfaNombre = '';
 $disponible = 1;
+$idGrupo = null;
+$listaGrupos = [];
 
 $error = null;
 $guardado = false;
@@ -45,6 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $famNombre = trim($_POST['fam_nombre'] ?? '');
         $tfaNombre = trim($_POST['tfa_nombre'] ?? '');
         $disponible = isset($_POST['disponible']) && (string)$_POST['disponible'] === '0' ? 0 : 1;
+        $idGrupoRaw = ($esPorCategoria && isset($_POST['id_grupo'])) ? trim((string) $_POST['id_grupo']) : '';
+        $idGrupo = ($idGrupoRaw !== '' && ctype_digit($idGrupoRaw) && (int) $idGrupoRaw > 0) ? (int) $idGrupoRaw : null;
+
+        if ($esPorCategoria && $idGrupo !== null && $stockMinimo === '') {
+            $stockMinimo = '0.00000';
+        }
 
         // 3. Validar campos.
         if ($artCodigo === '' || $stockMinimo === '') {
@@ -129,6 +137,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
+        if ($esPorCategoria && $idGrupo !== null) {
+            $repositorio->asignarCategoriaAGrupo($empCodigo, $artCodigo, $almCodigo, $idGrupo);
+        }
+
         $guardado = true;
 
     } catch (Throwable $e) {
@@ -151,6 +163,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Modo oscuro (cookie compartida entre todas las páginas)
 $darkMode = aplicarModoOscuro();
+
+if ($esPorCategoria) {
+    $connGrupos = null;
+    try {
+        $connGrupos = getSqlServerConn();
+        $listaGrupos = (new StockRepository($connGrupos))->listarGrupos($empCodigo, $almCodigo);
+    } catch (Throwable) {
+        $listaGrupos = [];
+    } finally {
+        if ($connGrupos !== null && $connGrupos !== false) {
+            sqlsrv_close($connGrupos);
+        }
+    }
+}
 
 // Obtener la base de datos seleccionada
 $nombreBD = getDatabaseName();
@@ -215,6 +241,27 @@ $nombreBD = getDatabaseName();
             <div id="info_articulo" class="info-articulo"></div>
         </div>
 
+        <?php if ($esPorCategoria): ?>
+        <div class="campo">
+            <label for="id_grupo">Grupo (opcional)</label>
+            <select id="id_grupo" name="id_grupo">
+                <option value="">Sin grupo (evaluación individual)</option>
+                <?php foreach ($listaGrupos as $grpOpt): ?>
+                    <option
+                        value="<?= (int) $grpOpt['id_grupo'] ?>"
+                        data-stock-minimo="<?= h(normalizarStock($grpOpt['stock_minimo'] ?? 0)) ?>"
+                        <?= $idGrupo === (int) $grpOpt['id_grupo'] ? 'selected' : '' ?>
+                    >
+                        <?= h($grpOpt['nombre']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <small id="aviso-stock-grupo" style="display:none;margin-top:6px;color:var(--color-texto-muted);">
+                El stock mínimo se controla directamente desde el grupo seleccionado.
+            </small>
+        </div>
+        <?php endif; ?>
+
         <?php
         $unidadMedida = '';
         $placeholderStockMinimo = '20.00000';
@@ -238,6 +285,35 @@ document.addEventListener('DOMContentLoaded', function() {
         almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>
     });
+
+    const selectGrupo = document.getElementById('id_grupo');
+    const inputStockMin = document.getElementById('stock_minimo');
+    const avisoGrupo = document.getElementById('aviso-stock-grupo');
+    if (selectGrupo && inputStockMin) {
+        let stockIndividualPrevio = inputStockMin.value;
+
+        function sincronizarEstadoStockPorGrupo() {
+            const tieneGrupo = selectGrupo.value !== '';
+            if (tieneGrupo) {
+                if (!inputStockMin.disabled) {
+                    stockIndividualPrevio = inputStockMin.value;
+                }
+                const opt = selectGrupo.options[selectGrupo.selectedIndex];
+                inputStockMin.value = (opt && opt.dataset.stockMinimo) ? opt.dataset.stockMinimo : '0.00000';
+                inputStockMin.disabled = true;
+                inputStockMin.required = false;
+                if (avisoGrupo) avisoGrupo.style.display = 'block';
+            } else {
+                inputStockMin.disabled = false;
+                inputStockMin.required = true;
+                inputStockMin.value = stockIndividualPrevio;
+                if (avisoGrupo) avisoGrupo.style.display = 'none';
+            }
+        }
+
+        selectGrupo.addEventListener('change', sincronizarEstadoStockPorGrupo);
+        sincronizarEstadoStockPorGrupo();
+    }
 });
 </script>
 </body>

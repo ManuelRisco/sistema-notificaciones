@@ -30,6 +30,9 @@ try {
     $artCodigo = trim($_POST['art_codigo'] ?? '');
     $almCodigo = trim($_POST['alm_codigo'] ?? '');
     $artNombre = trim($_POST['art_nombre'] ?? '');
+    $idGrupoRaw = trim((string) ($_POST['id_grupo'] ?? ''));
+    $idGrupo = ($idGrupoRaw !== '' && ctype_digit($idGrupoRaw) && (int) $idGrupoRaw > 0) ? (int) $idGrupoRaw : 0;
+    $esGrupo = ($idGrupo > 0);
     $accion = trim($_POST['accion'] ?? 'eliminar');
 
     // 3. Validar los valores y autorización.
@@ -47,11 +50,15 @@ try {
     }
 
     $esPorCategoria = esMonitoreoPorCategoria($almCodigo);
-    $maxLenCodigo = $esPorCategoria ? 3 : 30;
-    if (strlen($artCodigo) > $maxLenCodigo) {
-        throw new RuntimeException(
-            'La identificación del registro no es válida.'
-        );
+    if (!$esGrupo) {
+        $maxLenCodigo = $esPorCategoria ? 3 : 30;
+        if (strlen($artCodigo) > $maxLenCodigo) {
+            throw new RuntimeException(
+                'La identificación del registro no es válida.'
+            );
+        }
+    } elseif (!$esPorCategoria) {
+        throw new RuntimeException('Los grupos solo están disponibles para Materia Prima.');
     }
 
     requerirAlmacenAutorizado($almCodigo);
@@ -60,44 +67,51 @@ try {
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
 
-    // 4.1 Si la acción es reactivar, verificar que el artículo o categoría exista en el catálogo maestro
-    if ($accion === 'reactivar') {
-        if ($esPorCategoria && !$repositorio->existeCategoria($artCodigo)) {
-            throw new RuntimeException(
-                "No se puede reactivar la alerta porque la categoría '{$artCodigo}' no existe en el catálogo maestro (mae_linea). Puede editarla para asignarle una categoría válida."
-            );
-        }
-        if (!$esPorCategoria && !$repositorio->existeArticulo($empCodigo, $artCodigo)) {
-            throw new RuntimeException(
-                "No se puede reactivar la alerta porque el artículo '{$artCodigo}' no existe en el catálogo maestro. Puede editarlo para asignarle un código válido."
-            );
-        }
-    }
-
-    // 5. Borrado Lógico: en lugar de DELETE físico, actualizamos "disponible".
-    // Si la acción es reactivar, disponible = 1; si es eliminar, disponible = 0.
-    // Al cambiar de estado, se conservan las banderas de stock y correo intactas.
     $nuevoEstado = ($accion === 'reactivar') ? 1 : 0;
 
-    // 6. Ejecutar.
-    $filasAfectadas = $repositorio->actualizarDisponible(
-        $empCodigo,
-        $artCodigo,
-        $almCodigo,
-        $nuevoEstado
-    );
-
-    if ($filasAfectadas !== 1) {
-        throw new RuntimeException(
-            'No se encontró el registro que intentas modificar.'
+    if ($esGrupo) {
+        $filasAfectadas = $repositorio->actualizarDisponibleGrupo(
+            $empCodigo,
+            $almCodigo,
+            $idGrupo,
+            $nuevoEstado
         );
-    }
+        if ($filasAfectadas !== 1) {
+            throw new RuntimeException('No se encontró el grupo que intentas modificar.');
+        }
+    } else {
+        // 4.1 Si la acción es reactivar, verificar que el artículo o categoría exista en el catálogo maestro
+        if ($accion === 'reactivar') {
+            if ($esPorCategoria && !$repositorio->existeCategoria($artCodigo)) {
+                throw new RuntimeException(
+                    "No se puede reactivar la alerta porque la categoría '{$artCodigo}' no existe en el catálogo maestro (mae_linea). Puede editarla para asignarle una categoría válida."
+                );
+            }
+            if (!$esPorCategoria && !$repositorio->existeArticulo($empCodigo, $artCodigo)) {
+                throw new RuntimeException(
+                    "No se puede reactivar la alerta porque el artículo '{$artCodigo}' no existe en el catálogo maestro. Puede editarlo para asignarle un código válido."
+                );
+            }
+        }
 
-    // Obtener nombre del artículo o categoría si no se envió desde el formulario
-    if ($artNombre === '' && $artCodigo !== '') {
-        $artNombre = $esPorCategoria
-            ? $repositorio->obtenerNombreCategoria($artCodigo)
-            : $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
+        $filasAfectadas = $repositorio->actualizarDisponible(
+            $empCodigo,
+            $artCodigo,
+            $almCodigo,
+            $nuevoEstado
+        );
+
+        if ($filasAfectadas !== 1) {
+            throw new RuntimeException(
+                'No se encontró el registro que intentas modificar.'
+            );
+        }
+
+        if ($artNombre === '' && $artCodigo !== '') {
+            $artNombre = $esPorCategoria
+                ? $repositorio->obtenerNombreCategoria($artCodigo)
+                : $repositorio->obtenerNombreArticulo($empCodigo, $artCodigo);
+        }
     }
 
     $actualizado = true;
@@ -117,7 +131,9 @@ $esAjax = esSolicitudAjax();
 
 if ($actualizado) {
     $detalleArticulo = $artNombre !== '' ? " ({$artNombre})" : '';
-    $etiquetaObjeto = (!empty($esPorCategoria)) ? 'de la categoría' : 'del artículo';
+    $etiquetaObjeto = !empty($esGrupo)
+        ? 'del grupo'
+        : ((!empty($esPorCategoria)) ? 'de la categoría' : 'del artículo');
 
     if ($esAjax) {
         header('Content-Type: application/json; charset=utf-8');

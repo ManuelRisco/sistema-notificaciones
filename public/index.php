@@ -39,6 +39,10 @@ $filtroCatalogo = isset($_GET['catalogo']) && $_GET['catalogo'] === 'no_encontra
     ? 'no_encontrado'
     : '';
 
+$filtroGrupoRaw = ($esPorCategoria && isset($_GET['grupo'])) ? trim((string)$_GET['grupo']) : '';
+$filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int)$filtroGrupoRaw > 0))
+    ? $filtroGrupoRaw
+    : '';
 $filtroCategoria = (!$esPorCategoria && isset($_GET['categoria'])) ? trim((string)$_GET['categoria']) : '';
 $filtroFamilia = (!$esPorCategoria && isset($_GET['familia'])) ? trim((string)$_GET['familia']) : '';
 $filtroTfa = (!$esPorCategoria && isset($_GET['tfa'])) ? trim((string)$_GET['tfa']) : '';
@@ -57,6 +61,7 @@ $esAjax = (($_GET['ajax'] ?? '') === '1');
 $opcionesCategoria = [];
 $opcionesFamilia = [];
 $opcionesTfa = [];
+$listaGrupos = [];
 
 $totales = [
     'total' => 0,
@@ -86,6 +91,7 @@ try {
         'catalogo' => $filtroCatalogo,
         'stock' => $filtroStock,
         'correo' => $filtroCorreo,
+        'grupo' => $filtroGrupo,
         'categoria' => $filtroCategoria,
         'familia' => $filtroFamilia,
         'tfa' => $filtroTfa,
@@ -97,6 +103,10 @@ try {
     $paginaActual = $resultadoPaginado['pagina'];
     $porPagina = $resultadoPaginado['por_pagina'];
     $totalPaginas = $resultadoPaginado['total_paginas'];
+
+    if ($esPorCategoria) {
+        $listaGrupos = $repositorio->listarGrupos(getEmpresaDefecto(), $almActivo);
+    }
 
     // 7. Opciones de Detalle (Categoría, Familia, Tipo familia) para los filtros (solo modo artículo)
     if (!$esAjax && !$esPorCategoria) {
@@ -144,6 +154,7 @@ $hayFiltrosActivos = (
     $filtroStock !== '' ||
     $filtroCorreo !== '' ||
     $filtroCatalogo !== '' ||
+    $filtroGrupo !== '' ||
     $filtroCategoria !== '' ||
     $filtroFamilia !== '' ||
     $filtroTfa !== '' ||
@@ -165,7 +176,7 @@ if ($esAjax) {
     }
 
     ob_start();
-    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria);
+    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos);
     $tbodyHtml = (string) ob_get_clean();
 
     ob_start();
@@ -275,6 +286,11 @@ $nombreBD = getDatabaseName();
                 Revisar Stock
             </button>
         </form>
+        <?php if ($esPorCategoria): ?>
+            <button type="button" id="btn-crear-grupo" class="btn btn-grupo-header" title="Crear un nuevo grupo de categorías">
+                + Crear grupo
+            </button>
+        <?php endif; ?>
         <a href="crear.php" class="btn btn-primario" title="Crear nuevo registro">
             + Nuevo registro
         </a>
@@ -309,6 +325,9 @@ $nombreBD = getDatabaseName();
                 <?php if ($filtroCatalogo !== ''): ?>
                     <input type="hidden" name="catalogo" value="<?= h($filtroCatalogo) ?>">
                 <?php endif; ?>
+                <?php if ($esPorCategoria && $filtroGrupo !== ''): ?>
+                    <input type="hidden" name="grupo" value="<?= h($filtroGrupo) ?>">
+                <?php endif; ?>
                 <?php if (!$esPorCategoria && $filtroCategoria !== ''): ?>
                     <input type="hidden" name="categoria" value="<?= h($filtroCategoria) ?>">
                 <?php endif; ?>
@@ -325,7 +344,7 @@ $nombreBD = getDatabaseName();
 
                 <div class="busqueda-campo busqueda-campo-texto">
                     <label for="articulo">
-                        <?= $esPorCategoria ? 'Buscar categoría por código o nombre' : 'Buscar artículo por código o nombre' ?>
+                        <?= $esPorCategoria ? 'Buscar grupo o categoría por código o nombre' : 'Buscar artículo por código o nombre' ?>
                     </label>
                     <input
                             type="search"
@@ -333,7 +352,7 @@ $nombreBD = getDatabaseName();
                             name="q"
                             maxlength="50"
                             value="<?= h($busqueda) ?>"
-                            placeholder="<?= $esPorCategoria ? '044 | MB COLORES' : '020100427 | ROJO BANDERA 409' ?>"
+                            placeholder="<?= $esPorCategoria ? 'USO PESADO | 044 | MB COLORES' : '020100427 | ROJO BANDERA 409' ?>"
                             autocomplete="off"
                     >
                 </div>
@@ -412,6 +431,43 @@ $nombreBD = getDatabaseName();
                 <table class="<?= $esPorCategoria ? 'tabla-modo-categoria' : '' ?>">
                     <thead>
                     <tr>
+                        <?php if ($esPorCategoria): ?>
+                            <?php
+                            $opcionesFiltroGrupo = [
+                                [
+                                    'href' => urlConFiltros(['grupo' => '', 'pagina' => '']),
+                                    'seleccionada' => ($filtroGrupo === ''),
+                                    'texto' => 'Todos',
+                                ],
+                                [
+                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'solo_grupos' ? '' : 'solo_grupos'), 'pagina' => '']),
+                                    'seleccionada' => ($filtroGrupo === 'solo_grupos'),
+                                    'texto' => 'Solo grupos',
+                                ],
+                                [
+                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'sin_grupo' ? '' : 'sin_grupo'), 'pagina' => '']),
+                                    'seleccionada' => ($filtroGrupo === 'sin_grupo'),
+                                    'texto' => 'Sin grupo',
+                                ],
+                            ];
+                            foreach ($listaGrupos as $grpItem) {
+                                $idGrpStr = (string) $grpItem['id_grupo'];
+                                $opcionesFiltroGrupo[] = [
+                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === $idGrpStr ? '' : $idGrpStr), 'pagina' => '']),
+                                    'seleccionada' => ($filtroGrupo === $idGrpStr),
+                                    'texto' => $grpItem['nombre'],
+                                    'title' => $grpItem['nombre'],
+                                ];
+                            }
+                            renderThFiltro(
+                                'Grupo',
+                                'menu-filtro-grupo',
+                                $filtroGrupo !== '',
+                                'Filtrar por Grupo',
+                                $opcionesFiltroGrupo
+                            );
+                            ?>
+                        <?php endif; ?>
                         <th><?= $esPorCategoria ? 'Categoría' : 'Artículo' ?></th>
                         <?php if ($esPorCategoria): ?>
                             <th>Artículos</th>
@@ -594,7 +650,7 @@ $nombreBD = getDatabaseName();
                     </tr>
                     </thead>
                     <tbody id="tabla-configuraciones-body">
-                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria); ?>
+                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos); ?>
                     </tbody>
                 </table>
             </div>
@@ -620,7 +676,8 @@ document.addEventListener('DOMContentLoaded', function() {
         totalPaginas: <?= (int) $totalPaginas ?>,
         busqueda: <?= json_encode($busqueda, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>,
-        almCodigo: <?= json_encode($almActivo, JSON_UNESCAPED_UNICODE) ?>
+        almCodigo: <?= json_encode($almActivo, JSON_UNESCAPED_UNICODE) ?>,
+        csrfToken: <?= json_encode(generarTokenCsrf(), JSON_UNESCAPED_UNICODE) ?>
     });
 });
 </script>

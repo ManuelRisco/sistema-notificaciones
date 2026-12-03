@@ -101,6 +101,10 @@ class StockAlertService
                 'alm_codigo' => $articulo['alm_codigo'],
                 'modo_monitoreo' => $modoMonitoreo,
                 'cant_articulos' => $cantArticulos,
+                'id_grupo' => isset($articulo['id_grupo']) && $articulo['id_grupo'] !== null ? (int) $articulo['id_grupo'] : null,
+                'grupo_nombre' => isset($articulo['grupo_nombre']) && $articulo['grupo_nombre'] !== null ? trim((string) $articulo['grupo_nombre']) : null,
+                'categorias' => is_array($articulo['categorias'] ?? null) ? $articulo['categorias'] : [],
+                'categorias_codigos' => is_array($articulo['categorias_codigos'] ?? null) ? $articulo['categorias_codigos'] : [],
 
                 'categoria' => trim((string) ($articulo['categoria'] ?? '')),
                 'fam_nombre' => trim((string) ($articulo['fam_nombre'] ?? '')),

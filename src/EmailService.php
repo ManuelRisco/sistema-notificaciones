@@ -248,8 +248,17 @@ class EmailService
 
         $tarjetasHtml = '';
         $lineasTexto = [];
+        $cantGrupos = 0;
+        $cantCategoriasSueltas = 0;
 
         foreach ($articulos as $articulo) {
+            $esGrupoItem = (($articulo['modo_monitoreo'] ?? '') === 'grupo') || !empty($articulo['id_grupo']);
+            if ($esGrupoItem) {
+                $cantGrupos++;
+            } elseif ($esPorCategoria) {
+                $cantCategoriasSueltas++;
+            }
+
             $codItem = trim((string) ($articulo['art_codigo'] ?? $articulo['lin_codigo'] ?? ''));
             $desgloseCategoria = $desglosePorCategoria[$codItem]
                 ?? (is_array($articulo['articulos_desglose'] ?? null) ? $articulo['articulos_desglose'] : []);
@@ -259,7 +268,8 @@ class EmailService
                 $esPorCategoria,
                 $desgloseCategoria,
                 $almacenesConsulta,
-                $almacenesNombres
+                $almacenesNombres,
+                $desglosePorCategoria
             );
             $tarjetasHtml .= $bloque['html'];
             $lineasTexto[] = $bloque['texto'];
@@ -273,7 +283,9 @@ class EmailService
             $cantidad,
             $tarjetasHtml,
             $fecha,
-            $esPorCategoria
+            $esPorCategoria,
+            $cantGrupos,
+            $cantCategoriasSueltas
         );
         $cuerpoTexto = $this->construirCuerpoTexto(
             $almCodigo,
@@ -281,7 +293,9 @@ class EmailService
             $cantidad,
             $lineasTexto,
             $fecha,
-            $esPorCategoria
+            $esPorCategoria,
+            $cantGrupos,
+            $cantCategoriasSueltas
         );
 
         return [
@@ -304,12 +318,16 @@ class EmailService
         bool $esPorCategoria = false,
         array $articulosDesglose = [],
         array $almacenesConsulta = [],
-        array $almacenesNombres = []
+        array $almacenesNombres = [],
+        array $mapaDesgloseGlobal = []
     ): array {
-        $esPorCategoria = $esPorCategoria || (($articulo['modo_monitoreo'] ?? '') === 'categoria');
+        $esGrupo = (($articulo['modo_monitoreo'] ?? '') === 'grupo') || !empty($articulo['id_grupo']);
+        $esPorCategoria = $esPorCategoria || $esGrupo || (($articulo['modo_monitoreo'] ?? '') === 'categoria');
 
         $codigo = trim((string) ($articulo['art_codigo'] ?? ''));
         $descripcion = trim((string) ($articulo['descripcion'] ?? ''));
+        $grupoNombre = trim((string) ($articulo['grupo_nombre'] ?? $descripcion));
+        $categoriasGrupo = is_array($articulo['categorias'] ?? null) ? $articulo['categorias'] : [];
 
         $unidad = trim((string) ($articulo['unidad_medida'] ?? ''));
         if ($unidad === '') {
@@ -329,17 +347,21 @@ class EmailService
 
         if ($codigo === '' || $descripcion === '') {
             throw new RuntimeException(
-                $esPorCategoria
-                    ? 'Una categoría contiene datos incompletos.'
-                    : 'Un artículo contiene datos incompletos.'
+                $esGrupo
+                    ? 'Un grupo contiene datos incompletos.'
+                    : ($esPorCategoria
+                        ? 'Una categoría contiene datos incompletos.'
+                        : 'Un artículo contiene datos incompletos.')
             );
         }
 
         if ($stockActual > $stockMinimo) {
             throw new RuntimeException(
-                $esPorCategoria
-                    ? "La categoría {$codigo} ya no está por debajo del stock."
-                    : "El artículo {$codigo} ya no está por debajo del stock."
+                $esGrupo
+                    ? "El grupo {$grupoNombre} ya no está por debajo del stock."
+                    : ($esPorCategoria
+                        ? "La categoría {$codigo} ya no está por debajo del stock."
+                        : "El artículo {$codigo} ya no está por debajo del stock.")
             );
         }
 
@@ -363,10 +385,69 @@ class EmailService
             $faltanteValorTexto = "{$faltanteFormato} {$unidad} (En el límite)";
         }
 
-        $etiquetaCodigo = $esPorCategoria ? 'Código de categoría' : 'Código del artículo';
-        $etiquetaStockActual = $esPorCategoria ? 'Stock físico consolidado actual' : 'Stock físico actual';
+        $etiquetaCodigo = $esGrupo
+            ? 'Grupo con stock bajo'
+            : ($esPorCategoria ? 'Código de categoría' : 'Código del artículo');
+        $etiquetaStockActual = $esGrupo
+            ? 'Stock físico consolidado del grupo'
+            : ($esPorCategoria ? 'Stock físico consolidado actual' : 'Stock físico actual');
 
-        if ($esPorCategoria) {
+        $tituloPrincipalHtml = $esGrupo ? self::esc($grupoNombre) : $codigoHtml;
+        $subtituloPrincipalHtml = $esGrupo
+            ? 'Agrupa ' . count($categoriasGrupo) . (count($categoriasGrupo) === 1 ? ' categoría' : ' categorías')
+            : $descripcionHtml;
+
+        if ($esGrupo) {
+            $listaCatsHtml = [];
+            foreach ($categoriasGrupo as $catG) {
+                $cCod = self::esc(trim((string) ($catG['lin_codigo'] ?? '')));
+                $cNom = self::esc(trim((string) ($catG['nombre'] ?? '')));
+                $listaCatsHtml[] = "<strong>{$cCod}</strong> - {$cNom}";
+            }
+            $resumenCatsHtml = !empty($listaCatsHtml) ? implode(', ', $listaCatsHtml) : '—';
+
+            $bloqueDetalleHtml = "
+    <tr>
+        <td style='padding:9px 14px;background-color:#fafafa;border-bottom:1px solid #eeeeee;'>
+            <div style='font-size:12px;color:#555555;line-height:1.6;'>
+                <div style='margin-bottom:3px;'>
+                    <strong style='color:#333333;'>Categorías en el grupo (" . count($categoriasGrupo) . "):</strong> {$resumenCatsHtml}
+                </div>
+                <div>
+                    <strong style='color:#333333;'>Total de artículos en el grupo:</strong> {$cantArticulos}
+                </div>
+            </div>
+        </td>
+    </tr>";
+
+            $subtablasHtml = '';
+            foreach ($categoriasGrupo as $catG) {
+                $cCodRaw = trim((string) ($catG['lin_codigo'] ?? ''));
+                $cNomRaw = trim((string) ($catG['nombre'] ?? ''));
+                $cUmeRaw = trim((string) ($catG['unidad_medida'] ?? '')) ?: $unidad;
+                $cStockRaw = (float) ($catG['stock_actual'] ?? 0.0);
+                $cStockFmt = self::esc(self::formatearCantidadDesglose($cStockRaw, $cUmeRaw));
+                $artsCat = $mapaDesgloseGlobal[$cCodRaw] ?? [];
+                $cCodEsc = self::esc($cCodRaw);
+                $cNomEsc = self::esc($cNomRaw);
+
+                $subtablasHtml .= "
+            <div style='margin-bottom:14px;'>
+                <div style='padding:6px 10px;background-color:#eef2ff;border-left:3px solid #2563eb;margin-bottom:8px;font-size:12px;color:#1e293b;'>
+                    <strong>Categoría {$cCodEsc}:</strong> {$cNomEsc}
+                    <span style='color:#475569;margin-left:8px;'>(Stock categoría: <strong>{$cStockFmt}</strong>)</span>
+                </div>
+                {$this->construirTablaDesgloseHtml($artsCat, $almacenesConsulta, $almacenesNombres, $cUmeRaw)}
+            </div>";
+            }
+
+            $bloqueDesgloseHtml = "
+    <tr>
+        <td style='padding:12px 14px 4px 14px;border-top:1px solid #eeeeee;background-color:#fcfcfd;'>
+            {$subtablasHtml}
+        </td>
+    </tr>";
+        } elseif ($esPorCategoria) {
             $bloqueDetalleHtml = "
     <tr>
         <td style='padding:9px 14px;background-color:#fafafa;border-bottom:1px solid #eeeeee;'>
@@ -439,7 +520,7 @@ class EmailService
                 overflow-wrap:anywhere;
                 word-break:break-word;
             '>
-                {$codigoHtml}
+                {$tituloPrincipalHtml}
             </div>
 
             <div style='
@@ -449,7 +530,7 @@ class EmailService
                 overflow-wrap:anywhere;
                 word-break:break-word;
             '>
-                {$descripcionHtml}
+                {$subtituloPrincipalHtml}
             </div>
         </td>
     </tr>
@@ -503,7 +584,34 @@ class EmailService
 </table>
 ";
 
-        if ($esPorCategoria) {
+        if ($esGrupo) {
+            $bloquesCatsTexto = [];
+            foreach ($categoriasGrupo as $catG) {
+                $cCodRaw = trim((string) ($catG['lin_codigo'] ?? ''));
+                $cNomRaw = trim((string) ($catG['nombre'] ?? ''));
+                $cUmeRaw = trim((string) ($catG['unidad_medida'] ?? '')) ?: $unidad;
+                $cStockRaw = (float) ($catG['stock_actual'] ?? 0.0);
+                $artsCat = $mapaDesgloseGlobal[$cCodRaw] ?? [];
+                $desgloseCatTxt = $this->construirDesgloseTexto(
+                    $artsCat,
+                    $almacenesConsulta,
+                    $almacenesNombres,
+                    $cUmeRaw
+                );
+                $bloquesCatsTexto[] =
+                    "Categoría [{$cCodRaw}] {$cNomRaw} (Stock: "
+                    . self::formatearCantidadDesglose($cStockRaw, $cUmeRaw) . ")\n"
+                    . $desgloseCatTxt;
+            }
+            $texto =
+                "Grupo con stock bajo: {$grupoNombre}\n"
+                . "Categorías en el grupo: " . count($categoriasGrupo) . "\n"
+                . "Total de artículos: {$cantArticulos}\n"
+                . "Stock físico consolidado del grupo: {$stockFormato} {$unidad}\n"
+                . "Stock mínimo: {$minimoFormato} {$unidad}\n"
+                . "Stock a reponer: {$faltanteValorTexto}\n"
+                . implode("\n", $bloquesCatsTexto);
+        } elseif ($esPorCategoria) {
             $desgloseTexto = $this->construirDesgloseTexto(
                 $articulosDesglose,
                 $almacenesConsulta,
@@ -820,13 +928,27 @@ private function construirTablaDesgloseHtml(
         int $cantidad,
         string $tarjetasHtml,
         string $fecha,
-        bool $esPorCategoria = false
+        bool $esPorCategoria = false,
+        int $cantGrupos = 0,
+        int $cantCategoriasSueltas = 0
     ): string {
         if ($esPorCategoria) {
-            $textoCantidad = $cantidad === 1
-                ? '1 categoría requiere atención'
-                : "{$cantidad} categorías requieren atención";
-            $textoIntro = 'Se detectaron las siguientes categorías con un stock físico consolidado igual o inferior al mínimo.';
+            if ($cantGrupos > 0 && $cantCategoriasSueltas === 0) {
+                $textoCantidad = $cantGrupos === 1
+                    ? '1 grupo requiere atención'
+                    : "{$cantGrupos} grupos requieren atención";
+                $textoIntro = 'Se detectaron los siguientes grupos con un stock físico consolidado igual o inferior al mínimo.';
+            } elseif ($cantGrupos > 0 && $cantCategoriasSueltas > 0) {
+                $textoCantidad = "{$cantGrupos} " . ($cantGrupos === 1 ? 'grupo' : 'grupos')
+                    . " y {$cantCategoriasSueltas} " . ($cantCategoriasSueltas === 1 ? 'categoría' : 'categorías')
+                    . ' requieren atención';
+                $textoIntro = 'Se detectaron los siguientes grupos y categorías con un stock físico consolidado igual o inferior al mínimo.';
+            } else {
+                $textoCantidad = $cantidad === 1
+                    ? '1 categoría requiere atención'
+                    : "{$cantidad} categorías requieren atención";
+                $textoIntro = 'Se detectaron las siguientes categorías con un stock físico consolidado igual o inferior al mínimo.';
+            }
             $anchoMaximo = '780px';
         } else {
             $textoCantidad = $cantidad === 1
@@ -920,14 +1042,24 @@ private function construirTablaDesgloseHtml(
         int $cantidad,
         array $lineasTexto,
         string $fecha,
-        bool $esPorCategoria = false
+        bool $esPorCategoria = false,
+        int $cantGrupos = 0,
+        int $cantCategoriasSueltas = 0
     ): string {
         $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
         $prefijoAlmacen = (function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo)) ? 'Almacenes' : 'Almacén';
-        $etiquetaCant = $esPorCategoria ? 'Categorías que requieren atención' : 'Artículos que requieren atención';
-        $pieAccion = $esPorCategoria
-            ? 'Se requiere gestionar la reposición de estas categorías.'
-            : 'Se requiere gestionar la reposición de estos artículos.';
+        if ($esPorCategoria && $cantGrupos > 0 && $cantCategoriasSueltas === 0) {
+            $etiquetaCant = 'Grupos que requieren atención';
+            $pieAccion = 'Se requiere gestionar la reposición de estos grupos.';
+        } elseif ($esPorCategoria && $cantGrupos > 0) {
+            $etiquetaCant = 'Grupos y categorías que requieren atención';
+            $pieAccion = 'Se requiere gestionar la reposición de estos grupos y categorías.';
+        } else {
+            $etiquetaCant = $esPorCategoria ? 'Categorías que requieren atención' : 'Artículos que requieren atención';
+            $pieAccion = $esPorCategoria
+                ? 'Se requiere gestionar la reposición de estas categorías.'
+                : 'Se requiere gestionar la reposición de estos artículos.';
+        }
 
         return
             "ALERTA DE STOCK MÍNIMO - {$nombreAlmacen} ({$prefijoAlmacen} {$etiquetaAlmacenes})\n"

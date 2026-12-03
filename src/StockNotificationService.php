@@ -176,8 +176,23 @@ class StockNotificationService
             $codigosPorEmpresa = [];
             foreach ($articulosDelAlmacen as $articulo) {
                 $empCod = trim((string) ($articulo['emp_codigo'] ?? ''));
+                if ($empCod === '') {
+                    continue;
+                }
+
+                // Si es un grupo, recolectar todas las categorías que lo integran
+                if (($articulo['modo_monitoreo'] ?? '') === 'grupo' && !empty($articulo['categorias_codigos'])) {
+                    foreach ($articulo['categorias_codigos'] as $codCatGrupo) {
+                        $codLimpio = trim((string) $codCatGrupo);
+                        if ($codLimpio !== '') {
+                            $codigosPorEmpresa[$empCod][$codLimpio] = $codLimpio;
+                        }
+                    }
+                    continue;
+                }
+
                 $catCod = trim((string) ($articulo['art_codigo'] ?? ''));
-                if ($empCod !== '' && $catCod !== '') {
+                if ($catCod !== '') {
                     $codigosPorEmpresa[$empCod][$catCod] = $catCod;
                 }
             }

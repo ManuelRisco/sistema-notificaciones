@@ -187,6 +187,10 @@ try {
         ? 'no_encontrado'
         : '';
 
+    $filtroGrupoRaw = isset($_POST['grupo']) ? trim((string) $_POST['grupo']) : '';
+    $filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int) $filtroGrupoRaw > 0))
+        ? $filtroGrupoRaw
+        : '';
     $filtroCategoria = isset($_POST['categoria']) ? trim((string) $_POST['categoria']) : '';
     $filtroFamilia = isset($_POST['familia']) ? trim((string) $_POST['familia']) : '';
     $filtroTfa = isset($_POST['tfa']) ? trim((string) $_POST['tfa']) : '';
@@ -203,6 +207,7 @@ try {
         'catalogo' => $filtroCatalogo,
         'stock' => $filtroStock,
         'correo' => $filtroCorreo,
+        'grupo' => $filtroGrupo,
         'categoria' => $filtroCategoria,
         'familia' => $filtroFamilia,
         'tfa' => $filtroTfa,
@@ -238,13 +243,23 @@ try {
 
     $desglosePorCategoria = [];
     if ($esPorCategoria && !empty($registros)) {
-        $codigosCategorias = array_values(array_unique(array_filter(
-            array_map(
-                static fn(array $reg): string => trim((string) ($reg['lin_codigo'] ?? $reg['art_codigo'] ?? '')),
-                $registros
-            ),
-            static fn(string $cod): bool => $cod !== ''
-        )));
+        $mapaCodigos = [];
+        foreach ($registros as $reg) {
+            if (!empty($reg['es_grupo']) && !empty($reg['categorias'])) {
+                foreach ($reg['categorias'] as $cg) {
+                    $cCod = trim((string) ($cg['lin_codigo'] ?? ''));
+                    if ($cCod !== '') {
+                        $mapaCodigos[$cCod] = $cCod;
+                    }
+                }
+            } else {
+                $cCod = trim((string) ($reg['lin_codigo'] ?? $reg['art_codigo'] ?? ''));
+                if ($cCod !== '' && !str_starts_with(strtoupper($cCod), 'GRP')) {
+                    $mapaCodigos[$cCod] = $cCod;
+                }
+            }
+        }
+        $codigosCategorias = array_values($mapaCodigos);
         if (!empty($codigosCategorias)) {
             $desglosePorCategoria = $repositorio->listarArticulosPorCategorias(
                 getEmpresaDefecto(),
