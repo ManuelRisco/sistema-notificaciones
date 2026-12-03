@@ -1105,3 +1105,67 @@ body.tabla-fullscreen-abierta {
 .desglose-grupo-tabla-wrap {
     overflow-x: auto;
 }
+
+.modal-grupo-cats-acciones {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn.btn-grp-catalogo {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.badge-cat-nueva {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #047857;
+    font-size: 10.5px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.dark-mode .badge-cat-nueva {
+    background-color: rgba(52, 211, 153, 0.18);
+    color: #6ee7b7;
+}
+
+.badge-cat-sin-grupo {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(100, 116, 139, 0.14);
+    color: #475569;
+    font-size: 10.5px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.dark-mode .badge-cat-sin-grupo {
+    background-color: rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+}
+
+.badge-cat-en-grupo {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(79, 70, 229, 0.12);
+    color: #4338ca;
+    font-size: 10.5px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.dark-mode .badge-cat-en-grupo {
+    background-color: rgba(129, 140, 248, 0.2);
+    color: #a5b4fc;
+}

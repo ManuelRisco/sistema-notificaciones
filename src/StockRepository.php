@@ -3296,21 +3296,7 @@ class StockRepository
             $idGrupo = (int) $filaGrp['id_grupo'];
 
             if (!empty($codigosLimpios)) {
-                $ph = implode(', ', array_fill(0, count($codigosLimpios), 'CAST(? AS CHAR(3))'));
-                $sqlAsig = "
-                    UPDATE [{$db}].dbo.{$tablaCat}
-                    SET id_grupo = ?,
-                        fecha_actualizacion = SYSDATETIME()
-                    WHERE emp_codigo = CAST(? AS CHAR(3))
-                      AND alm_codigo = CAST(? AS CHAR(3))
-                      AND lin_codigo IN ({$ph})
-                      AND id_grupo IS NULL;
-                ";
-                $this->ejecutar(
-                    $sqlAsig,
-                    array_merge([$idGrupo, $empresa, $almLimpio], $codigosLimpios),
-                    'No se pudieron asignar las categorías al grupo.'
-                );
+                $this->vincularCategoriasAGrupoEnTransaccion($empresa, $almLimpio, $idGrupo, $codigosLimpios);
             }
 
             sqlsrv_commit($this->connection);
@@ -3426,20 +3412,9 @@ class StockRepository
                     'No se pudieron desvincular las categorías anteriores del grupo.'
                 );
 
-                // 2. Asignar las categorías seleccionadas
+                // 2. Asignar las categorías seleccionadas (inserta automáticamente si viene del catálogo ERP)
                 if (!empty($codigosNuevos)) {
-                    $ph = implode(', ', array_fill(0, count($codigosNuevos), 'CAST(? AS CHAR(3))'));
-                    $this->ejecutar(
-                        "UPDATE [{$db}].dbo.{$tablaCat}
-                         SET id_grupo = ?,
-                             fecha_actualizacion = SYSDATETIME()
-                         WHERE emp_codigo = CAST(? AS CHAR(3))
-                           AND alm_codigo = CAST(? AS CHAR(3))
-                           AND lin_codigo IN ({$ph})
-                           AND id_grupo IS NULL;",
-                        array_merge([$idGrupo, $empresa, $almLimpio], $codigosNuevos),
-                        'No se pudieron asignar las nuevas categorías al grupo.'
-                    );
+                    $this->vincularCategoriasAGrupoEnTransaccion($empresa, $almLimpio, $idGrupo, $codigosNuevos);
                 }
             }
 
@@ -3453,6 +3428,71 @@ class StockRepository
         } catch (\Throwable $e) {
             sqlsrv_rollback($this->connection);
             throw $e;
+        }
+    }
+
+    /**
+     * Vincula una lista de códigos de categoría a un grupo dentro de una transacción activa.
+     * Si alguna categoría aún no existe en cfg_alerta_stock_categoria (agregada directo desde el catálogo),
+     * valida que exista en mae_linea y la inserta automáticamente vinculada al grupo.
+     *
+     * @param string[] $codigos
+     */
+    private function vincularCategoriasAGrupoEnTransaccion(
+        string $empresa,
+        string $almacen,
+        int $idGrupo,
+        array $codigos
+    ): void {
+        $db = $this->database;
+        $tablaCat = self::TABLA_CATEGORIA;
+
+        foreach ($codigos as $cod) {
+            $linLimpio = trim($cod);
+            if ($linLimpio === '' || strlen($linLimpio) > 3) {
+                continue;
+            }
+
+            $existente = $this->consultarFila(
+                "SELECT id_grupo
+                 FROM [{$db}].dbo.{$tablaCat}
+                 WHERE emp_codigo = CAST(? AS CHAR(3))
+                   AND RTRIM(lin_codigo) = ?
+                   AND alm_codigo = CAST(? AS CHAR(3));",
+                [$empresa, $linLimpio, $almacen]
+            );
+
+            if ($existente !== null) {
+                $grpActual = $existente['id_grupo'] !== null ? (int) $existente['id_grupo'] : null;
+                if ($grpActual !== null && $grpActual !== $idGrupo) {
+                    throw new RuntimeException("La categoría '{$linLimpio}' ya pertenece a otro grupo.");
+                }
+
+                $this->ejecutar(
+                    "UPDATE [{$db}].dbo.{$tablaCat}
+                     SET id_grupo = ?,
+                         disponible = 1,
+                         fecha_actualizacion = SYSDATETIME()
+                     WHERE emp_codigo = CAST(? AS CHAR(3))
+                       AND RTRIM(lin_codigo) = ?
+                       AND alm_codigo = CAST(? AS CHAR(3));",
+                    [$idGrupo, $empresa, $linLimpio, $almacen],
+                    "No se pudo vincular la categoría '{$linLimpio}' al grupo."
+                );
+            } else {
+                if (!$this->existeCategoria($linLimpio)) {
+                    throw new RuntimeException("La categoría '{$linLimpio}' no existe en el catálogo maestro (mae_linea).");
+                }
+
+                $this->ejecutar(
+                    "INSERT INTO [{$db}].dbo.{$tablaCat}
+                        (id_grupo, emp_codigo, lin_codigo, alm_codigo, stock_minimo, disponible)
+                     VALUES
+                        (?, CAST(? AS CHAR(3)), CAST(? AS CHAR(3)), CAST(? AS CHAR(3)), CAST(0 AS NUMERIC(14,5)), 1);",
+                    [$idGrupo, $empresa, $linLimpio, $almacen],
+                    "No se pudo registrar la categoría '{$linLimpio}' en el grupo."
+                );
+            }
         }
     }
 
