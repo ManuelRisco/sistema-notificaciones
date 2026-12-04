@@ -216,6 +216,26 @@ function formatearNumeroDesglose(valor, unidad = '') {
 }
 
 /**
+ * Formatea una cantidad de stock mostrando '-' cuando el valor es 0
+ * para evitar tablas saturadas de '0.000'.
+ *
+ * @param {number|string|null|undefined} valor
+ * @param {string} [textoFormateado]
+ * @param {string} [unidad]
+ * @returns {string}
+ */
+function formatearStockOCero(valor, textoFormateado = '', unidad = '') {
+    const num = Number(valor) || 0;
+    if (Math.abs(num) < 0.000001) {
+        return '-';
+    }
+    if (textoFormateado) {
+        return textoFormateado;
+    }
+    return formatearNumeroDesglose(num, unidad);
+}
+
+/**
  * Resuelve el nombre descriptivo de un almacén desde el mapa devuelto por el backend.
  *
  * @param {string} codAlm
@@ -288,16 +308,14 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
         almacenesLista.forEach((codAlm) => {
             const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
             const valAlm = infoAlm ? (Number(infoAlm.valor) || 0) : 0;
-            const txtAlm = infoAlm && infoAlm.formateado
-                ? infoAlm.formateado
-                : formatearNumeroDesglose(valAlm, ume);
+            const txtAlm = formatearStockOCero(valAlm, infoAlm && infoAlm.formateado ? infoAlm.formateado : '', ume);
             totalesPorAlm[codAlm] += valAlm;
-            const claseCero = valAlm <= 0 ? ' desglose-valor-cero' : '';
+            const claseCero = Math.abs(valAlm) < 0.000001 ? ' desglose-valor-cero' : '';
             celdasAlmHtml += `<td class="desglose-col-num${claseCero}">${escapeHtml(txtAlm)}</td>`;
         });
 
-        const txtTotalArt = art.stock_formateado || formatearNumeroDesglose(stockTotalArt, ume);
-        const claseCeroTot = stockTotalArt <= 0 ? ' desglose-valor-cero' : '';
+        const txtTotalArt = formatearStockOCero(stockTotalArt, art.stock_formateado || '', ume);
+        const claseCeroTot = Math.abs(stockTotalArt) < 0.000001 ? ' desglose-valor-cero' : '';
 
         filasHtml += `
             <tr class="fila-catalogo-modal">
@@ -327,7 +345,7 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
         .join('');
 
     const tdTotalesAlmHtml = almacenesLista
-        .map((codAlm) => `<td class="desglose-col-num">${escapeHtml(formatearNumeroDesglose(totalesPorAlm[codAlm], unidadFooter))}</td>`)
+        .map((codAlm) => `<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totalesPorAlm[codAlm], '', unidadFooter))}</td>`)
         .join('');
 
     const etiquetaTotalVisibles = filtrados.length === 1
@@ -349,7 +367,7 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
                 <tr class="desglose-footer-total">
                     <td colspan="2">TOTAL (${escapeHtml(etiquetaTotalVisibles)})</td>
                     ${tdTotalesAlmHtml}
-                    <td class="desglose-col-num">${escapeHtml(formatearNumeroDesglose(sumaTotalVisible, unidadFooter))}</td>
+                    <td class="desglose-col-num">${escapeHtml(formatearStockOCero(sumaTotalVisible, '', unidadFooter))}</td>
                 </tr>
             </tfoot>
         </table>

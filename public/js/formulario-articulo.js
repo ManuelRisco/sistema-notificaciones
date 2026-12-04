@@ -345,7 +345,7 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
                             </td>
                             <td class="catalogo-celda-stock">
                                 <span class="articulo-stock-tag">
-                                    ${escapeHtml(art.stock_formateado || "0.000")}
+                                    ${escapeHtml(formatearStockOCero(art.stock_actual, art.stock_formateado || "", art.unidad_medida || ""))}
                                 </span>
                             </td>
                             <td class="catalogo-celda-accion">

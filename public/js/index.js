@@ -1051,12 +1051,19 @@ function iniciarIndex(config = {}) {
                 const badgeEstado = cat.seleccionada
                   ? '<span class="badge-cat-en-grupo">En el grupo</span>'
                   : '<span class="badge-cat-sin-grupo">Sin grupo</span>';
+                const stockNum = Number(cat.stock_actual) || 0;
+                const stockTxt = formatearStockOCero(
+                  stockNum,
+                  cat.stock_formateado || "",
+                  cat.unidad_medida || "",
+                );
                 return `
                             <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
-                                <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" ${checked ? "checked" : ""}>
+                                <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" data-stock="${stockNum}" data-unidad="${escapeHtml(cat.unidad_medida || "")}" ${checked ? "checked" : ""}>
                                 <span class="modal-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span>
                                 <span class="modal-grupo-cat-nom">${escapeHtml(cat.lin_nombre)} ${badgeEstado}</span>
-                                <span class="modal-grupo-cat-stock">${escapeHtml(cat.stock_formateado || "0.000")}</span>
+                                <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(cat.lin_codigo)}" data-nombre="${escapeHtml(cat.lin_nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Ver los artículos de esta categoría">Ver artículos</button>
+                                <span class="modal-grupo-cat-stock">${escapeHtml(stockTxt)}</span>
                             </label>
                         `;
               })
@@ -1071,12 +1078,14 @@ function iniciarIndex(config = {}) {
           let catOrden = "defecto";
           let catUltimaBusqueda = "";
           let catItemsPagina = [];
+          let controladorDesgloseCat = null;
 
           Swal.fire({
             title: esEdicion
               ? `Editar grupo: ${escapeHtml(nombreInit)}`
               : "Crear nuevo grupo",
-            width: "min(920px, 95vw)",
+            width: "min(1100px, 96vw)",
+            customClass: { popup: "swal-catalogo-ancho" },
             html: `
                         <div id="swal-grp-vista-form" class="modal-grupo-form">
                             <div class="modal-grupo-campo">
@@ -1110,6 +1119,10 @@ function iniciarIndex(config = {}) {
                                 <div id="swal-grp-lista-cats" class="modal-grupo-cats-lista">
                                     ${listaCatsHtml}
                                 </div>
+                                <div id="swal-grp-resumen-total" class="desglose-grupo-resumen" style="margin-top:6px;margin-bottom:0;justify-content:space-between;">
+                                    <span>TOTAL: <strong id="swal-grp-total-cats">0 categorías</strong></span>
+                                    <span>Stock consolidado: <strong id="swal-grp-total-stock">-</strong></span>
+                                </div>
                             </div>
                         </div>
                         <div id="swal-grp-vista-catalogo" class="catalogo-modal" style="display:none;text-align:left;">
@@ -1140,6 +1153,18 @@ function iniciarIndex(config = {}) {
                             </div>
                             <div id="swal-grp-cat-paginacion"></div>
                         </div>
+                        <div id="swal-grp-vista-desglose" class="catalogo-desglose-vista" style="display:none;text-align:left;">
+                            <div class="catalogo-desglose-barra-top" style="margin-bottom:10px;">
+                                <div class="catalogo-desglose-barra-izq">
+                                    <button type="button" id="swal-grp-desglose-volver" class="btn btn-secundario btn-desglose-volver">
+                                        ← Volver al catálogo
+                                    </button>
+                                    <div id="swal-grp-desglose-titulo" class="catalogo-desglose-titulo"></div>
+                                </div>
+                                <div id="swal-grp-desglose-accion"></div>
+                            </div>
+                            ${construirHtmlPanelDesglose("swal-grp-cat-desglose")}
+                        </div>
                     `,
             showCancelButton: true,
             confirmButtonColor: COLOR_BTN_PRIMARIO,
@@ -1153,22 +1178,44 @@ function iniciarIndex(config = {}) {
                 catAbortController.abort();
                 catAbortController = null;
               }
+              if (controladorDesgloseCat) {
+                controladorDesgloseCat.cancelar();
+                controladorDesgloseCat = null;
+              }
             },
             didOpen: () => {
               const vistaForm = document.getElementById("swal-grp-vista-form");
               const vistaCatalogo = document.getElementById(
                 "swal-grp-vista-catalogo",
               );
+              const vistaDesglose = document.getElementById(
+                "swal-grp-vista-desglose",
+              );
               const accionesSwal = Swal.getActions();
               const inpNom = document.getElementById("swal-grp-nombre");
               const inpBusq = document.getElementById("swal-grp-buscar-cat");
               const lista = document.getElementById("swal-grp-lista-cats");
               const contador = document.getElementById("swal-grp-contador");
+              const totalCatsEl = document.getElementById(
+                "swal-grp-total-cats",
+              );
+              const totalStockEl = document.getElementById(
+                "swal-grp-total-stock",
+              );
               const btnAbrirCat = document.getElementById(
                 "swal-grp-btn-catalogo",
               );
               const btnVolverForm = document.getElementById(
                 "swal-grp-volver-form",
+              );
+              const btnVolverCatDesglose = document.getElementById(
+                "swal-grp-desglose-volver",
+              );
+              const desgloseTituloEl = document.getElementById(
+                "swal-grp-desglose-titulo",
+              );
+              const desgloseAccionEl = document.getElementById(
+                "swal-grp-desglose-accion",
               );
 
               const catBuscador = document.getElementById(
@@ -1182,12 +1229,41 @@ function iniciarIndex(config = {}) {
               const catLista = document.getElementById("swal-grp-cat-lista");
               const catPag = document.getElementById("swal-grp-cat-paginacion");
 
+              controladorDesgloseCat = crearControladorDesgloseCategoria(
+                "swal-grp-cat-desglose",
+                { usarCache: true },
+              );
+
               function actualizarContador() {
-                if (!lista || !contador) return;
-                const n = lista.querySelectorAll(
-                  ".js-chk-cat-grupo:checked",
-                ).length;
-                contador.textContent = `${n} ${n === 1 ? "seleccionada" : "seleccionadas"}`;
+                if (!lista) return;
+                const marcadas = Array.from(
+                  lista.querySelectorAll(".js-chk-cat-grupo:checked"),
+                );
+                const n = marcadas.length;
+                if (contador) {
+                  contador.textContent = `${n} ${n === 1 ? "seleccionada" : "seleccionadas"}`;
+                }
+
+                let sumaStock = 0;
+                const unidades = new Set();
+                marcadas.forEach((el) => {
+                  sumaStock += Number(el.dataset.stock) || 0;
+                  const u = String(el.dataset.unidad || "").trim();
+                  if (u && u !== "MIX") unidades.add(u);
+                });
+                const unidadTotal =
+                  unidades.size === 1 ? Array.from(unidades)[0] : "";
+
+                if (totalCatsEl) {
+                  totalCatsEl.textContent = `${n} ${n === 1 ? "categoría" : "categorías"}`;
+                }
+                if (totalStockEl) {
+                  totalStockEl.textContent = formatearStockOCero(
+                    sumaStock,
+                    "",
+                    unidadTotal,
+                  );
+                }
               }
 
               function obtenerCodigosEnLista() {
@@ -1201,11 +1277,20 @@ function iniciarIndex(config = {}) {
 
               function agregarCategoriaDesdeCatalogo(catObj) {
                 if (!lista || !catObj || !catObj.codigo) return;
+                const stockNum = Number(catObj.stock_actual) || 0;
+                const ume = String(catObj.unidad_medida || "").trim();
+                const stockTxt = formatearStockOCero(
+                  stockNum,
+                  catObj.stock_formateado || "",
+                  ume,
+                );
                 const existente = lista.querySelector(
                   `.js-chk-cat-grupo[value="${CSS.escape(catObj.codigo)}"]`,
                 );
                 if (existente) {
                   existente.checked = true;
+                  existente.dataset.stock = String(stockNum);
+                  existente.dataset.unidad = ume;
                 } else {
                   const vacio = lista.querySelector(".modal-grupo-vacio");
                   if (vacio) vacio.remove();
@@ -1213,15 +1298,75 @@ function iniciarIndex(config = {}) {
                     `${catObj.codigo} ${catObj.nombre}`.toLowerCase();
                   const itemHtml = `
                                     <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
-                                        <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(catObj.codigo)}" checked>
+                                        <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(catObj.codigo)}" data-stock="${stockNum}" data-unidad="${escapeHtml(ume)}" checked>
                                         <span class="modal-grupo-cat-cod">${escapeHtml(catObj.codigo)}</span>
                                         <span class="modal-grupo-cat-nom">${escapeHtml(catObj.nombre)} <span class="badge-cat-nueva">Catálogo</span></span>
-                                        <span class="modal-grupo-cat-stock">${escapeHtml(catObj.stock_formateado || "0.000")}</span>
+                                        <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(catObj.codigo)}" data-nombre="${escapeHtml(catObj.nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Ver los artículos de esta categoría">Ver artículos</button>
+                                        <span class="modal-grupo-cat-stock">${escapeHtml(stockTxt)}</span>
                                     </label>
                                 `;
                   lista.insertAdjacentHTML("afterbegin", itemHtml);
                 }
                 actualizarContador();
+              }
+
+              let origenDesglose = "catalogo";
+
+              function abrirDesgloseCatGrupo(catObj, origen = "catalogo") {
+                if (
+                  !catObj ||
+                  !catObj.codigo ||
+                  !vistaDesglose ||
+                  !controladorDesgloseCat
+                ) {
+                  return;
+                }
+                origenDesglose = origen;
+                if (vistaForm) vistaForm.style.display = "none";
+                if (vistaCatalogo) vistaCatalogo.style.display = "none";
+                if (accionesSwal) accionesSwal.style.display = "none";
+                vistaDesglose.style.display = "block";
+
+                if (btnVolverCatDesglose) {
+                  btnVolverCatDesglose.textContent =
+                    origen === "form"
+                      ? "← Volver al grupo"
+                      : "← Volver al catálogo";
+                }
+                if (desgloseTituloEl) {
+                  desgloseTituloEl.textContent = catObj.nombre
+                    ? `Artículos de ${catObj.nombre} (${catObj.codigo})`
+                    : `Artículos de la categoría ${catObj.codigo}`;
+                }
+                if (desgloseAccionEl) {
+                  if (origen === "form") {
+                    desgloseAccionEl.innerHTML = "";
+                  } else {
+                    const yaAgregada = obtenerCodigosEnLista().has(
+                      catObj.codigo,
+                    );
+                    desgloseAccionEl.innerHTML = yaAgregada
+                      ? '<span class="badge badge-activo badge-sm">✓ Agregada</span>'
+                      : `<button type="button" id="swal-grp-desglose-agregar" class="btn btn-primario btn-elegir-art" data-codigo="${escapeHtml(catObj.codigo)}">Agregar al grupo</button>`;
+                  }
+                }
+                controladorDesgloseCat.cargar(
+                  catObj.codigo,
+                  almCodigoActivo || "",
+                );
+              }
+
+              function volverDeDesgloseACatalogo() {
+                if (controladorDesgloseCat) controladorDesgloseCat.cancelar();
+                if (vistaDesglose) vistaDesglose.style.display = "none";
+                if (origenDesglose === "form") {
+                  if (vistaForm) vistaForm.style.display = "flex";
+                  if (accionesSwal) accionesSwal.style.display = "";
+                } else {
+                  if (vistaCatalogo) vistaCatalogo.style.display = "block";
+                  renderizarCatalogoGrupo(catItemsPagina);
+                  if (catBuscador) setTimeout(() => catBuscador.focus(), 40);
+                }
               }
 
               function renderizarCatalogoGrupo(items) {
@@ -1252,12 +1397,21 @@ function iniciarIndex(config = {}) {
                 catItemsPagina.forEach((cat) => {
                   const yaAgregada = seleccionadasSet.has(cat.codigo);
                   const cantArt = Number(cat.cant_articulos) || 0;
+                  const celdaArticulos =
+                    cantArt > 0
+                      ? `<button type="button" class="btn btn-desglose js-grp-ver-desglose-cat" data-codigo="${escapeHtml(cat.codigo)}" title="Ver los ${cantArt} ${cantArt === 1 ? "artículo" : "artículos"} incluidos en esta categoría">Ver artículos (${cantArt})</button>`
+                      : '<span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>';
+                  const stockCatTxt = formatearStockOCero(
+                    cat.stock_actual,
+                    cat.stock_formateado || "",
+                    cat.unidad_medida || "",
+                  );
                   html += `
                                     <tr class="fila-catalogo-modal">
                                         <td class="catalogo-celda-codigo">${escapeHtml(cat.codigo)}</td>
                                         <td class="catalogo-celda-nombre">${escapeHtml(cat.nombre)}</td>
-                                        <td class="catalogo-celda-articulos"><span class="badge badge-sin-datos">${cantArt} ${cantArt === 1 ? "artículo" : "artículos"}</span></td>
-                                        <td class="catalogo-celda-stock"><span class="articulo-stock-tag">${escapeHtml(cat.stock_formateado || "0.000")}</span></td>
+                                        <td class="catalogo-celda-articulos">${celdaArticulos}</td>
+                                        <td class="catalogo-celda-stock"><span class="articulo-stock-tag">${escapeHtml(stockCatTxt)}</span></td>
                                         <td class="catalogo-celda-accion">
                                             ${
                                               yaAgregada
@@ -1339,6 +1493,19 @@ function iniciarIndex(config = {}) {
 
               if (lista) {
                 lista.addEventListener("change", actualizarContador);
+                lista.addEventListener("click", (ev) => {
+                  const btnVer = ev.target.closest
+                    ? ev.target.closest(".js-grp-ver-arts-lista")
+                    : null;
+                  if (!btnVer) return;
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  const cod = btnVer.dataset.codigo || "";
+                  const nom = btnVer.dataset.nombre || "";
+                  if (cod) {
+                    abrirDesgloseCatGrupo({ codigo: cod, nombre: nom }, "form");
+                  }
+                });
                 actualizarContador();
               }
 
@@ -1368,14 +1535,49 @@ function iniciarIndex(config = {}) {
               if (btnVolverForm && vistaForm && vistaCatalogo) {
                 btnVolverForm.addEventListener("click", () => {
                   if (catAbortController) catAbortController.abort();
+                  if (controladorDesgloseCat) controladorDesgloseCat.cancelar();
+                  if (vistaDesglose) vistaDesglose.style.display = "none";
                   vistaCatalogo.style.display = "none";
                   vistaForm.style.display = "flex";
                   if (accionesSwal) accionesSwal.style.display = "";
                 });
               }
 
+              if (btnVolverCatDesglose) {
+                btnVolverCatDesglose.addEventListener(
+                  "click",
+                  volverDeDesgloseACatalogo,
+                );
+              }
+
+              if (desgloseAccionEl) {
+                desgloseAccionEl.addEventListener("click", (ev) => {
+                  const btnAg = ev.target.closest
+                    ? ev.target.closest("#swal-grp-desglose-agregar")
+                    : null;
+                  if (!btnAg) return;
+                  const cod = btnAg.dataset.codigo || "";
+                  const catObj = catItemsPagina.find((x) => x.codigo === cod);
+                  if (catObj) {
+                    agregarCategoriaDesdeCatalogo(catObj);
+                    desgloseAccionEl.innerHTML =
+                      '<span class="badge badge-activo badge-sm">✓ Agregada</span>';
+                  }
+                });
+              }
+
               if (catLista) {
                 catLista.addEventListener("click", (ev) => {
+                  const btnVer = ev.target.closest
+                    ? ev.target.closest(".js-grp-ver-desglose-cat")
+                    : null;
+                  if (btnVer) {
+                    const cod = btnVer.dataset.codigo || "";
+                    const catObj = catItemsPagina.find((x) => x.codigo === cod);
+                    if (catObj) abrirDesgloseCatGrupo(catObj);
+                    return;
+                  }
+
                   const btnEl = ev.target.closest
                     ? ev.target.closest(".js-elegir-cat-para-grupo")
                     : null;
@@ -1688,17 +1890,38 @@ function iniciarIndex(config = {}) {
                           .map((codAlm) => {
                             const stObj = (a.stock_por_almacen &&
                               a.stock_por_almacen[codAlm]) || {
-                              formateado: "0.000",
+                              valor: 0,
+                              formateado: "",
                             };
-                            return `<td class="col-numerica">${escapeHtml(stObj.formateado || "0.000")}</td>`;
+                            const valAlm = Number(stObj.valor) || 0;
+                            const txtAlm = formatearStockOCero(
+                              valAlm,
+                              stObj.formateado || "",
+                              a.unidad_medida || "",
+                            );
+                            const clsCero =
+                              Math.abs(valAlm) < 0.000001
+                                ? " desglose-valor-cero"
+                                : "";
+                            return `<td class="col-numerica${clsCero}">${escapeHtml(txtAlm)}</td>`;
                           })
                           .join("");
+                        const valTot = Number(a.stock_actual) || 0;
+                        const txtTot = formatearStockOCero(
+                          valTot,
+                          a.stock_formateado || "",
+                          a.unidad_medida || "",
+                        );
+                        const clsCeroTot =
+                          Math.abs(valTot) < 0.000001
+                            ? " desglose-valor-cero"
+                            : "";
                         return `
                                                 <tr>
                                                     <td style="font-family:Consolas,monospace;font-weight:600;">${escapeHtml(a.codigo)}</td>
                                                     <td style="white-space:normal;text-align:left;">${escapeHtml(a.nombre)}</td>
                                                     ${tdsAlm}
-                                                    <td class="col-numerica"><strong>${escapeHtml(a.stock_formateado || "0.000")}</strong></td>
+                                                    <td class="col-numerica${clsCeroTot}"><strong>${escapeHtml(txtTot)}</strong></td>
                                                 </tr>
                                             `;
                       })
