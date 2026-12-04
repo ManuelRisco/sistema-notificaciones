@@ -241,6 +241,10 @@ try {
 
     $registros = $repositorio->listarConfiguracion($almacenAExportar, $filtros, $orden);
 
+    if (empty($registros)) {
+        throw new RuntimeException('La tabla está vacía. No hay registros para exportar a Excel.');
+    }
+
     $desglosePorCategoria = [];
     if ($esPorCategoria && !empty($registros)) {
         $mapaCodigos = [];

@@ -41,6 +41,10 @@ class ExcelExportService
      */
     public function generarReporteStock(array $registros, array $contexto): string
     {
+        if (empty($registros)) {
+            throw new RuntimeException('La tabla está vacía. No hay registros para exportar a Excel.');
+        }
+
         if (!class_exists(ZipArchive::class)) {
             throw new RuntimeException(
                 'La extensión ZIP de PHP no está habilitada. Es necesaria para generar archivos Excel (.xlsx).'

@@ -67,7 +67,7 @@
    ========================================================================== */
 
 html.dark-mode {
-    --color-fondo: #0d1117;
+    --color-fondo: #000000;
     --color-tarjeta: #161b22;
     --color-texto: #f1f5f9;
     --color-texto-secundario: #cbd5e1;
@@ -225,12 +225,12 @@ body {
 }
 
 .encabezado .btn-logout {
-    background-color: black;
+    background-color: #FF0E0E;
     color: #ffffff;
 }
 
 .encabezado .btn-logout:hover {
-    background-color: #3a3a3a;
+    background-color: #e30d0d;
 }
 
 .btn.btn-logout {
@@ -495,13 +495,12 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 }
 
 .btn-secundario {
-    background-color: rgb(0, 0, 0);
+    background-color: #006eff;
     color: rgb(255, 255, 255);
-    border: 2px solid #000000;
 }
 
 .btn-secundario:hover {
-    background-color: #3a3a3a;
+    background-color: rgb(0, 96, 223);
 }
 
 .btn-ejecutar {
@@ -1207,4 +1206,114 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
         flex-direction: column;
         align-items: stretch;
     }
+}
+
+
+/* ==========================================================================
+   12. AJUSTES DE CONTRASTE EXCLUSIVOS PARA MODO OSCURO (html.dark-mode)
+   (No modifica absolutamente nada del modo claro)
+   ========================================================================== */
+
+html.dark-mode .encabezado {
+    background-color: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    color: var(--color-texto);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+html.dark-mode .encabezado h1 {
+    color: #f8fafc;
+}
+
+html.dark-mode .encabezado p {
+    color: var(--color-texto-muted);
+}
+
+html.dark-mode .encabezado-base-datos,
+html.dark-mode .usuario-sesion-pill {
+    background-color: #21262d;
+    border: 1px solid #374151;
+    color: #f1f5f9;
+}
+
+html.dark-mode .encabezado-base-datos span,
+html.dark-mode .usuario-sesion-pill span {
+    color: #94a3b8;
+}
+
+html.dark-mode .usuario-sesion-pill strong,
+html.dark-mode .usuario-sesion-nombre {
+    color: #ffffff;
+}
+
+html.dark-mode .btn-toggle-dark {
+    background-color: #21262d;
+    border: 1px solid #374151;
+    color: #f8fafc;
+}
+
+html.dark-mode .btn-toggle-dark:hover {
+    background-color: #2d333b;
+    border-color: #4b5563;
+    color: #ffffff;
+}
+
+html.dark-mode .encabezado
+html.dark-mode .btn-secundario {
+    background-color: #21262d;
+    color: #f1f5f9;
+    border: 1px solid #3b4351;
+}
+
+html.dark-mode .encabezado
+html.dark-mode .btn-secundario:hover {
+    background-color: #2d333b;
+    border-color: #525c6e;
+    color: #ffffff;
+}
+
+html.dark-mode .campo input::placeholder,
+html.dark-mode .busqueda-campo input::placeholder,
+html.dark-mode .swal2-popup .catalogo-buscador::placeholder {
+    color: #8b949e;
+}
+
+html.dark-mode .campo input[readonly],
+html.dark-mode .campo input:disabled {
+    background-color: #0d1117;
+    color: #94a3b8;
+    border-color: #2a313c;
+}
+
+html.dark-mode .swal2-styled.swal2-confirm {
+    background-color: #006eff !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode .swal2-styled.swal2-confirm:hover {
+    background-color: #0060df !important;
+}
+
+html.dark-mode {
+    color-scheme: dark;
+}
+
+html.dark-mode ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+html.dark-mode ::-webkit-scrollbar-track,
+html.dark-mode ::-webkit-scrollbar-corner {
+    background: #0d1117;
+}
+
+html.dark-mode ::-webkit-scrollbar-thumb {
+    background: #3b4351;
+    border-radius: 6px;
+    border: 2px solid #0d1117;
+}
+
+html.dark-mode ::-webkit-scrollbar-thumb:hover {
+    background: #4b5563;
 }
