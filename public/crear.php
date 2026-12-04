@@ -245,7 +245,7 @@ $nombreBD = getDatabaseName();
         <div class="campo">
             <label for="id_grupo">Grupo (opcional)</label>
             <select id="id_grupo" name="id_grupo">
-                <option value="">Sin grupo (evaluación individual)</option>
+                <option value="">No aplica</option>
                 <?php foreach ($listaGrupos as $grpOpt): ?>
                     <option
                         value="<?= (int) $grpOpt['id_grupo'] ?>"

@@ -442,12 +442,12 @@ $nombreBD = getDatabaseName();
                                 [
                                     'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'solo_grupos' ? '' : 'solo_grupos'), 'pagina' => '']),
                                     'seleccionada' => ($filtroGrupo === 'solo_grupos'),
-                                    'texto' => 'Solo grupos',
+                                    'texto' => 'Con grupo',
                                 ],
                                 [
                                     'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'sin_grupo' ? '' : 'sin_grupo'), 'pagina' => '']),
                                     'seleccionada' => ($filtroGrupo === 'sin_grupo'),
-                                    'texto' => 'Sin grupo',
+                                    'texto' => 'No aplica',
                                 ],
                             ];
                             foreach ($listaGrupos as $grpItem) {
@@ -1683,7 +1683,7 @@ function iniciarIndex(config = {}) {
                         const textoBusqueda = `${cat.lin_codigo} ${cat.lin_nombre}`.toLowerCase();
                         const badgeEstado = cat.seleccionada
                             ? '<span class="badge-cat-en-grupo">En el grupo</span>'
-                            : '<span class="badge-cat-sin-grupo">Sin grupo</span>';
+                            : '<span class="badge-cat-sin-grupo">No aplica</span>';
                         return `
                             <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
                                 <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" ${checked ? 'checked' : ''}>
@@ -1924,7 +1924,7 @@ function iniciarIndex(config = {}) {
                                             total: Number(res.total) || 0,
                                             porPagina: catPorPagina,
                                             etiquetaItem: 'categorías',
-                                            sufijoExtra: catSoloStock ? '(solo con stock)' : ''
+                                            sufijoExtra: catSoloStock
                                         });
                                     }
                                     if (scrollArriba) catLista.scrollTop = 0;
