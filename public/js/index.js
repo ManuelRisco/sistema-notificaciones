@@ -91,7 +91,7 @@ function mostrarResultadoRevisionStock(data) {
         Swal.fire({
             icon: 'success',
             title: '¡Stock revisado correctamente!',
-            confirmButtonColor: '#059669',
+            confirmButtonColor: COLOR_BTN_PRIMARIO,
             confirmButtonText: 'Aceptar'
         }).then(() => {
             window.location.reload();
@@ -121,7 +121,7 @@ function mostrarResultadoRevisionStock(data) {
                 <span>${escapeHtml(mensajeBanner)}</span>
             </div>
         `,
-        confirmButtonColor: esError ? '#d97706' : '#059669',
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
         confirmButtonText: 'Aceptar'
     }).then(() => {
         window.location.reload();
@@ -149,7 +149,7 @@ function iniciarIndex(config = {}) {
             icon: 'warning',
             title: 'Stock revisado',
             html: config.mensajeAdvertencia,
-            confirmButtonColor: '#d97706',
+            confirmButtonColor: COLOR_BTN_PRIMARIO,
             confirmButtonText: 'Aceptar'
         });
         limpiarParametrosEstadoUrl();
@@ -160,7 +160,7 @@ function iniciarIndex(config = {}) {
             html: config.mensajeExito,
             timer: 3500,
             timerProgressBar: true,
-            confirmButtonColor: '#2563eb',
+            confirmButtonColor: COLOR_BTN_PRIMARIO,
             confirmButtonText: 'Aceptar'
         });
         limpiarParametrosEstadoUrl();
@@ -169,7 +169,7 @@ function iniciarIndex(config = {}) {
             icon: 'error',
             title: 'Atención',
             html: config.error,
-            confirmButtonColor: '#dc2626',
+            confirmButtonColor: COLOR_BTN_PRIMARIO,
             confirmButtonText: 'Entendido'
         });
     }
@@ -185,7 +185,7 @@ function iniciarIndex(config = {}) {
                 text: 'Se analizará el inventario actual y se enviarán correos si existen alertas de stock que no se enviaron por correo.',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonColor: '#059669',
+                confirmButtonColor: COLOR_BTN_PRIMARIO,
                 cancelButtonColor: '#64748b',
                 confirmButtonText: 'Sí, ejecutar ahora',
                 cancelButtonText: 'No',
@@ -230,7 +230,7 @@ function iniciarIndex(config = {}) {
                                     icon: 'info',
                                     title: 'Proceso en curso',
                                     text: data.mensaje || 'Ya hay una revisión de alertas en ejecución en este momento. Por favor espera a que finalice.',
-                                    confirmButtonColor: '#2563eb',
+                                    confirmButtonColor: COLOR_BTN_PRIMARIO,
                                     confirmButtonText: 'Entendido'
                                 });
                             } else {
@@ -241,7 +241,7 @@ function iniciarIndex(config = {}) {
                                 icon: 'error',
                                 title: 'Error en la ejecución',
                                 text: data.error || 'Ocurrió un error inesperado al procesar las alertas.',
-                                confirmButtonColor: '#dc2626'
+                                confirmButtonColor: COLOR_BTN_PRIMARIO
                             });
                         }
                     })
@@ -250,7 +250,7 @@ function iniciarIndex(config = {}) {
                             icon: 'error',
                             title: 'Error de conexión',
                             text: 'No se pudo comunicar con el servidor: ' + err.message,
-                            confirmButtonColor: '#dc2626'
+                            confirmButtonColor: COLOR_BTN_PRIMARIO
                         });
                     });
                 }
@@ -298,7 +298,7 @@ function iniciarIndex(config = {}) {
             ? `¿Deseas volver a habilitar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong> para el monitoreo de stock?${detalleArticulo}`
             : `¿Estás seguro de desactivar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong>?${detalleArticulo}`;
         const icono = esReactivar ? 'question' : 'warning';
-        const colorConfirmar = esReactivar ? '#059669' : '#dc2626';
+        const colorConfirmar = COLOR_BTN_PRIMARIO;
         const textoConfirmar = esReactivar ? 'Sí, reactivar' : 'Sí, desactivar';
 
         Swal.fire({
@@ -360,7 +360,7 @@ function iniciarIndex(config = {}) {
                             icon: 'error',
                             title: 'Error',
                             text: data.error || 'No se pudo completar la operación.',
-                            confirmButtonColor: '#dc2626'
+                            confirmButtonColor: COLOR_BTN_PRIMARIO
                         });
                     }
                 })
@@ -369,7 +369,7 @@ function iniciarIndex(config = {}) {
                         icon: 'error',
                         title: 'Error de conexión',
                         text: err.message,
-                        confirmButtonColor: '#dc2626'
+                        confirmButtonColor: COLOR_BTN_PRIMARIO
                     });
                 });
             }
@@ -523,7 +523,7 @@ function iniciarIndex(config = {}) {
                 icon: 'error',
                 title: 'Error al consultar',
                 text: (err && err.message) || 'No se pudo actualizar el listado.',
-                confirmButtonColor: '#dc2626'
+                confirmButtonColor: COLOR_BTN_PRIMARIO
             });
         })
         .finally(() => {
@@ -698,7 +698,7 @@ function iniciarIndex(config = {}) {
                 Swal.fire({
                     icon: 'success',
                     title: '¡Excel generado correctamente!',
-                    confirmButtonColor: '#15803d',
+                    confirmButtonColor: COLOR_BTN_PRIMARIO,
                     confirmButtonText: 'Aceptar'
                 }).then(() => {
                     window.location.reload();
@@ -709,7 +709,7 @@ function iniciarIndex(config = {}) {
                     icon: 'error',
                     title: 'Error al exportar',
                     text: (err && err.message) || 'Ocurrió un error inesperado al exportar el reporte.',
-                    confirmButtonColor: '#dc2626',
+                    confirmButtonColor: COLOR_BTN_PRIMARIO,
                     confirmButtonText: 'Entendido'
                 }).then(() => {
                     if (err && err.redirigir) {
@@ -739,8 +739,8 @@ function iniciarIndex(config = {}) {
                     icon: 'question',
                     showDenyButton: true,
                     showCancelButton: true,
-                    confirmButtonColor: '#15803d',
-                    denyButtonColor: '#2563eb',
+                    confirmButtonColor: COLOR_BTN_PRIMARIO,
+                    denyButtonColor: '#334155',
                     cancelButtonColor: '#64748b',
                     confirmButtonText: 'Con filtros aplicados',
                     denyButtonText: 'Exportar todo',
@@ -762,7 +762,7 @@ function iniciarIndex(config = {}) {
                 text: 'Antes de generar el archivo Excel se revisará el stock actual del almacén y se exportarán todos los registros.',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonColor: '#15803d',
+                confirmButtonColor: COLOR_BTN_PRIMARIO,
                 cancelButtonColor: '#64748b',
                 confirmButtonText: 'Sí, exportar',
                 cancelButtonText: 'Cancelar',
@@ -856,9 +856,18 @@ function iniciarIndex(config = {}) {
                 const grupo = data.grupo || null;
                 const categorias = Array.isArray(data.categorias) ? data.categorias : [];
 
-                const nombreInit = grupo ? (grupo.nombre || '') : '';
-                const stockMinInit = grupo ? (grupo.stock_minimo || '0.00000') : '';
+                const nombreInit = grupo ? String(grupo.nombre || '').trim() : '';
+                const stockMinInit = grupo ? String(grupo.stock_minimo || '0.00000').trim() : '';
                 const dispInit = grupo ? Number(grupo.disponible) : 1;
+                const catsIniciales = categorias
+                    .filter((c) => Boolean(c.seleccionada))
+                    .map((c) => String(c.lin_codigo || '').trim())
+                    .sort();
+
+                const normalizarNumeroComparacion = (val) => {
+                    const n = Number(String(val ?? '').trim());
+                    return Number.isFinite(n) ? n.toFixed(5) : String(val ?? '').trim();
+                };
 
                 let listaCatsHtml = '';
                 if (categorias.length === 0) {
@@ -867,22 +876,34 @@ function iniciarIndex(config = {}) {
                     listaCatsHtml = categorias.map((cat) => {
                         const checked = Boolean(cat.seleccionada) || (preseleccionarLin !== '' && cat.lin_codigo === preseleccionarLin);
                         const textoBusqueda = `${cat.lin_codigo} ${cat.lin_nombre}`.toLowerCase();
+                        const badgeEstado = cat.seleccionada
+                            ? '<span class="badge-cat-en-grupo">En el grupo</span>'
+                            : '<span class="badge-cat-sin-grupo">Sin grupo</span>';
                         return `
                             <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
                                 <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" ${checked ? 'checked' : ''}>
                                 <span class="modal-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span>
-                                <span class="modal-grupo-cat-nom">${escapeHtml(cat.lin_nombre)}</span>
+                                <span class="modal-grupo-cat-nom">${escapeHtml(cat.lin_nombre)} ${badgeEstado}</span>
                                 <span class="modal-grupo-cat-stock">${escapeHtml(cat.stock_formateado || '0.000')}</span>
                             </label>
                         `;
                     }).join('');
                 }
 
+                let catAbortController = null;
+                let catTimerBusqueda = null;
+                let catPagina = 1;
+                let catPorPagina = 10;
+                let catSoloStock = false;
+                let catOrden = 'defecto';
+                let catUltimaBusqueda = '';
+                let catItemsPagina = [];
+
                 Swal.fire({
                     title: esEdicion ? `Editar grupo: ${escapeHtml(nombreInit)}` : 'Crear nuevo grupo',
-                    width: 'min(640px, 95vw)',
+                    width: 'min(920px, 95vw)',
                     html: `
-                        <div class="modal-grupo-form">
+                        <div id="swal-grp-vista-form" class="modal-grupo-form">
                             <div class="modal-grupo-campo">
                                 <label for="swal-grp-nombre">Nombre del grupo</label>
                                 <input type="text" id="swal-grp-nombre" maxlength="50" value="${escapeHtml(nombreInit)}" placeholder="Ej. USO PESADO" autocomplete="off">
@@ -903,7 +924,12 @@ function iniciarIndex(config = {}) {
                             <div class="modal-grupo-campo">
                                 <div class="modal-grupo-cats-header">
                                     <label for="swal-grp-buscar-cat">Categorías asignadas al grupo</label>
-                                    <span id="swal-grp-contador" class="modal-grupo-contador"></span>
+                                    <div class="modal-grupo-cats-acciones">
+                                        <span id="swal-grp-contador" class="modal-grupo-contador"></span>
+                                        <button type="button" id="swal-grp-btn-catalogo" class="btn btn-secundario btn-grp-catalogo" title="Buscar y agregar categorías directamente desde el catálogo maestro">
+                                            + Buscar en catálogo
+                                        </button>
+                                    </div>
                                 </div>
                                 <input type="search" id="swal-grp-buscar-cat" class="modal-grupo-buscador" placeholder="Filtrar categoría por código o nombre..." autocomplete="off">
                                 <div id="swal-grp-lista-cats" class="modal-grupo-cats-lista">
@@ -911,23 +937,201 @@ function iniciarIndex(config = {}) {
                                 </div>
                             </div>
                         </div>
+                        <div id="swal-grp-vista-catalogo" class="catalogo-modal" style="display:none;text-align:left;">
+                            <div class="catalogo-desglose-barra-top" style="margin-bottom:10px;">
+                                <div class="catalogo-desglose-barra-izq">
+                                    <button type="button" id="swal-grp-volver-form" class="btn btn-secundario btn-desglose-volver">
+                                        ← Volver al grupo
+                                    </button>
+                                    <div class="catalogo-desglose-titulo">Catálogo de Categorías</div>
+                                </div>
+                            </div>
+                            <div class="catalogo-controles">
+                                <input type="search" id="swal-grp-cat-buscador" class="swal2-input catalogo-buscador" placeholder="044 | MB COLORES" autocomplete="off">
+                                <button type="button" id="swal-grp-cat-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false">
+                                    Solo con stock
+                                </button>
+                                <div class="catalogo-orden">
+                                    <label for="swal-grp-cat-orden" class="catalogo-orden-label">Ordenar:</label>
+                                    <select id="swal-grp-cat-orden" class="catalogo-orden-select">
+                                        <option value="defecto">Por defecto (Código)</option>
+                                        <option value="desc">Stock: mayor a menor (↓)</option>
+                                        <option value="asc">Stock: menor a mayor (↑)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="swal-grp-cat-lista" class="catalogo-lista">
+                                <div class="catalogo-cargando">Cargando categorías...</div>
+                            </div>
+                            <div id="swal-grp-cat-paginacion"></div>
+                        </div>
                     `,
                     showCancelButton: true,
-                    confirmButtonColor: '#2563eb',
+                    confirmButtonColor: COLOR_BTN_PRIMARIO,
                     cancelButtonColor: '#64748b',
                     confirmButtonText: esEdicion ? 'Guardar cambios' : 'Crear grupo',
                     cancelButtonText: 'Cancelar',
                     reverseButtons: true,
+                    didClose: () => {
+                        clearTimeout(catTimerBusqueda);
+                        if (catAbortController) {
+                            catAbortController.abort();
+                            catAbortController = null;
+                        }
+                    },
                     didOpen: () => {
+                        const vistaForm = document.getElementById('swal-grp-vista-form');
+                        const vistaCatalogo = document.getElementById('swal-grp-vista-catalogo');
+                        const accionesSwal = Swal.getActions();
                         const inpNom = document.getElementById('swal-grp-nombre');
                         const inpBusq = document.getElementById('swal-grp-buscar-cat');
                         const lista = document.getElementById('swal-grp-lista-cats');
                         const contador = document.getElementById('swal-grp-contador');
+                        const btnAbrirCat = document.getElementById('swal-grp-btn-catalogo');
+                        const btnVolverForm = document.getElementById('swal-grp-volver-form');
+
+                        const catBuscador = document.getElementById('swal-grp-cat-buscador');
+                        const catBtnSoloStock = document.getElementById('swal-grp-cat-solo-stock');
+                        const catSelectOrden = document.getElementById('swal-grp-cat-orden');
+                        const catLista = document.getElementById('swal-grp-cat-lista');
+                        const catPag = document.getElementById('swal-grp-cat-paginacion');
 
                         function actualizarContador() {
                             if (!lista || !contador) return;
                             const n = lista.querySelectorAll('.js-chk-cat-grupo:checked').length;
                             contador.textContent = `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'}`;
+                        }
+
+                        function obtenerCodigosEnLista() {
+                            const set = new Set();
+                            if (!lista) return set;
+                            lista.querySelectorAll('.js-chk-cat-grupo:checked').forEach((el) => set.add(el.value));
+                            return set;
+                        }
+
+                        function agregarCategoriaDesdeCatalogo(catObj) {
+                            if (!lista || !catObj || !catObj.codigo) return;
+                            const existente = lista.querySelector(`.js-chk-cat-grupo[value="${CSS.escape(catObj.codigo)}"]`);
+                            if (existente) {
+                                existente.checked = true;
+                            } else {
+                                const vacio = lista.querySelector('.modal-grupo-vacio');
+                                if (vacio) vacio.remove();
+                                const textoBusqueda = `${catObj.codigo} ${catObj.nombre}`.toLowerCase();
+                                const itemHtml = `
+                                    <label class="modal-grupo-cat-item" data-texto="${escapeHtml(textoBusqueda)}">
+                                        <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(catObj.codigo)}" checked>
+                                        <span class="modal-grupo-cat-cod">${escapeHtml(catObj.codigo)}</span>
+                                        <span class="modal-grupo-cat-nom">${escapeHtml(catObj.nombre)} <span class="badge-cat-nueva">Catálogo</span></span>
+                                        <span class="modal-grupo-cat-stock">${escapeHtml(catObj.stock_formateado || '0.000')}</span>
+                                    </label>
+                                `;
+                                lista.insertAdjacentHTML('afterbegin', itemHtml);
+                            }
+                            actualizarContador();
+                        }
+
+                        function renderizarCatalogoGrupo(items) {
+                            catItemsPagina = Array.isArray(items) ? items : [];
+                            if (!catLista) return;
+
+                            if (catItemsPagina.length === 0) {
+                                catLista.innerHTML = '<div class="catalogo-vacio">No se encontraron categorías disponibles en el catálogo.</div>';
+                                return;
+                            }
+
+                            const seleccionadasSet = obtenerCodigosEnLista();
+                            let html = `
+                                <table class="catalogo-tabla">
+                                    <thead>
+                                        <tr>
+                                            <th class="catalogo-th-codigo">Código</th>
+                                            <th>Categoría</th>
+                                            <th class="catalogo-th-articulos">Artículos</th>
+                                            <th class="catalogo-th-stock">Stock real</th>
+                                            <th class="catalogo-th-accion">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                            `;
+
+                            catItemsPagina.forEach((cat) => {
+                                const yaAgregada = seleccionadasSet.has(cat.codigo);
+                                const cantArt = Number(cat.cant_articulos) || 0;
+                                html += `
+                                    <tr class="fila-catalogo-modal">
+                                        <td class="catalogo-celda-codigo">${escapeHtml(cat.codigo)}</td>
+                                        <td class="catalogo-celda-nombre">${escapeHtml(cat.nombre)}</td>
+                                        <td class="catalogo-celda-articulos"><span class="badge badge-sin-datos">${cantArt} ${cantArt === 1 ? 'artículo' : 'artículos'}</span></td>
+                                        <td class="catalogo-celda-stock"><span class="articulo-stock-tag">${escapeHtml(cat.stock_formateado || '0.000')}</span></td>
+                                        <td class="catalogo-celda-accion">
+                                            ${yaAgregada
+                                                ? '<span class="badge badge-activo badge-sm">✓ Agregada</span>'
+                                                : `<button type="button" class="btn btn-primario btn-elegir-art js-elegir-cat-para-grupo" data-codigo="${escapeHtml(cat.codigo)}">Agregar</button>`
+                                            }
+                                        </td>
+                                    </tr>
+                                `;
+                            });
+
+                            html += '</tbody></table>';
+                            catLista.innerHTML = html;
+                        }
+
+                        function cargarCatalogoGrupo(scrollArriba = false) {
+                            if (!catLista) return;
+                            const termino = catBuscador ? catBuscador.value.trim() : '';
+
+                            if (catAbortController) catAbortController.abort();
+                            catAbortController = new AbortController();
+
+                            if (!catLista.querySelector('table')) {
+                                catLista.innerHTML = '<div class="catalogo-cargando">Cargando categorías...</div>';
+                            } else {
+                                catLista.classList.add('catalogo-cargando-estado');
+                            }
+
+                            const paramsCat = new URLSearchParams({
+                                catalogo: '1',
+                                alm: almCodigoActivo || '',
+                                q: termino,
+                                solo_stock: catSoloStock ? '1' : '0',
+                                orden: catOrden,
+                                pagina: String(catPagina),
+                                por_pagina: String(catPorPagina)
+                            });
+
+                            fetch(`consultar_articulo.php?${paramsCat.toString()}`, { signal: catAbortController.signal })
+                                .then((r) => r.json())
+                                .then((res) => {
+                                    if (!res || !res.exito || !Array.isArray(res.articulos)) {
+                                        throw new Error((res && res.error) || 'No se pudo cargar el catálogo.');
+                                    }
+                                    catUltimaBusqueda = termino;
+                                    catPagina = Number(res.pagina) || 1;
+                                    catPorPagina = Number(res.por_pagina) || catPorPagina;
+                                    renderizarCatalogoGrupo(res.articulos);
+
+                                    if (catPag && typeof construirHtmlPaginacion === 'function') {
+                                        catPag.innerHTML = construirHtmlPaginacion({
+                                            pagina: catPagina,
+                                            totalPaginas: Number(res.total_paginas) || 1,
+                                            total: Number(res.total) || 0,
+                                            porPagina: catPorPagina,
+                                            etiquetaItem: 'categorías',
+                                            sufijoExtra: catSoloStock ? '(solo con stock)' : ''
+                                        });
+                                    }
+                                    if (scrollArriba) catLista.scrollTop = 0;
+                                })
+                                .catch((err) => {
+                                    if (err && err.name === 'AbortError') return;
+                                    catLista.innerHTML = `<div class="catalogo-error">Error: ${escapeHtml((err && err.message) || 'No se pudo cargar el catálogo.')}</div>`;
+                                    if (catPag) catPag.innerHTML = '';
+                                })
+                                .finally(() => {
+                                    catLista.classList.remove('catalogo-cargando-estado');
+                                });
                         }
 
                         if (lista) {
@@ -942,6 +1146,93 @@ function iniciarIndex(config = {}) {
                                     const txt = el.dataset.texto || '';
                                     el.style.display = (q === '' || txt.includes(q)) ? '' : 'none';
                                 });
+                            });
+                        }
+
+                        if (btnAbrirCat && vistaForm && vistaCatalogo) {
+                            btnAbrirCat.addEventListener('click', () => {
+                                vistaForm.style.display = 'none';
+                                vistaCatalogo.style.display = 'block';
+                                if (accionesSwal) accionesSwal.style.display = 'none';
+                                cargarCatalogoGrupo(true);
+                                if (catBuscador) setTimeout(() => catBuscador.focus(), 60);
+                            });
+                        }
+
+                        if (btnVolverForm && vistaForm && vistaCatalogo) {
+                            btnVolverForm.addEventListener('click', () => {
+                                if (catAbortController) catAbortController.abort();
+                                vistaCatalogo.style.display = 'none';
+                                vistaForm.style.display = 'flex';
+                                if (accionesSwal) accionesSwal.style.display = '';
+                            });
+                        }
+
+                        if (catLista) {
+                            catLista.addEventListener('click', (ev) => {
+                                const btnEl = ev.target.closest ? ev.target.closest('.js-elegir-cat-para-grupo') : null;
+                                if (!btnEl) return;
+                                const cod = btnEl.dataset.codigo || '';
+                                const catObj = catItemsPagina.find((x) => x.codigo === cod);
+                                if (catObj) {
+                                    agregarCategoriaDesdeCatalogo(catObj);
+                                    renderizarCatalogoGrupo(catItemsPagina);
+                                }
+                            });
+                        }
+
+                        if (catBtnSoloStock) {
+                            catBtnSoloStock.addEventListener('click', () => {
+                                catSoloStock = !catSoloStock;
+                                catBtnSoloStock.classList.toggle('activo', catSoloStock);
+                                catBtnSoloStock.setAttribute('aria-pressed', catSoloStock ? 'true' : 'false');
+                                catBtnSoloStock.textContent = catSoloStock ? '✓ Solo con stock' : 'Solo con stock';
+                                catPagina = 1;
+                                cargarCatalogoGrupo(true);
+                            });
+                        }
+
+                        if (catSelectOrden) {
+                            catSelectOrden.addEventListener('change', () => {
+                                catOrden = catSelectOrden.value;
+                                catPagina = 1;
+                                cargarCatalogoGrupo(true);
+                            });
+                        }
+
+                        if (catBuscador) {
+                            catBuscador.addEventListener('input', () => {
+                                clearTimeout(catTimerBusqueda);
+                                catTimerBusqueda = setTimeout(() => {
+                                    const nuevoQ = catBuscador.value.trim();
+                                    if (nuevoQ === catUltimaBusqueda) return;
+                                    catPagina = 1;
+                                    cargarCatalogoGrupo(true);
+                                }, 300);
+                            });
+                            catBuscador.addEventListener('search', () => {
+                                clearTimeout(catTimerBusqueda);
+                                const nuevoQ = catBuscador.value.trim();
+                                if (nuevoQ !== catUltimaBusqueda) {
+                                    catPagina = 1;
+                                    cargarCatalogoGrupo(true);
+                                }
+                            });
+                        }
+
+                        if (catPag) {
+                            catPag.addEventListener('click', (ev) => {
+                                const b = ev.target.closest ? ev.target.closest('.js-paginacion-btn[data-pagina]') : null;
+                                if (!b || b.disabled) return;
+                                catPagina = Number(b.dataset.pagina) || 1;
+                                cargarCatalogoGrupo(true);
+                            });
+                            catPag.addEventListener('change', (ev) => {
+                                if (ev.target && ev.target.classList.contains('js-paginacion-tamano')) {
+                                    catPorPagina = Number(ev.target.value) || 10;
+                                    catPagina = 1;
+                                    cargarCatalogoGrupo(true);
+                                }
                             });
                         }
 
@@ -972,49 +1263,97 @@ function iniciarIndex(config = {}) {
                 }).then((res) => {
                     if (!res.isConfirmed || !res.value) return;
 
-                    Swal.fire({
-                        title: esEdicion ? 'Guardando grupo...' : 'Creando grupo...',
-                        allowOutsideClick: false,
-                        allowEscapeKey: false,
-                        didOpen: () => Swal.showLoading()
-                    });
+                    const datos = res.value;
+                    const catsNuevasOrdenadas = [...datos.categorias].map((c) => String(c).trim()).sort();
 
-                    const fd = new FormData();
-                    fd.append('accion', esEdicion ? 'editar_grupo' : 'crear_grupo');
-                    fd.append('csrf_token', csrfTokenIndex);
-                    fd.append('almacen', almCodigoActivo);
-                    if (esEdicion) fd.append('id_grupo', String(idGrupoEditar));
-                    fd.append('nombre', res.value.nombre);
-                    fd.append('stock_minimo', res.value.minimo);
-                    fd.append('disponible', res.value.disponible);
-                    res.value.categorias.forEach((cod) => fd.append('categorias[]', cod));
+                    // Detectar si realmente hubo cambios al editar un grupo
+                    if (esEdicion) {
+                        const mismoNombre = datos.nombre === nombreInit;
+                        const mismoMinimo = normalizarNumeroComparacion(datos.minimo) === normalizarNumeroComparacion(stockMinInit);
+                        const mismoEstado = Number(datos.disponible) === dispInit;
+                        const mismasCategorias =
+                            catsNuevasOrdenadas.length === catsIniciales.length &&
+                            catsNuevasOrdenadas.every((cod, i) => cod === catsIniciales[i]);
 
-                    fetch('gestionar_grupos.php', {
-                        method: 'POST',
-                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                        body: fd
-                    })
-                    .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
-                    .then(({ ok, data }) => {
-                        if (ok && data && data.exito) {
+                        if (mismoNombre && mismoMinimo && mismoEstado && mismasCategorias) {
                             Swal.fire({
-                                icon: 'success',
-                                title: esEdicion ? '¡Grupo actualizado!' : '¡Grupo creado!',
-                                text: data.mensaje || 'Operación completada.',
-                                timer: 2400,
+                                icon: 'info',
+                                title: 'Sin cambios',
+                                text: 'No se realizaron modificaciones en el grupo.',
+                                timer: 2800,
                                 timerProgressBar: true,
-                                showConfirmButton: false
-                            }).then(() => window.location.reload());
-                        } else {
-                            throw new Error((data && data.error) || 'No se pudo guardar el grupo.');
+                                confirmButtonColor: COLOR_BTN_PRIMARIO,
+                                confirmButtonText: 'Aceptar'
+                            });
+                            return;
                         }
-                    })
-                    .catch((err) => {
+                    }
+
+                    const cantCats = datos.categorias.length;
+                    const etiquetaCats = `${cantCats} ${cantCats === 1 ? 'categoría' : 'categorías'}`;
+                    const tituloConfirm = esEdicion ? '¿Guardar cambios del grupo?' : '¿Crear nuevo grupo?';
+                    const htmlConfirm = esEdicion
+                        ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(datos.minimo)}</strong> · ${etiquetaCats}</small>`
+                        : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(datos.minimo)}</strong> · ${etiquetaCats}</small>`;
+
+                    Swal.fire({
+                        title: tituloConfirm,
+                        html: htmlConfirm,
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: COLOR_BTN_PRIMARIO,
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: esEdicion ? 'Sí, guardar cambios' : 'Sí, crear grupo',
+                        cancelButtonText: 'Cancelar',
+                        reverseButtons: true,
+                        focusCancel: true
+                    }).then((confirmRes) => {
+                        if (!confirmRes.isConfirmed) return;
+
                         Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: (err && err.message) || 'No se pudo completar la operación.',
-                            confirmButtonColor: '#dc2626'
+                            title: esEdicion ? 'Guardando grupo...' : 'Creando grupo...',
+                            allowOutsideClick: false,
+                            allowEscapeKey: false,
+                            didOpen: () => Swal.showLoading()
+                        });
+
+                        const fd = new FormData();
+                        fd.append('accion', esEdicion ? 'editar_grupo' : 'crear_grupo');
+                        fd.append('csrf_token', csrfTokenIndex);
+                        fd.append('almacen', almCodigoActivo);
+                        if (esEdicion) fd.append('id_grupo', String(idGrupoEditar));
+                        fd.append('nombre', datos.nombre);
+                        fd.append('stock_minimo', datos.minimo);
+                        fd.append('disponible', datos.disponible);
+                        datos.categorias.forEach((cod) => fd.append('categorias[]', cod));
+
+                        fetch('gestionar_grupos.php', {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            body: fd
+                        })
+                        .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
+                        .then(({ ok, data }) => {
+                            if (ok && data && data.exito) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: esEdicion ? '¡Grupo actualizado!' : '¡Grupo creado!',
+                                    text: data.mensaje || 'Operación completada.',
+                                    timer: 2400,
+                                    timerProgressBar: true,
+                                    showConfirmButton: false
+                                }).then(() => window.location.reload());
+                            } else {
+                                throw new Error((data && data.error) || 'No se pudo guardar el grupo.');
+                            }
+                        })
+                        .catch((err) => {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: (err && err.message) || 'No se pudo completar la operación.',
+                                confirmButtonColor: COLOR_BTN_PRIMARIO
+                            });
                         });
                     });
                 });
@@ -1024,7 +1363,7 @@ function iniciarIndex(config = {}) {
                     icon: 'error',
                     title: 'Error',
                     text: (err && err.message) || 'No se pudo abrir el formulario de grupo.',
-                    confirmButtonColor: '#dc2626'
+                    confirmButtonColor: COLOR_BTN_PRIMARIO
                 });
             });
         }
@@ -1195,7 +1534,7 @@ function iniciarIndex(config = {}) {
                     html: `¿Estás seguro de mover la categoría ${textoCat} al grupo <strong>${escapeHtml(grupoNombreNuevo)}</strong>?<br><small style="color:#64748b;">Su stock pasará a sumarse dentro de ese grupo y se evaluará con el stock mínimo del grupo.</small>`,
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonColor: '#2563eb',
+                    confirmButtonColor: COLOR_BTN_PRIMARIO,
                     cancelButtonColor: '#64748b',
                     confirmButtonText: 'Sí, asignar',
                     cancelButtonText: 'Cancelar',
@@ -1243,7 +1582,7 @@ function iniciarIndex(config = {}) {
                             icon: 'error',
                             title: 'Error',
                             text: (err && err.message) || 'No se pudo completar la operación.',
-                            confirmButtonColor: '#dc2626'
+                            confirmButtonColor: COLOR_BTN_PRIMARIO
                         });
                     });
                 });
@@ -1287,4 +1626,3 @@ function iniciarIndex(config = {}) {
 }
 
 window.iniciarIndex = iniciarIndex;
-

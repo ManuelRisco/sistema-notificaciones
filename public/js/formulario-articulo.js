@@ -670,6 +670,40 @@ function iniciarFormularioArticulo(config) {
     }
   }
 
+  // Sincronización compartida: si se elige un grupo en crear.php o editar.php,
+  // deshabilitar el campo Stock mínimo porque lo controla el grupo.
+  const selectGrupo = document.getElementById("id_grupo");
+  const inputStockMin = document.getElementById("stock_minimo");
+  const avisoGrupo = document.getElementById("aviso-stock-grupo");
+  if (selectGrupo && inputStockMin) {
+    let stockIndividualPrevio = inputStockMin.value;
+
+    function sincronizarEstadoStockPorGrupo() {
+      const tieneGrupo = selectGrupo.value !== "";
+      if (tieneGrupo) {
+        if (!inputStockMin.disabled) {
+          stockIndividualPrevio = inputStockMin.value;
+        }
+        const opt = selectGrupo.options[selectGrupo.selectedIndex];
+        inputStockMin.value =
+          opt && opt.dataset.stockMinimo
+            ? opt.dataset.stockMinimo
+            : stockIndividualPrevio || "0.00000";
+        inputStockMin.disabled = true;
+        inputStockMin.required = false;
+        if (avisoGrupo) avisoGrupo.style.display = "block";
+      } else {
+        inputStockMin.disabled = false;
+        inputStockMin.required = true;
+        inputStockMin.value = stockIndividualPrevio;
+        if (avisoGrupo) avisoGrupo.style.display = "none";
+      }
+    }
+
+    selectGrupo.addEventListener("change", sincronizarEstadoStockPorGrupo);
+    sincronizarEstadoStockPorGrupo();
+  }
+
   if (!form) return;
 
   let confirmado = false;
@@ -707,7 +741,7 @@ function iniciarFormularioArticulo(config) {
         html: `¿Estás seguro de que deseas actualizar la configuración para ${textoObjetivoEdit} <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`,
         icon: "question",
         showCancelButton: true,
-        confirmButtonColor: "#2563eb",
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
         cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, guardar cambios",
         cancelButtonText: "Cancelar",
@@ -759,7 +793,7 @@ function iniciarFormularioArticulo(config) {
             ? "Categoría ya registrada"
             : "Artículo ya registrado",
           html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br><span class="swal-articulo-alerta">Ya cuenta con una configuración activa registrada.</span>`,
-          confirmButtonColor: "#dc2626",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
           confirmButtonText: "Entendido",
         });
         return;
@@ -784,7 +818,7 @@ function iniciarFormularioArticulo(config) {
           html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br>Ya se encuentra ${esPorCategoria ? "registrada pero está <strong>inactiva</strong>" : "registrado pero está <strong>inactivo</strong>"}.<br>¿Deseas ${accionTexto} con el nuevo stock mínimo?`,
           icon: "question",
           showCancelButton: true,
-          confirmButtonColor: "#059669",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
           cancelButtonColor: "#64748b",
           confirmButtonText: seraActivo ? "Sí, reactivar" : "Sí, guardar",
           cancelButtonText: "Cancelar",
@@ -806,7 +840,7 @@ function iniciarFormularioArticulo(config) {
             ? "Categoría no encontrada"
             : "Artículo no encontrado",
           html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo.<br><br>No se puede registrar una configuración de stock mínimo para ${esPorCategoria ? "una categoría inexistente" : "un artículo inexistente"}.<br>Utiliza el botón <strong>"Buscar en catálogo"</strong> para seleccionar ${esPorCategoria ? "una categoría válida" : "un artículo válido"}.`,
-          confirmButtonColor: "#dc2626",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
           confirmButtonText: "Entendido",
         });
         return;
@@ -822,7 +856,7 @@ function iniciarFormularioArticulo(config) {
         html: `¿Estás seguro de que deseas registrar esta configuración para ${esPorCategoria ? "la categoría" : "el artículo"} <strong>${detalleArticulo}<br>${escapeHtml(artCodigo)}</strong>?`,
         icon: "question",
         showCancelButton: true,
-        confirmButtonColor: "#2563eb",
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
         cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, guardar",
         cancelButtonText: "Cancelar",

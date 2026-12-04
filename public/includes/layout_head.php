@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Cabecera HTML compartida para todas las vistas autenticadas.
+ * Centraliza modo oscuro, meta tags, scripts base y hojas de estilo.
+ *
+ * Variables esperadas:
+ * - string $tituloPagina
+ * Variables opcionales:
+ * - string[] $cssAdicionales (rutas relativas a public/, ej.: ['css/index.css'])
+ * - string[] $jsHeadAdicionales (rutas relativas a public/, ej.: ['js/formulario-articulo.js'])
+ */
+$tituloPagina = $tituloPagina ?? 'Sistema de Alertas de Stock';
+$cssAdicionales = $cssAdicionales ?? [];
+$jsHeadAdicionales = $jsHeadAdicionales ?? [];
+$darkMode = function_exists('aplicarModoOscuro') ? aplicarModoOscuro() : false;
+?>
+<!DOCTYPE html>
+<html lang="es" class="<?= $darkMode ? 'dark-mode' : '' ?>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= h($tituloPagina) ?></title>
+    <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
+    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
+    <?php foreach ($cssAdicionales as $cssRel): ?>
+        <link rel="stylesheet" href="<?= h(assetUrl($cssRel)) ?>">
+    <?php endforeach; ?>
+    <script src="<?= h(assetUrl('js/sweetalert2.all.min.js')) ?>"></script>
+    <?php foreach ($jsHeadAdicionales as $jsRel): ?>
+        <script src="<?= h(assetUrl($jsRel)) ?>"></script>
+    <?php endforeach; ?>
+</head>
+<body>

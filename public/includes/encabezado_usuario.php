@@ -3,12 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Encabezado compartido para vistas autenticadas.
+ * Encabezado compartido para vistas autenticadas (barra superior negra corporativa + modo oscuro).
  *
  * Variables esperadas:
  * - string $tituloEncabezado
  * - string $nombreBD
- * - bool   $darkMode
  * Variables opcionales:
  * - ?string $subtituloEncabezado
  * - ?array  $usuarioEncabezado (si no se indica, usa obtenerUsuarioAutenticado())
@@ -31,10 +30,10 @@ $urlToggleDark = '?' . http_build_query($paramsToggleDark);
         <div class="encabezado-usuario-barra">
             <?php if (!empty($usuarioEncabezado)): ?>
                 <div class="encabezado-base-datos">
-                    <span>BD: </span><?= h($nombreBD) ?>
+                    <span>BD:</span> <?= h($nombreBD) ?>
                 </div>
                 <div class="usuario-sesion-pill" title="Usuario: <?= h($usuarioEncabezado['usr_codigo'] ?? '') ?> | Rol: <?= h($usuarioEncabezado['pus_codigo'] ?? '') ?>">
-                    <span>USUARIO: </span>
+                    <span>USUARIO:</span>
                     <strong>
                         <span class="usuario-sesion-nombre"><?= h(!empty($usuarioEncabezado['usr_nombre']) ? $usuarioEncabezado['usr_nombre'] : ($usuarioEncabezado['usr_codigo'] ?? '')) ?></span>
                     </strong>
@@ -53,4 +52,3 @@ $urlToggleDark = '?' . http_build_query($paramsToggleDark);
         <?php endif; ?>
     </div>
 </header>
-

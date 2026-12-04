@@ -13,20 +13,46 @@ declare(strict_types=1);
  * - int    $disponible
  * - string $textoBotonGuardar
  * Variables opcionales:
- * - string $unidadMedida
- * - string $placeholderStockMinimo
- * - bool   $ocultarClasificacion
+ * - string   $unidadMedida
+ * - string   $placeholderStockMinimo
+ * - bool     $ocultarClasificacion
+ * - bool     $mostrarSelectorGrupo
+ * - array    $listaGrupos
+ * - int|null $idGrupo
  */
 $unidadMedida = $unidadMedida ?? '';
 $placeholderStockMinimo = $placeholderStockMinimo ?? '';
 $ocultarClasificacion = $ocultarClasificacion ?? false;
+$mostrarSelectorGrupo = $mostrarSelectorGrupo ?? false;
+$listaGrupos = $listaGrupos ?? [];
+$idGrupo = $idGrupo ?? null;
 ?>
+<?php if ($mostrarSelectorGrupo): ?>
+<!-- Grupo (solo Materia Prima) -->
+<div class="campo">
+    <label for="id_grupo">Grupo (opcional)</label>
+    <select id="id_grupo" name="id_grupo">
+        <option value="">Sin grupo (evaluación individual)</option>
+        <?php foreach ($listaGrupos as $grpOpt): ?>
+            <option
+                value="<?= (int) $grpOpt['id_grupo'] ?>"
+                data-stock-minimo="<?= h(normalizarStock($grpOpt['stock_minimo'] ?? 0)) ?>"
+                <?= $idGrupo === (int) $grpOpt['id_grupo'] ? 'selected' : '' ?>
+            >
+                <?= h($grpOpt['nombre']) ?>
+            </option>
+        <?php endforeach; ?>
+    </select>
+    <small id="aviso-stock-grupo" class="campo-ayuda-grupo" style="display:none;">
+        El stock mínimo se controla directamente desde el grupo seleccionado.
+    </small>
+</div>
+<?php endif; ?>
+
 <?php if (!$ocultarClasificacion): ?>
 <!-- Categoría -->
 <div class="campo">
-    <label for="art_categoria">
-        Categoría
-    </label>
+    <label for="art_categoria">Categoría</label>
     <input
         type="text"
         id="art_categoria"
@@ -40,9 +66,7 @@ $ocultarClasificacion = $ocultarClasificacion ?? false;
 
 <!-- Familia -->
 <div class="campo">
-    <label for="art_familia">
-        Familia
-    </label>
+    <label for="art_familia">Familia</label>
     <input
         type="text"
         id="art_familia"
@@ -56,9 +80,7 @@ $ocultarClasificacion = $ocultarClasificacion ?? false;
 
 <!-- Tipo familia -->
 <div class="campo">
-    <label for="art_tipo_familia">
-        Tipo familia
-    </label>
+    <label for="art_tipo_familia">Tipo familia</label>
     <input
         type="text"
         id="art_tipo_familia"
@@ -73,9 +95,7 @@ $ocultarClasificacion = $ocultarClasificacion ?? false;
 
 <!-- Stock mínimo -->
 <div class="campo">
-    <label for="stock_minimo">
-        Stock mínimo
-    </label>
+    <label for="stock_minimo">Stock mínimo</label>
     <div class="campo-con-sufijo">
         <input
             type="number"
@@ -94,31 +114,18 @@ $ocultarClasificacion = $ocultarClasificacion ?? false;
 
 <!-- Disponibilidad -->
 <div class="campo">
-    <label for="disponible">
-        Disponibilidad
-    </label>
+    <label for="disponible">Disponibilidad</label>
     <select id="disponible" name="disponible">
-        <option value="1" <?= $disponible === 1 ? 'selected' : '' ?>>
-            Activo
-        </option>
-        <option value="0" <?= $disponible === 0 ? 'selected' : '' ?>>
-            Inactivo
-        </option>
+        <option value="1" <?= $disponible === 1 ? 'selected' : '' ?>>Activo</option>
+        <option value="0" <?= $disponible === 0 ? 'selected' : '' ?>>Inactivo</option>
     </select>
 </div>
 
 <div class="acciones">
-    <button
-        type="submit"
-        class="btn btn-primario"
-    >
+    <button type="submit" class="btn btn-primario">
         <?= h($textoBotonGuardar) ?>
     </button>
-    <a
-        href="index.php"
-        class="btn btn-secundario"
-    >
+    <a href="index.php" class="btn btn-secundario">
         Cancelar
     </a>
 </div>
-

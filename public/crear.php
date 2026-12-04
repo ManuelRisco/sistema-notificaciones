@@ -161,9 +161,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Modo oscuro (cookie compartida entre todas las páginas)
-$darkMode = aplicarModoOscuro();
-
 if ($esPorCategoria) {
     $connGrupos = null;
     try {
@@ -178,25 +175,11 @@ if ($esPorCategoria) {
     }
 }
 
-// Obtener la base de datos seleccionada
 $nombreBD = getDatabaseName();
-
+$tituloPagina = 'Nuevo registro de stock';
+$jsHeadAdicionales = ['js/formulario-articulo.js'];
+require __DIR__ . '/includes/layout_head.php';
 ?>
-<!DOCTYPE html>
-<html lang="es" class="<?php echo $darkMode ? 'dark-mode' : ''; ?>">
-<head>
-    <meta charset="UTF-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-    <title>Nuevo registro de stock</title>
-    <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
-    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
-    <script src="<?= h(assetUrl('js/sweetalert2.all.min.js')) ?>"></script>
-    <script src="<?= h(assetUrl('js/formulario-articulo.js')) ?>"></script>
-</head>
-<body>
 <main class="contenedor contenedor-formulario">
     <?php
     $tituloEncabezado = 'Nuevo registro - ' . $almNombre;
@@ -241,32 +224,12 @@ $nombreBD = getDatabaseName();
             <div id="info_articulo" class="info-articulo"></div>
         </div>
 
-        <?php if ($esPorCategoria): ?>
-        <div class="campo">
-            <label for="id_grupo">Grupo (opcional)</label>
-            <select id="id_grupo" name="id_grupo">
-                <option value="">No aplica</option>
-                <?php foreach ($listaGrupos as $grpOpt): ?>
-                    <option
-                        value="<?= (int) $grpOpt['id_grupo'] ?>"
-                        data-stock-minimo="<?= h(normalizarStock($grpOpt['stock_minimo'] ?? 0)) ?>"
-                        <?= $idGrupo === (int) $grpOpt['id_grupo'] ? 'selected' : '' ?>
-                    >
-                        <?= h($grpOpt['nombre']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-            <small id="aviso-stock-grupo" style="display:none;margin-top:6px;color:var(--color-texto-muted);">
-                El stock mínimo se controla directamente desde el grupo seleccionado.
-            </small>
-        </div>
-        <?php endif; ?>
-
         <?php
         $unidadMedida = '';
         $placeholderStockMinimo = '20.00000';
         $textoBotonGuardar = 'Guardar registro';
         $ocultarClasificacion = $esPorCategoria;
+        $mostrarSelectorGrupo = $esPorCategoria;
         require __DIR__ . '/includes/campos_articulo_form.php';
         ?>
     </form>
@@ -285,35 +248,6 @@ document.addEventListener('DOMContentLoaded', function() {
         almNombre: <?= json_encode($almNombre, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>
     });
-
-    const selectGrupo = document.getElementById('id_grupo');
-    const inputStockMin = document.getElementById('stock_minimo');
-    const avisoGrupo = document.getElementById('aviso-stock-grupo');
-    if (selectGrupo && inputStockMin) {
-        let stockIndividualPrevio = inputStockMin.value;
-
-        function sincronizarEstadoStockPorGrupo() {
-            const tieneGrupo = selectGrupo.value !== '';
-            if (tieneGrupo) {
-                if (!inputStockMin.disabled) {
-                    stockIndividualPrevio = inputStockMin.value;
-                }
-                const opt = selectGrupo.options[selectGrupo.selectedIndex];
-                inputStockMin.value = (opt && opt.dataset.stockMinimo) ? opt.dataset.stockMinimo : '0.00000';
-                inputStockMin.disabled = true;
-                inputStockMin.required = false;
-                if (avisoGrupo) avisoGrupo.style.display = 'block';
-            } else {
-                inputStockMin.disabled = false;
-                inputStockMin.required = true;
-                inputStockMin.value = stockIndividualPrevio;
-                if (avisoGrupo) avisoGrupo.style.display = 'none';
-            }
-        }
-
-        selectGrupo.addEventListener('change', sincronizarEstadoStockPorGrupo);
-        sincronizarEstadoStockPorGrupo();
-    }
 });
 </script>
 </body>

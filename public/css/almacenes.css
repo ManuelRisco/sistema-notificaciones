@@ -19,7 +19,6 @@
 }
 
 .tarjeta-almacen {
-    background: var(--color-tarjeta);
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-tarjeta);
     box-shadow: var(--sombra-tarjeta);

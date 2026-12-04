@@ -1,4 +1,7 @@
-// Utilidades compartidas por todas las páginas.
+// Utilidades compartidas por todas las páginas (diseño unificado negro/blanco).
+
+const COLOR_BTN_PRIMARIO = '#111318';
+const COLOR_BTN_CANCELAR = '#64748b';
 
 // Sincronizar modo oscuro antes de renderizar para evitar parpadeos
 (function () {
@@ -19,7 +22,6 @@ function toggleDarkMode(e) {
     const esOscuro = html.classList.toggle('dark-mode');
     const valor = esOscuro ? 'true' : 'false';
 
-    // 1. Limpiar cualquier cookie residual con ruta específica
     document.cookie = "dark_mode=; path=" + window.location.pathname + "; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
     const subpath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
     if (subpath) {
@@ -27,10 +29,7 @@ function toggleDarkMode(e) {
         document.cookie = "dark_mode=; path=" + subpath + "/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
     }
 
-    // 2. Guardar UNA sola cookie global en la raíz "/"
     document.cookie = `dark_mode=${valor}; path=/; max-age=2592000; SameSite=Lax`;
-
-    // 3. Guardar en localStorage (sincronización instantánea entre pestañas y páginas)
     try {
         localStorage.setItem('dark_mode', valor);
     } catch (_) {}
@@ -43,14 +42,45 @@ function escapeHtml(texto) {
     return div.innerHTML;
 }
 
-// Aviso con un único botón "Entendido" (requiere SweetAlert2)
+// Aviso con un único botón "Entendido" (color unificado)
 function swalEntendido(icon, title, html) {
     return Swal.fire({
         icon: icon,
         title: title,
         html: html,
-        confirmButtonColor: '#dc2626',
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
         confirmButtonText: 'Entendido'
+    });
+}
+
+// Helper reutilizable para peticiones AJAX que devuelven JSON
+function fetchJson(url, opciones = {}) {
+    const headers = Object.assign(
+        { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        opciones.headers || {}
+    );
+    return fetch(url, Object.assign({}, opciones, { headers }))
+        .then((r) => r.json().then((data) => ({ ok: r.ok, status: r.status, data })).catch(() => ({
+            ok: false,
+            status: r.status,
+            data: { exito: false, error: 'Respuesta inválida del servidor.' }
+        })));
+}
+
+// Helper reutilizable para confirmaciones estándar con botones unificados
+function swalConfirmar(opts) {
+    return Swal.fire({
+        title: opts.title || '¿Estás seguro?',
+        html: opts.html || undefined,
+        text: opts.text || undefined,
+        icon: opts.icon || 'question',
+        showCancelButton: true,
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
+        cancelButtonColor: COLOR_BTN_CANCELAR,
+        confirmButtonText: opts.confirmText || 'Confirmar',
+        cancelButtonText: opts.cancelText || 'Cancelar',
+        reverseButtons: true,
+        focusCancel: true
     });
 }
 

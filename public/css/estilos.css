@@ -1,68 +1,115 @@
 /* ==========================================================================
    SISTEMA DE ALERTAS DE STOCK TECNOFILM
-   Hoja de Estilos Principal (estilos.css)
-   Contiene: Variables globales, reset, componentes compartidos, botones,
-   formularios, modales, modo oscuro y utilidades transversales.
+   Hoja de Estilos Principal Unificada (estilos.css)
+   - Encabezado negro corporativo (#111318) y cuerpo blanco limpio
+   - Botones de acción unificados en un solo color profesional
+   - Modo oscuro nativo con variables CSS (sin filter: invert)
    ========================================================================== */
 
-/* ========================================================================== 
-   1. VARIABLES GLOBALES
+/* ==========================================================================
+   1. VARIABLES GLOBALES (MODO CLARO POR DEFECTO)
    ========================================================================== */
 
 :root {
-    /* Paleta corporativa / ERP */
-    --color-fondo: #f8fafc;
+    --color-fondo: #f4f5f7;
     --color-tarjeta: #ffffff;
     --color-texto: #0f172a;
     --color-texto-secundario: #334155;
-    --color-texto-muted: #5c6067;
+    --color-texto-muted: #64748b;
     --color-placeholder: #94a3b8;
     --color-borde: #e2e8f0;
     --color-borde-campo: #cbd5e1;
 
-    /* Color primario: azul ejecutivo */
-    --color-primario: #2563eb;
-    --color-primario-hover: #1d4ed8;
+    /* Color único corporativo para botones principales */
+    --color-primario: #111318;
+    --color-primario-hover: #272c36;
+    --color-primario-texto: #ffffff;
 
-    /* Color secundario: gris neutro */
+    /* Botones secundarios */
+    --color-btn-sec-fondo: #ffffff;
+    --color-btn-sec-texto: #111318;
+    --color-btn-sec-borde: #cbd5e1;
+    --color-btn-sec-hover: #f1f5f9;
+
+    /* Neutros y superficies */
     --color-secundario: #64748b;
     --color-secundario-hover: #475569;
     --color-secundario-fondo: #f1f5f9;
 
-    /* Acciones de tabla: editar */
-    --color-editar-fondo: #fef3c7;
-    --color-editar-texto: #b45309;
-    --color-editar-borde: #fde68a;
-    --color-editar-hover: #fde68a;
+    /* Encabezado y cabeceras de tabla (siempre negro elegante) */
+    --color-header-bg: #111318;
+    --color-header-borde: #1f242e;
+    --color-header-texto: #ffffff;
+    --color-header-muted: #94a3b8;
+    --color-th-bg: #111318;
+    --color-th-texto: #f8fafc;
 
-    /* Acciones de tabla: eliminar / peligro */
+    /* Estados semánticos (solo para badges y alertas) */
+    --color-exito-fondo: #dcfce7;
+    --color-exito-texto: #15803d;
+    --color-exito-borde: #bbf7d0;
+
     --color-peligro-fondo: #fee2e2;
     --color-peligro-texto: #b91c1c;
     --color-peligro-borde: #fecaca;
-    --color-peligro-hover: #fecaca;
-
-    /* Acciones de tabla: reactivar / éxito */
-    --color-exito-fondo: #d1fae5;
-    --color-exito-texto: #047857;
-    --color-exito-borde: #a7f3d0;
-    --color-exito-hover: #a7f3d0;
-
-    /* Botón ejecutar alertas manuales */
-    --color-ejecutar: #059669;
-    --color-ejecutar-hover: #047857;
-    --color-ejecutar-active: #065f46;
 
     /* Geometría y sombras */
     --radio-tarjeta: 10px;
-    --radio-control: 8px;
+    --radio-control: 7px;
     --radio-btn: 7px;
-    --sombra-tarjeta: 0 4px 6px -1px rgba(0, 0, 0, 0.05),
-                      0 2px 4px -2px rgba(0, 0, 0, 0.03);
-    --sombra-formulario: 0 10px 15px -3px rgba(0, 0, 0, 0.05),
-                         0 4px 6px -4px rgba(0, 0, 0, 0.02);
+    --sombra-tarjeta: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --sombra-formulario: 0 6px 16px rgba(15, 23, 42, 0.06);
+    --ring-foco: rgba(17, 19, 24, 0.12);
 }
 
-/* ========================================================================== 
+/* ==========================================================================
+   1B. VARIABLES MODO OSCURO NATIVO (html.dark-mode)
+   ========================================================================== */
+
+html.dark-mode {
+    --color-fondo: #0d1117;
+    --color-tarjeta: #161b22;
+    --color-texto: #f1f5f9;
+    --color-texto-secundario: #cbd5e1;
+    --color-texto-muted: #94a3b8;
+    --color-placeholder: #64748b;
+    --color-borde: #2a313c;
+    --color-borde-campo: #374151;
+
+    --color-primario: #f8fafc;
+    --color-primario-hover: #e2e8f0;
+    --color-primario-texto: #0f172a;
+
+    --color-btn-sec-fondo: #21262d;
+    --color-btn-sec-texto: #f1f5f9;
+    --color-btn-sec-borde: #374151;
+    --color-btn-sec-hover: #2d333b;
+
+    --color-secundario: #94a3b8;
+    --color-secundario-hover: #cbd5e1;
+    --color-secundario-fondo: #21262d;
+
+    --color-header-bg: #090b10;
+    --color-header-borde: #262c36;
+    --color-header-texto: #ffffff;
+    --color-header-muted: #94a3b8;
+    --color-th-bg: #090b10;
+    --color-th-texto: #f8fafc;
+
+    --color-exito-fondo: rgba(34, 197, 94, 0.16);
+    --color-exito-texto: #4ade80;
+    --color-exito-borde: rgba(34, 197, 94, 0.35);
+
+    --color-peligro-fondo: rgba(239, 68, 68, 0.16);
+    --color-peligro-texto: #f87171;
+    --color-peligro-borde: rgba(239, 68, 68, 0.35);
+
+    --sombra-tarjeta: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --sombra-formulario: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --ring-foco: rgba(248, 250, 252, 0.16);
+}
+
+/* ==========================================================================
    2. RESET Y ESTILOS BASE
    ========================================================================== */
 
@@ -81,51 +128,52 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* ========================================================================== 
-   3. CONTENEDORES Y ESTRUCTURA GENERAL
+/* ==========================================================================
+   3. CONTENEDORES Y ENCABEZADO NEGRO CORPORATIVO
    ========================================================================== */
 
 .contenedor {
     width: 95%;
-    max-width: 1250px;
-    margin: 40px auto;
+    max-width: 1280px;
+    margin: 28px auto 40px;
 }
 
 .contenedor-formulario {
     max-width: 760px;
-    margin: 40px auto;
+    margin: 28px auto 40px;
 }
 
-/* Encabezado principal */
 .encabezado {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 20px;
-    margin-bottom: 24px;
+    margin-bottom: 22px;
     flex-wrap: wrap;
+    color: black;
+    border-radius: var(--radio-tarjeta);
+    padding: 18px 24px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
 .encabezado-info {
     flex: 1;
-    min-width: 260px;
+    min-width: 240px;
 }
 
 .encabezado h1 {
-    font-size: 26px;
+    font-size: 21px;
     font-weight: 700;
-    color: var(--color-texto);
-    letter-spacing: -0.5px;
+    color: black;
+    letter-spacing: 0.2px;
     line-height: 1.25;
     margin: 0;
 }
 
 .encabezado p {
-    font-size: 14.5px;
-    color: var(--color-texto-muted);
-    margin-top: 4px;
-    font-weight: 400;
-    margin-bottom: 0;
+    font-size: 13.5px;
+    color: var(--color-header-muted);
+    margin: 4px 0 0 0;
 }
 
 .encabezado-derecha {
@@ -139,34 +187,76 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .encabezado-acciones {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
     justify-content: flex-end;
 }
 
+.encabezado-base-datos,
+.usuario-sesion-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-size: 12px;
+    font-weight: 600;
+    color: #000000;
+    white-space: nowrap;
+}
+
+.encabezado-base-datos span,
+.usuario-sesion-pill span {
+    color: #000000;
+    font-weight: 500;
+}
+
+.usuario-sesion-pill strong,
+.usuario-sesion-nombre {
+    color: #ffffff;
+}
+
+.encabezado .btn-logout {
+    background-color: black;
+    color: #ffffff;
+}
+
+.encabezado .btn-logout:hover {
+    background-color: #3a3a3a;
+}
+
+.btn.btn-logout {
+    padding: 6px 11px;
+    font-size: 12.5px;
+}
+
+/* Botón modo claro / oscuro */
 .btn-toggle-dark {
     display: grid;
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 50%;
-    color: var(--color-texto-secundario);
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #000000;
     text-decoration: none;
     line-height: 1;
-    transition: transform 0.15s ease,
-                color 0.15s ease,
-                background-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .btn-toggle-dark:hover {
-    transform: scale(1.1);
-    color: var(--color-texto);
-    background-color: var(--color-secundario-fondo);
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #313131;
 }
 
 .btn-toggle-dark .icono-tema-sol {
@@ -187,7 +277,7 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     padding: 0;
 }
 
-/* ========================================================================== 
+/* ==========================================================================
    4. FORMULARIOS ADMINISTRATIVOS
    ========================================================================== */
 
@@ -196,67 +286,67 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     max-width: 760px;
     margin: 0 auto;
     background: var(--color-tarjeta);
-    padding: 38px 42px;
+    padding: 34px 38px;
     border-radius: var(--radio-tarjeta);
     border: 1px solid var(--color-borde);
     box-shadow: var(--sombra-formulario);
 }
 
-/* Distribución de campos */
 .campo {
     display: flex;
     flex-direction: column;
-    margin-bottom: 24px;
+    margin-bottom: 22px;
 }
 
 .campo label {
     display: block;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--color-texto);
-    margin-bottom: 8px;
-    letter-spacing: -0.1px;
+    margin-bottom: 7px;
 }
 
-/* Inputs y selectores */
 .campo input,
 .campo select {
     width: 100%;
-    height: 48px;
-    min-height: 48px;
-    padding: 0 16px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px;
     border: 1.5px solid var(--color-borde-campo);
     border-radius: var(--radio-control);
-    font-size: 16px;
+    font-size: 15px;
     font-family: inherit;
     color: var(--color-texto);
     background-color: var(--color-tarjeta);
     outline: none;
-    transition: border-color 0.15s ease-in-out,
-                box-shadow 0.15s ease-in-out;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .campo input::placeholder {
     color: var(--color-placeholder);
-    font-size: 15px;
 }
 
 .campo input:focus,
 .campo select:focus {
     border-color: var(--color-primario);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    box-shadow: 0 0 0 3px var(--ring-foco);
 }
 
-/* Campos de solo lectura */
-.campo input[readonly] {
+.campo input[readonly],
+.campo input:disabled {
     background-color: var(--color-fondo);
-    color: var(--color-secundario);
+    color: var(--color-texto-muted);
     cursor: not-allowed;
-    border: 1.5px solid var(--color-borde);
-    font-weight: 500;
+    border-color: var(--color-borde);
 }
 
-/* Campo integrado con botón de búsqueda de catálogo */
+.campo-ayuda-grupo {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--color-texto-muted);
+}
+
 .campo-con-boton {
     display: flex;
     gap: 8px;
@@ -271,30 +361,9 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     height: 44px;
     padding: 0 14px;
     font-size: 13px;
-    font-weight: 600;
     white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: 1.5px solid var(--color-borde-campo);
-    background-color: var(--color-secundario-fondo);
-    color: var(--color-texto);
-    border-radius: var(--radio-control);
-    cursor: pointer;
-    transition: all 0.15s ease-in-out;
 }
 
-.btn-catalogo:hover {
-    background-color: var(--color-borde);
-    border-color: var(--color-secundario);
-    color: var(--color-texto);
-}
-
-.fila-catalogo-modal:hover {
-    background-color: var(--color-fondo);
-}
-
-/* Campo con sufijo de unidad de medida */
 .campo-con-sufijo {
     position: relative;
     display: flex;
@@ -310,17 +379,16 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     right: 12px;
     font-weight: 700;
     font-size: 12px;
-    color: var(--color-secundario);
+    color: var(--color-texto-muted);
     pointer-events: none;
 }
 
-/* Información y estado de búsqueda en tiempo real del artículo */
 .info-articulo {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
     min-height: 24px;
     font-size: 13px;
 }
@@ -330,15 +398,14 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: 4px;
     padding: 6px 12px;
-    background-color: var(--color-secundario-fondo);
-    border: 1px solid var(--color-borde-campo);
+    background-color: var(--color-fondo);
+    border: 1px solid var(--color-borde);
     border-radius: var(--radio-control);
 }
 
 .articulo-nombre-destacado {
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 700;
     color: var(--color-texto);
 }
@@ -347,17 +414,17 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 500;
-    padding: 3px 10px;
+    padding: 3px 8px;
     border-radius: 5px;
+    color: var(--color-texto);
 }
 
 .articulo-stock-tag strong {
     font-weight: 700;
 }
 
-/* Clasificación del artículo en formulario */
 .texto-clasificacion {
     display: inline-block;
     font-size: 13px;
@@ -366,145 +433,142 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     line-height: 1.35;
 }
 
-/* Barra de acciones de formulario */
 .acciones {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin-top: 32px;
-    padding-top: 10px;
-    border-top: 1px solid var(--color-secundario-fondo);
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-borde);
 }
 
 .acciones .btn {
-    height: 48px;
-    padding: 0 28px;
-    font-size: 15px;
-    font-weight: 600;
-    border-radius: var(--radio-control);
+    height: 44px;
+    padding: 0 24px;
+    font-size: 14.5px;
 }
 
-/* ========================================================================== 
-   5. BOTONES REUTILIZABLES
+/* ==========================================================================
+   5. BOTONES UNIFICADOS (UN SOLO COLOR PRIMARIO CORPORATIVO)
    ========================================================================== */
 
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 10px 18px;
-    font-size: 14px;
+    gap: 7px;
+    padding: 9px 16px;
+    font-size: 13.5px;
     font-weight: 600;
     border-radius: var(--radio-btn);
-    border: none;
+    border: 1px solid transparent;
     text-decoration: none;
     cursor: pointer;
-    transition: all 0.15s ease-in-out;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     line-height: 1;
     font-family: inherit;
+    white-space: nowrap;
 }
 
 .btn:disabled,
 .btn[disabled] {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
     pointer-events: none;
-    box-shadow: none;
 }
 
-/* Botón primario */
-.btn-primario {
+/* Todos los botones de acción principal comparten el mismo color sólido */
+
+.btn-elegir-art {
     background-color: var(--color-primario);
-    color: #ffffff;
+    border-color: var(--color-primario);
+    color: var(--color-primario-texto);
+}
+
+.btn-primario {
+    background-color: #006eff;
+    color: rgb(255, 255, 255);
 }
 
 .btn-primario:hover {
-    background-color: var(--color-primario-hover);
+    background-color: rgb(0, 96, 223);
 }
 
-/* Botón secundario: volver / cancelar */
 .btn-secundario {
-    background-color: var(--color-secundario-fondo);
-    color: var(--color-texto-secundario);
-    border: 1.5px solid var(--color-borde-campo);
+    background-color: rgb(0, 0, 0);
+    color: rgb(255, 255, 255);
+    border: 2px solid #000000;
 }
 
 .btn-secundario:hover {
-    background-color: var(--color-borde);
-    color: var(--color-texto);
+    background-color: #3a3a3a;
 }
 
-/* Botón editar */
-.btn-editar {
-    background-color: var(--color-editar-fondo);
-    color: var(--color-editar-texto);
-    border: 1px solid var(--color-editar-borde);
-}
-
-.btn-editar:hover {
-    background-color: var(--color-editar-hover);
-    color: #78350f;
-}
-
-/* Botón eliminar */
-.btn-eliminar {
-    background-color: var(--color-peligro-fondo);
-    color: var(--color-peligro-texto);
-    border: 1px solid var(--color-peligro-borde);
-}
-
-.btn-eliminar:hover {
-    background-color: var(--color-peligro-hover);
-    color: #7f1d1d;
-}
-
-/* Botón reactivar */
-.btn-reactivar {
-    background-color: var(--color-exito-fondo);
-    color: var(--color-exito-texto);
-    border: 1px solid var(--color-exito-borde);
-}
-
-.btn-reactivar:hover {
-    background-color: var(--color-exito-hover);
-    color: #064e3b;
-}
-
-/* Botón para ejecutar alertas manualmente */
 .btn-ejecutar {
-    background-color: var(--color-ejecutar);
-    color: #ffffff;
-    border: 1px solid var(--color-ejecutar-hover);
+    background-color: #006eff;
+    color: rgb(255, 255, 255);
 }
 
 .btn-ejecutar:hover {
-    background-color: var(--color-ejecutar-hover);
-    color: #ffffff;
+    background-color: rgb(0, 96, 223);
 }
 
-.btn-ejecutar:active {
-    background-color: var(--color-ejecutar-active);
+.btn-elegir-art:hover {
+    background-color: var(--color-primario-hover);
+    border-color: var(--color-primario-hover);
+    color: var(--color-primario-texto);
 }
 
-/* Botón cerrar sesión (anula estilos base mediante mayor especificidad) */
-.btn.btn-logout {
-    padding: 4px 9px;
-    font-weight: 600;
-    color: var(--color-peligro-texto);
-    border: 1px solid var(--color-peligro-borde);
-    background-color: transparent;
-    border-radius: var(--radio-btn);
-    white-space: nowrap;
-    transition: background-color 0.15s ease, color 0.15s ease;
+.btn-grupo-header {
+    background-color: #006eff;
+    color: rgb(255, 255, 255);
 }
 
-.btn.btn-logout:hover {
-    background-color: var(--color-peligro-fondo);
-    color: var(--color-peligro-texto);
+.btn-grupo-header:hover {
+    background-color: rgb(0, 96, 223);
 }
 
-/* ========================================================================== 
+.btn-excel {
+    background-color: #259256;
+    color: white;
+}
+
+.btn-excel:hover {
+    background-color: #1d7544;
+    color: white;
+}
+
+/* Todos los botones secundarios y de tabla comparten el mismo estilo sobrio */
+.btn-editar,
+.btn-eliminar,
+.btn-reactivar,
+.btn-catalogo,
+.btn-grp-catalogo {
+    background-color: var(--color-btn-sec-fondo);
+    border-color: var(--color-btn-sec-borde);
+    color: var(--color-btn-sec-texto);
+}
+
+.btn-editar:hover,
+.btn-eliminar:hover,
+.btn-reactivar:hover,
+.btn-catalogo:hover,
+.btn-grp-catalogo:hover {
+    background-color: var(--color-btn-sec-hover);
+    border-color: var(--color-secundario);
+    color: var(--color-texto);
+}
+
+.btn-desglose {
+    background-color: #006eff;
+    color: white;
+}
+
+.btn-desglose:hover {
+    background-color: rgb(0, 96, 223);
+}
+
+/* ==========================================================================
    6. BADGES Y ETIQUETAS DE ESTADO
    ========================================================================== */
 
@@ -512,32 +576,30 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 3px 8px;
+    padding: 3px 9px;
     border-radius: 9999px;
     font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
-    letter-spacing: 0.1px;
-    text-align: center;
     white-space: nowrap;
 }
 
 .badge-activo {
-    background-color: #dcfce7;
-    color: #15803d;
-    border: 1px solid #bbf7d0;
+    background-color: var(--color-exito-fondo);
+    color: var(--color-exito-texto);
+    border: 1px solid var(--color-exito-borde);
 }
 
 .badge-inactivo,
 .badge-sin-datos {
     background-color: var(--color-secundario-fondo);
-    color: var(--color-secundario);
-    border: 1px solid var(--color-borde-campo);
+    color: var(--color-texto-muted);
+    border: 1px solid var(--color-borde);
 }
 
 .badge-alerta {
     background-color: var(--color-peligro-fondo);
-    color: #991b1b;
+    color: var(--color-peligro-texto);
     border: 1px solid var(--color-peligro-borde);
 }
 
@@ -553,35 +615,33 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     color: var(--color-peligro-texto);
 }
 
-/* ========================================================================== 
-   7. ALERTAS Y NOTIFICACIONES
+/* ==========================================================================
+   7. ALERTAS Y SWEETALERT2
    ========================================================================== */
 
 .alerta {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 16px 20px;
+    padding: 14px 18px;
     border-radius: var(--radio-tarjeta);
-    margin-bottom: 24px;
-    font-size: 15px;
+    margin-bottom: 20px;
+    font-size: 14.5px;
     font-weight: 500;
 }
 
 .alerta-error {
-    background-color: #fef2f2;
-    color: #991b1b;
+    background-color: var(--color-peligro-fondo);
+    color: var(--color-peligro-texto);
     border: 1px solid var(--color-peligro-borde);
 }
 
-/* ========================================================================== 
-   8. PERSONALIZACIÓN DE SWEETALERT2
-   ========================================================================== */
-
 .swal2-popup {
     font-family: inherit !important;
-    border-radius: 14px !important;
-    padding: 26px 28px !important;
+    border-radius: 12px !important;
+    padding: 24px 26px !important;
+    background-color: var(--color-tarjeta) !important;
+    color: var(--color-texto) !important;
     border: 1px solid var(--color-borde) !important;
 }
 
@@ -591,84 +651,53 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 }
 
 .swal2-title {
-    font-size: 20px !important;
+    font-size: 19px !important;
     font-weight: 700 !important;
     color: var(--color-texto) !important;
     margin-bottom: 8px !important;
 }
 
 .swal2-html-container {
-    font-size: 15px !important;
-    color: var(--color-texto-muted) !important;
-    line-height: 1.55 !important;
-    margin: 12px 0 !important;
+    font-size: 14.5px !important;
+    color: var(--color-texto-secundario) !important;
+    line-height: 1.5 !important;
+    margin: 10px 0 !important;
 }
 
 .swal2-actions {
-    gap: 12px !important;
-    margin-top: 22px !important;
+    gap: 10px !important;
+    margin-top: 20px !important;
 }
 
 .swal2-styled {
     border-radius: var(--radio-btn) !important;
     font-weight: 600 !important;
-    font-size: 14px !important;
-    padding: 10px 22px !important;
-    transition: background-color 0.15s ease-in-out,
-                opacity 0.15s ease-in-out !important;
+    font-size: 13.5px !important;
+    padding: 9px 20px !important;
+}
+
+.swal2-styled.swal2-confirm {
+    background-color: var(--color-primario) !important;
+    color: var(--color-primario-texto) !important;
+}
+
+.swal2-styled.swal2-confirm:hover {
+    background-color: var(--color-primario-hover) !important;
 }
 
 .swal2-timer-progress-bar {
-    background: rgba(37, 99, 235, 0.45) !important;
+    background: var(--color-primario) !important;
+    opacity: 0.4;
 }
 
-/* ========================================================================== 
-   9. USUARIO Y SESIÓN
+/* ==========================================================================
+   8. MODAL DE CATÁLOGO Y DESGLOSE DE ARTÍCULOS
    ========================================================================== */
 
-.encabezado-base-datos {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-texto-secundario);
-    white-space: nowrap;
-}
-
-.encabezado-base-datos span {
-    font-weight: 600;
-    color: var(--color-texto-muted);
-}
-
-.usuario-sesion-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: var(--radio-btn);
-    font-size: 12px;
-    color: var(--color-texto);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-/* ========================================================================== 
-   9B. MODAL DE CATÁLOGO Y UTILIDADES DE FORMULARIO / ALERTAS
-   ========================================================================== */
-
-.texto-buscando {
-    color: var(--color-secundario);
-    font-size: 13px;
-}
-
+.texto-buscando,
 .swal-articulo-subtitulo {
-    display: inline-block;
-    margin-top: 4px;
-    color: var(--color-secundario);
+    color: var(--color-texto-muted);
     font-size: 13px;
-    font-weight: 500;
 }
 
 .swal-articulo-alerta {
@@ -678,10 +707,12 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 .swal-articulo-destacado {
     color: var(--color-texto);
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 700;
 }
 
-.catalogo-modal {
+.catalogo-modal,
+.desglose-modal,
+.catalogo-desglose-vista {
     text-align: left;
     font-size: 13px;
 }
@@ -701,40 +732,28 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 
 .swal2-popup .catalogo-buscador {
     flex: 1;
-    min-width: 240px;
+    min-width: 220px;
     margin: 0;
     font-size: 13.5px;
-    height: 40px;
+    height: 38px;
+    background-color: var(--color-tarjeta);
+    color: var(--color-texto);
+    border: 1.5px solid var(--color-borde-campo);
+    border-radius: var(--radio-control);
+    padding: 0 12px;
     box-sizing: border-box;
 }
 
 .btn.catalogo-btn-solo-stock {
-    height: 40px;
-    padding: 0 14px;
+    height: 38px;
+    padding: 0 13px;
     font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    border: 1.5px solid var(--color-borde-campo);
-    background-color: var(--color-tarjeta);
-    color: var(--color-texto-secundario);
-}
-
-.btn.catalogo-btn-solo-stock:hover {
-    background-color: var(--color-secundario-fondo);
-    border-color: var(--color-secundario);
-    color: var(--color-texto);
 }
 
 .btn.catalogo-btn-solo-stock.activo {
-    background-color: var(--color-ejecutar);
-    border-color: var(--color-ejecutar);
-    color: #ffffff;
-}
-
-.btn.catalogo-btn-solo-stock.activo:hover {
-    background-color: var(--color-ejecutar-hover);
-    border-color: var(--color-ejecutar-hover);
-    color: #ffffff;
+    background-color: var(--color-primario);
+    border-color: var(--color-primario);
+    color: var(--color-primario-texto);
 }
 
 .catalogo-orden {
@@ -747,11 +766,10 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     font-weight: 600;
     font-size: 12px;
     color: var(--color-texto-muted);
-    white-space: nowrap;
 }
 
 .catalogo-orden-select {
-    height: 40px;
+    height: 38px;
     padding: 0 10px;
     border: 1.5px solid var(--color-borde-campo);
     border-radius: var(--radio-control);
@@ -765,7 +783,7 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 .catalogo-lista {
     max-height: 400px;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: auto;
     border: 1px solid var(--color-borde);
     border-radius: 8px;
     background: var(--color-tarjeta);
@@ -777,14 +795,9 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     pointer-events: none;
 }
 
-.catalogo-cargando {
-    padding: 30px;
-    text-align: center;
-    color: var(--color-texto-muted);
-}
-
+.catalogo-cargando,
 .catalogo-vacio {
-    padding: 36px 16px;
+    padding: 32px 16px;
     text-align: center;
     color: var(--color-texto-muted);
     font-size: 13px;
@@ -799,50 +812,31 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 
 .catalogo-tabla {
     width: 100%;
-    table-layout: fixed;
+    table-layout: auto;
     border-collapse: collapse;
     font-size: 12.5px;
     text-align: left;
-    border-spacing: 0;
 }
 
-.catalogo-tabla thead tr {
-background: #1f2229;
-    color: #f8fafc;
-    font-size: 14px;
+.catalogo-tabla thead th {
+    background: var(--color-th-bg);
+    color: var(--color-th-texto);
+    font-size: 11.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.3px;
-    padding: 10px 8px;
+    padding: 9px 10px;
     position: sticky;
     top: 0;
     z-index: 10;
-    border-right: 1px solid rgba(255, 255, 255, 0.15);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    white-space: nowrap;
-    border-spacing: 0;
-    text-align: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.catalogo-tabla th {
-    padding: 8px 6px;
-    font-size: 11px;
-    text-transform: uppercase;
-}
-
-.catalogo-th-codigo {
-    width: 95px;
-}
-
-.catalogo-th-clasificacion {
-    width: 230px;
-}
-
-.catalogo-th-stock {
-    width: 125px;
-    text-align: right;
-    user-select: none;
-}
+.catalogo-th-codigo { width: 95px; }
+.catalogo-th-clasificacion { width: 220px; }
+.catalogo-th-stock { width: 125px; text-align: right; user-select: none; }
+.catalogo-th-accion { width: 95px; text-align: center; }
+.catalogo-th-articulos { width: 155px; text-align: center; }
 
 .catalogo-th-stock-wrap {
     display: inline-flex;
@@ -859,36 +853,31 @@ background: #1f2229;
     color: inherit;
 }
 
-.catalogo-th-accion {
-    width: 95px;
-    text-align: center;
-}
-
 .fila-catalogo-modal {
     border-bottom: 1px solid var(--color-borde);
 }
 
+.fila-catalogo-modal:hover {
+    background-color: var(--color-fondo);
+}
+
 .catalogo-celda-codigo {
-    padding: 8px 6px;
+    padding: 8px 10px;
     font-weight: 700;
-    font-family: monospace;
-    font-size: 12.5px;
-    word-break: break-all;
+    font-family: Consolas, monospace;
+    color: var(--color-texto);
 }
 
 .catalogo-celda-nombre {
-    padding: 8px 6px;
-    line-height: 1.3;
-    font-size: 12.5px;
+    padding: 8px 10px;
     font-weight: 600;
     color: var(--color-texto);
     word-break: break-word;
 }
 
 .catalogo-celda-clasificacion {
-    padding: 6px;
+    padding: 6px 10px;
     font-size: 12px;
-    line-height: 1.35;
     color: var(--color-texto-secundario);
 }
 
@@ -904,9 +893,9 @@ background: #1f2229;
 }
 
 .catalogo-meta-clave {
-    color: var(--color-secundario);
+    color: var(--color-texto-muted);
     font-weight: 600;
-    min-width: 68px;
+    min-width: 66px;
     font-size: 11px;
 }
 
@@ -917,64 +906,28 @@ background: #1f2229;
 }
 
 .catalogo-celda-stock {
-    padding: 8px 6px;
+    padding: 8px 10px;
     text-align: right;
     white-space: nowrap;
 }
 
-.catalogo-celda-stock .articulo-stock-tag {
-    font-size: 11.5px;
-    padding: 2px 6px;
-}
-
-.catalogo-celda-accion {
-    padding: 8px 6px;
+.catalogo-celda-accion,
+.catalogo-celda-articulos {
+    padding: 8px 10px;
     text-align: center;
     white-space: nowrap;
 }
 
 .btn.btn-elegir-art {
-    padding: 2px 10px;
-    font-size: 11.5px;
-    height: 26px;
-    line-height: 22px;
-    font-weight: 600;
-}
-
-.catalogo-th-articulos {
-    width: 165px;
-    text-align: center;
-}
-
-.catalogo-celda-articulos {
-    padding: 6px;
-    text-align: center;
-    white-space: nowrap;
+    padding: 0 11px;
+    font-size: 12px;
+    height: 28px;
 }
 
 .btn.btn-desglose {
     padding: 0 10px;
     height: 28px;
-    line-height: 26px;
     font-size: 12px;
-    font-weight: 600;
-    border-radius: 6px;
-    background-color: #eff6ff;
-    border: 1px solid #bfdbfe;
-    white-space: nowrap;
-}
-
-.btn.btn-desglose:hover {
-    background-color: #dbeafe;
-    border-color: #93c5fd;
-    color: #414141;
-}
-
-/* Modal y vista de desglose de artículos por categoría */
-.desglose-modal,
-.catalogo-desglose-vista {
-    text-align: left;
-    font-size: 13px;
 }
 
 .catalogo-desglose-barra-top {
@@ -991,25 +944,18 @@ background: #1f2229;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    min-width: 0;
 }
 
 .catalogo-desglose-titulo {
     font-size: 14px;
     font-weight: 700;
     color: var(--color-texto);
-    word-break: break-word;
 }
 
 .btn.btn-desglose-volver {
     height: 32px;
-    line-height: 30px;
     padding: 0 12px;
     font-size: 12.5px;
-}
-
-.desglose-tabla {
-    table-layout: auto;
 }
 
 .desglose-tabla th.desglose-col-num,
@@ -1025,19 +971,15 @@ background: #1f2229;
     vertical-align: bottom;
     line-height: 1.2;
     min-width: 115px;
-    max-width: 155px;
 }
 
-.desglose-th-alm-nombre {
-    display: block;
-}
-
+.desglose-th-alm-nombre { display: block; }
 .desglose-th-alm-cod {
     display: block;
     margin-top: 2px;
     font-size: 10px;
-    font-weight: 600;
-    color: var(--color-texto-muted);
+    font-weight: 500;
+    opacity: 0.75;
 }
 
 .desglose-tabla td.desglose-col-total {
@@ -1047,20 +989,20 @@ background: #1f2229;
 
 .desglose-tabla td.desglose-valor-cero {
     color: var(--color-texto-muted);
-    opacity: 0.75;
+    opacity: 0.7;
 }
 
 .desglose-tabla tfoot tr.desglose-footer-total td {
-    background-color: var(--color-secundario-fondo);
-    border-top: 2px solid var(--color-borde-campo);
+    background-color: var(--color-fondo);
+    border-top: 2px solid var(--color-borde);
     font-weight: 700;
     font-size: 12.5px;
     color: var(--color-texto);
     padding: 9px 10px;
 }
 
-/* ========================================================================== 
-   10. PAGINACIÓN COMPARTIDA (INDEX Y MODALS)
+/* ==========================================================================
+   9. PAGINACIÓN COMPARTIDA
    ========================================================================== */
 
 .paginacion-contenedor {
@@ -1081,7 +1023,6 @@ background: #1f2229;
     max-width: 100%;
     margin: 12px 0 0;
     padding: 10px 12px;
-    border-radius: 8px;
 }
 
 .paginacion-info {
@@ -1091,10 +1032,6 @@ background: #1f2229;
     flex-wrap: wrap;
     font-size: 13px;
     color: var(--color-texto-muted);
-}
-
-.paginacion-sufijo {
-    font-weight: 900;
 }
 
 .paginacion-tamano {
@@ -1141,13 +1078,11 @@ background: #1f2229;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 0.15s ease,
-                border-color 0.15s ease,
-                color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .paginacion-btn:hover:not(.deshabilitado):not(.activo):not(:disabled) {
-    background-color: var(--color-secundario-fondo);
+    background-color: var(--color-btn-sec-hover);
     border-color: var(--color-secundario);
     color: var(--color-texto);
 }
@@ -1155,7 +1090,7 @@ background: #1f2229;
 .paginacion-btn.activo {
     background-color: var(--color-primario);
     border-color: var(--color-primario);
-    color: #ffffff;
+    color: var(--color-primario-texto);
     cursor: default;
 }
 
@@ -1170,11 +1105,10 @@ background: #1f2229;
     padding: 0 4px;
     color: var(--color-texto-muted);
     font-weight: 600;
-    user-select: none;
 }
 
-/* ========================================================================== 
-   11. PANTALLA DE ERROR DE AUTORIZACIÓN (403)
+/* ==========================================================================
+   10. PANTALLA DE ERROR DE AUTORIZACIÓN (403)
    ========================================================================== */
 
 .error-autorizacion-body {
@@ -1197,16 +1131,12 @@ background: #1f2229;
     border: 1px solid var(--color-borde);
 }
 
-.error-autorizacion-icono {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+.error-autorizacion-icono,
+.error-autorizacion-titulo {
     color: var(--color-peligro-texto);
-    margin-bottom: 16px;
 }
 
 .error-autorizacion-titulo {
-    color: var(--color-peligro-texto);
     font-size: 22px;
     margin: 0 0 12px 0;
 }
@@ -1215,7 +1145,7 @@ background: #1f2229;
     color: var(--color-texto-secundario);
     font-size: 15px;
     line-height: 1.6;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 
 .error-autorizacion-acciones {
@@ -1224,56 +1154,27 @@ background: #1f2229;
     justify-content: center;
 }
 
-/* ========================================================================== 
-   11. MODO OSCURO
-   ========================================================================== */
-
-/* 1. Cuando el documento tenga la clase 'dark-mode', se invierte toda la página */
-html.dark-mode {
-    filter: invert(1) hue-rotate(180deg);
-}
-
-/* 2. Revierte el filtro para imágenes normales y elementos multimedia (excepto iconos) */
-html.dark-mode img:not(.icono-invertible),
-html.dark-mode video,
-html.dark-mode th,
-
-html.dark-mode .no-invert {
-    filter: invert(1) hue-rotate(180deg);
-}
-
-html.dark-mode .catalogo-tabla th  {
-    filter: none;
-}
-
-/* 3. El ícono con .icono-invertible se invierte junto con la página para verse blanco */
-html.dark-mode img.icono-invertible,
-html.dark-mode .icono-invertible {
-    filter: none !important;
-}
-
-/* ========================================================================== 
-   12. DISEÑO ADAPTABLE / RESPONSIVE
+/* ==========================================================================
+   11. RESPONSIVE
    ========================================================================== */
 
 @media (max-width: 768px) {
     .contenedor,
     .contenedor-formulario {
         width: 95%;
-        margin: 20px auto;
+        margin: 16px auto 28px;
     }
 
-    /* Encabezado */
     .encabezado {
         flex-direction: column;
         align-items: stretch;
+        padding: 16px 18px;
         gap: 14px;
     }
 
     .encabezado-derecha {
         align-items: stretch;
         width: 100%;
-        gap: 12px;
     }
 
     .encabezado-usuario-barra {
@@ -1281,59 +1182,29 @@ html.dark-mode .icono-invertible {
         width: 100%;
     }
 
-    .encabezado h1 {
-        font-size: 22px;
-    }
-
     .encabezado-acciones {
         flex-direction: column;
         width: 100%;
-        gap: 10px;
     }
 
     .encabezado-acciones .btn,
     .encabezado-acciones form,
-    .encabezado-acciones form .btn,
-    .encabezado .btn {
+    .encabezado-acciones form .btn {
         width: 100%;
-        text-align: center;
-        justify-content: center;
     }
 
-    /* Formularios */
     .formulario {
-        padding: 24px 18px;
+        padding: 22px 18px;
     }
 
     .acciones {
         flex-direction: column;
-        width: 100%;
-    }
-
-    .acciones .btn {
-        width: 100%;
-    }
-
-    /* Catálogo modal y paginación */
-    .catalogo-desglose-barra-top {
-        flex-direction: column;
         align-items: stretch;
     }
 
-    .btn.catalogo-btn-solo-stock,
-    .catalogo-orden,
-    .catalogo-orden-select {
-        width: 100%;
-    }
-
+    .catalogo-desglose-barra-top,
     .paginacion-contenedor {
         flex-direction: column;
         align-items: stretch;
-        text-align: center;
-    }
-
-    .paginacion-info,
-    .paginacion-controles {
-        justify-content: center;
     }
 }
