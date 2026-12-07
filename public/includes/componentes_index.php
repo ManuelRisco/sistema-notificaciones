@@ -180,7 +180,7 @@ function renderFilasTablaConfiguracion(
     array $grupos = [],
     array $pendientesInfo = []
 ): void {
-    $colspanVacia = $esPorCategoria ? 10 : 11;
+    $colspanVacia = 10;
     $pendientesPorCategoria = is_array($pendientesInfo['por_categoria'] ?? null) ? $pendientesInfo['por_categoria'] : [];
     $pendientesPorGrupo = is_array($pendientesInfo['por_grupo'] ?? null) ? $pendientesInfo['por_grupo'] : [];
 
@@ -396,18 +396,20 @@ function renderFilasTablaConfiguracion(
                     )
                 ) . (!empty($registro['unidad_medida']) ? ' ' . h($registro['unidad_medida']) : '') ?>
             </td>
-            <td class="col-numerica">
-                <?php
-                $costoDolarFila = ($artEncontrado && isset($registro['costo_dolar']) && $registro['costo_dolar'] !== null)
-                    ? (float) $registro['costo_dolar']
-                    : null;
-                ?>
-                <?php if ($costoDolarFila !== null && $costoDolarFila > 0): ?>
-                    <strong><?= h(formatearCostoDolar($costoDolarFila)) ?></strong>
-                <?php else: ?>
-                    <span class="badge badge-sin-datos" title="Sin órdenes de compra en dólares (tmo 001)">—</span>
-                <?php endif; ?>
-            </td>
+            <?php if ($esPorCategoria): ?>
+                <td class="col-numerica">
+                    <?php
+                    $costoDolarFila = ($artEncontrado && isset($registro['costo_dolar']) && $registro['costo_dolar'] !== null)
+                        ? (float) $registro['costo_dolar']
+                        : null;
+                    ?>
+                    <?php if ($costoDolarFila !== null && $costoDolarFila > 0): ?>
+                        <strong><?= h(formatearCostoDolar($costoDolarFila)) ?></strong>
+                    <?php else: ?>
+                        <span class="badge badge-sin-datos" title="Sin órdenes de compra en dólares (tmo 001)">—</span>
+                    <?php endif; ?>
+                </td>
+            <?php endif; ?>
             <td>
                 <?php if (!$artEncontrado): ?>
                     <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">-</span>

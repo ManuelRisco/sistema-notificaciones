@@ -487,7 +487,9 @@ require __DIR__ . '/includes/layout_head.php';
                         <?php
                         renderThOrdenNumerico('Stock físico', 'menu-filtro-stock-fisico', $orden, 'stock_desc', 'stock_asc', 'urlConFiltros');
                         renderThOrdenNumerico('Stock mínimo', 'menu-filtro-stock-minimo', $orden, 'minimo_desc', 'minimo_asc', 'urlConFiltros');
-                        renderThOrdenNumerico('Prom. Costo', 'menu-filtro-costo-dolar', $orden, 'costo_desc', 'costo_asc', 'urlConFiltros');
+                        if ($esPorCategoria) {
+                            renderThOrdenNumerico('Prom. Costo', 'menu-filtro-costo-dolar', $orden, 'costo_desc', 'costo_asc', 'urlConFiltros');
+                        }
 
                         $opcionesFiltroStock = [
                             [

@@ -306,7 +306,9 @@ function leerFiltrosYOrdenListado(array $origen, bool $esPorCategoria, bool $fil
     $filtroFamilia = ($permitirArt && isset($origen['familia'])) ? trim((string) $origen['familia']) : '';
     $filtroTfa = ($permitirArt && isset($origen['tfa'])) ? trim((string) $origen['tfa']) : '';
 
-    $ordenesValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
+    $ordenesValidos = $permitirCat
+        ? ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc']
+        : ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc'];
     $orden = isset($origen['orden']) && in_array((string) $origen['orden'], $ordenesValidos, true)
         ? (string) $origen['orden']
         : '';

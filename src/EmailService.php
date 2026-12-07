@@ -633,6 +633,21 @@ class EmailService
             $bloqueDesgloseHtml = '';
         }
 
+        $bloqueCostoHtml = $esPorCategoria
+            ? "
+    <tr>
+        <td style='padding:0 14px 14px 14px;'>
+            <div style='font-size:13px;color:#666666;'>
+                Prom. Costo
+            </div>
+            <div style='font-size:14px;font-weight:bold;color:#1e293b;margin-top:3px;'>
+                {$costoDolarHtml}
+            </div>
+        </td>
+    </tr>"
+            : '';
+        $paddingReponer = $esPorCategoria ? '0 14px 10px 14px' : '0 14px 14px 14px';
+
         $html = "
 <table
     role='presentation'
@@ -714,7 +729,7 @@ class EmailService
     </tr>
 
     <tr>
-        <td style='padding:0 14px 10px 14px;'>
+        <td style='padding:{$paddingReponer};'>
             <div style='font-size:13px;color:#666666;'>
                 Stock a reponer
             </div>
@@ -729,17 +744,7 @@ class EmailService
             </div>
         </td>
     </tr>
-
-    <tr>
-        <td style='padding:0 14px 14px 14px;'>
-            <div style='font-size:13px;color:#666666;'>
-                Prom. Costo
-            </div>
-            <div style='font-size:14px;font-weight:bold;color:#1e293b;margin-top:3px;'>
-                {$costoDolarHtml}
-            </div>
-        </td>
-    </tr>
+{$bloqueCostoHtml}
 {$bloqueDesgloseHtml}
 </table>
 ";
@@ -801,8 +806,7 @@ class EmailService
                 . "Tipo familia: " . ($tfaNombre !== '' ? $tfaNombre : '-') . "\n"
                 . "Stock actual: {$stockFormato} {$unidad}\n"
                 . "Stock mínimo: {$minimoFormato} {$unidad}\n"
-                . "Stock a reponer: {$faltanteValorTexto}\n"
-                . "Prom. Costo: {$costoDolarTexto}\n";
+                . "Stock a reponer: {$faltanteValorTexto}\n";
         }
 
         return [

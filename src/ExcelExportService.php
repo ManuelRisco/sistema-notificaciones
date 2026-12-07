@@ -117,16 +117,15 @@ class ExcelExportService
                 'Stock físico',
                 'Stock mínimo',
                 'Unidad',
-                'Prom. Costo',
                 'Band. stock',
                 'Band. correo',
                 'Estado',
             ];
-            $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 16, 10 => 17, 11 => 20, 12 => 15];
-            $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 20, 10 => 24, 11 => 24, 12 => 18];
+            $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 17, 10 => 20, 11 => 15];
+            $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 24, 10 => 24, 11 => 18];
         }
 
-        $numColumnas = count($encabezados); // 10 (A..J) en categoría o 12 (A..L) en artículo
+        $numColumnas = count($encabezados); // 10 (A..J) en categoría o 11 (A..K) en artículo
         $anchos = $anchosMin;
 
         foreach ($encabezados as $idx => $tituloCol) {
@@ -313,14 +312,9 @@ class ExcelExportService
 
                     $celdas[] = $this->celdaNumero("G{$filaActual}", $stockMinimo, $stNum);
                     $celdas[] = $this->celdaTexto("H{$filaActual}", $unidad, $stCenter);
-                    if ($tieneCostoDolar) {
-                        $celdas[] = $this->celdaNumero("I{$filaActual}", $costoDolar, $stDec3);
-                    } else {
-                        $celdas[] = $this->celdaTexto("I{$filaActual}", '-', $stCenter);
-                    }
-                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandStock, $estiloBandStock);
-                    $celdas[] = $this->celdaTexto("K{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
-                    $celdas[] = $this->celdaTexto("L{$filaActual}", $textoEstado, $estiloEstado);
+                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoBandStock, $estiloBandStock);
+                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
+                    $celdas[] = $this->celdaTexto("K{$filaActual}", $textoEstado, $estiloEstado);
 
                     $valoresAncho = [
                         1 => $artCodigo,
@@ -331,10 +325,9 @@ class ExcelExportService
                         6 => $textoStockAncho,
                         7 => number_format($stockMinimo, 0, '.', ','),
                         8 => $unidad,
-                        9 => $textoCostoAncho,
-                        10 => $textoBandStock,
-                        11 => $textoBandCorreo,
-                        12 => $textoEstado,
+                        9 => $textoBandStock,
+                        10 => $textoBandCorreo,
+                        11 => $textoEstado,
                     ];
                 }
 
