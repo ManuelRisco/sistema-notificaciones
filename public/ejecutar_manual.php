@@ -18,36 +18,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 /**
- * Decodifica el JSON emitido por bin/procesar_alertas.php --json.
- */
-function decodificarResultadoProceso(string $salida): ?array
-{
-    $recortada = trim($salida);
-    if ($recortada === '') {
-        return null;
-    }
-
-    $decodificado = json_decode($recortada, true);
-    if (is_array($decodificado) && array_key_exists('exito', $decodificado)) {
-        return $decodificado;
-    }
-
-    // Si hubiera avisos previos en stdout/stderr, buscar la última línea JSON válida.
-    $lineas = array_reverse(explode("\n", $recortada));
-    foreach ($lineas as $linea) {
-        $linea = trim($linea);
-        if ($linea !== '' && str_starts_with($linea, '{')) {
-            $cand = json_decode($linea, true);
-            if (is_array($cand) && array_key_exists('exito', $cand)) {
-                return $cand;
-            }
-        }
-    }
-
-    return null;
-}
-
-/**
  * Construye el estado estructurado del envío de correo a partir del resultado del proceso.
  */
 function construirEstadoCorreo(array $datosProceso): array
@@ -88,30 +58,12 @@ try {
     validarTokenCsrf();
 
     // 2. Determinar alcance de ejecución:
-    // La ejecución manual desde la interfaz web procesa ÚNICAMENTE el almacén activo en el que se encuentra el usuario.
-    $almacenParam = null;
-    if (isset($_POST['almacen']) && trim((string)$_POST['almacen']) !== '') {
-        $almacenParam = trim((string)$_POST['almacen']);
-    }
-
-    if (!$esAdminGlobal) {
-        // Usuario normal: si intenta enviar otro almacén en el parámetro POST, rechazar
-        if ($almacenParam !== null && $almacenParam !== $almActivo) {
-            throw new RuntimeException('No tiene autorización para ejecutar el procesamiento de otro almacén.');
-        }
-        $almacenAProcesar = $almActivo;
-    } else {
-        // Perfil administrador: por defecto procesa el almacén activo donde está navegando;
-        // si se especificó otro almacén soportado, se procesa ese almacén individual.
-        if ($almacenParam !== null) {
-            if (!esAlmacenSoportado($almacenParam)) {
-                throw new RuntimeException('Almacén especificado no válido.');
-            }
-            $almacenAProcesar = $almacenParam;
-        } else {
-            $almacenAProcesar = $almActivo;
-        }
-    }
+    $almacenAProcesar = resolverAlmacenOperacionPost(
+        isset($_POST['almacen']) ? (string) $_POST['almacen'] : null,
+        $almActivo,
+        $esAdminGlobal,
+        'No tiene autorización para ejecutar el procesamiento de otro almacén.'
+    );
 
     // 3. Liberar de inmediato el archivo de sesión de PHP
     // Si un usuario abre dos pestañas o ventanas en el mismo navegador,
@@ -147,7 +99,7 @@ try {
     // 5. El registro en el log correspondiente (logs/<base_de_datos>/<almacen>/<YYYY-MM>/procesamiento_<YYYY-MM-DD>.log)
     // es gestionado automáticamente por bin/procesar_alertas.php según el almacén procesado.
 
-    $datosProceso = decodificarResultadoProceso($salida);
+    $datosProceso = decodificarSalidaProcesoAlertas($salida);
 
     // Detectar si el proceso se omitió porque ya había otro en curso
     $enCurso = ($datosProceso !== null && !empty($datosProceso['en_curso']))

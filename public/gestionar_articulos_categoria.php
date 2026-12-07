@@ -56,18 +56,7 @@ try {
 
         foreach ($pendientes as $art) {
             $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
-            $stockPorAlmFmt = [];
-            foreach ($almacenesConsulta as $codAlm) {
-                $valAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
-                $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
-                $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
-                $stockPorAlmFmt[$codAlm] = [
-                    'valor' => $valAlm,
-                    'formateado' => formatearStockCantidad($valAlm, $umeArt),
-                    'costo_dolar' => $costoAlmVal,
-                    'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
-                ];
-            }
+            $stockPorAlmFmt = formatearStockPorAlmacenJson($art, $almacenesConsulta, $umeArt, false);
 
             $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
             $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null

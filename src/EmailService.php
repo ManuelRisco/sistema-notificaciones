@@ -172,15 +172,7 @@ class EmailService
             throw new RuntimeException('No se especificó el almacén para el envío de alertas.');
         }
 
-        $listaDestinatarios = ($destinatarios === null || $destinatarios === '')
-            ? $this->obtenerDestinatariosPorAlmacen($almCodigo)
-            : $this->normalizarDestinatarios($destinatarios);
-
-        if (empty($listaDestinatarios)) {
-            throw new RuntimeException(
-                "No hay destinatarios configurados para el almacén {$almCodigo}."
-            );
-        }
+        $listaDestinatarios = $this->resolverDestinatariosParaEnvio($almCodigo, $destinatarios);
 
         $mensaje = $this->construirMensajeAlertas($almCodigo, $articulos, $opciones);
 
@@ -214,15 +206,7 @@ class EmailService
             throw new RuntimeException('No se especificó el almacén para notificar artículos nuevos.');
         }
 
-        $listaDestinatarios = ($destinatarios === null || $destinatarios === '')
-            ? $this->obtenerDestinatariosPorAlmacen($almCodigo)
-            : $this->normalizarDestinatarios($destinatarios);
-
-        if (empty($listaDestinatarios)) {
-            throw new RuntimeException(
-                "No hay destinatarios configurados para el almacén {$almCodigo}."
-            );
-        }
+        $listaDestinatarios = $this->resolverDestinatariosParaEnvio($almCodigo, $destinatarios);
 
         $mensaje = $this->construirMensajeArticulosNuevos($almCodigo, $articulosNuevos, $opciones);
 
@@ -232,6 +216,28 @@ class EmailService
             $mensaje['cuerpo_html'],
             $mensaje['cuerpo_texto']
         );
+    }
+
+    /**
+     * Resuelve y valida la lista final de destinatarios para un almacén.
+     *
+     * @return string[]
+     */
+    private function resolverDestinatariosParaEnvio(
+        string $almCodigo,
+        string|array|null $destinatarios
+    ): array {
+        $lista = ($destinatarios === null || $destinatarios === '')
+            ? $this->obtenerDestinatariosPorAlmacen($almCodigo)
+            : $this->normalizarDestinatarios($destinatarios);
+
+        if (empty($lista)) {
+            throw new RuntimeException(
+                "No hay destinatarios configurados para el almacén {$almCodigo}."
+            );
+        }
+
+        return $lista;
     }
 
     /**
@@ -272,8 +278,6 @@ class EmailService
 
         $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
         $prefijoAlmacen = (function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo)) ? 'Almacenes' : 'Almacén';
-        $nombreAlmacenHtml = self::esc($nombreAlmacen);
-        $almCodigoHtml = self::esc($etiquetaAlmacenes);
 
         $textoCantidad = $cantidad === 1
             ? '1 artículo nuevo pendiente de revisión'
@@ -284,58 +288,24 @@ class EmailService
             $almacenesConsulta,
             $almacenesNombres
         );
-        $footerHtml = $this->construirFooterHtml();
-
-        $cuerpoHtml = "
-<div style='
-    width:100%;
-    max-width:980px;
-    margin:0 auto;
-    font-family:Arial,Helvetica,sans-serif;
-    box-sizing:border-box;
-    color:#333333;
-'>
-    <div style='
-        background-color:#b45309;
-        color:#ffffff;
-        padding:22px 14px;
-        text-align:center;
-        box-sizing:border-box;
-    '>
-        <h2 style='margin:0;font-size:20px;'>
-            NUEVOS ARTÍCULOS DETECTADOS EN CATEGORÍAS
-        </h2>
-        <div style='
-            margin-top:8px;
-            font-size:15px;
-            font-weight:bold;
-            letter-spacing:0.02em;
-            text-transform:uppercase;
-        '>
-            {$prefijoAlmacen}: {$almCodigoHtml} - {$nombreAlmacenHtml}
-        </div>
-        <p style='margin:8px 0 0 0;font-size:13.5px;opacity:0.95;'>
-            {$textoCantidad}.
-        </p>
-    </div>
-
-    <div style='
-        padding:18px 12px;
-        background-color:#ffffff;
-        box-sizing:border-box;
-    '>
+        $contenidoHtml = "
         <div style='padding:10px 14px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;margin-bottom:14px;font-size:12.5px;color:#92400e;'>
             <strong>Importante:</strong> Estos artículos quedaron en estado <strong>PENDIENTE</strong> y <strong>no suman</strong> en el cálculo de stock de la categoría hasta que se revise el stock mínimo y se apruebe o excluya en el panel web.
         </div>
 
-        {$tablaHtml}
+        {$tablaHtml}";
 
-        <p style='margin-top:20px;font-size:12px;color:#777777;'>
-            Fecha de generación: {$fecha}
-        </p>
-    </div>
-{$footerHtml}
-</div>";
+        $cuerpoHtml = $this->construirPlantillaCorreoHtml(
+            '980px',
+            '#b45309',
+            'NUEVOS ARTÍCULOS DETECTADOS EN CATEGORÍAS',
+            $prefijoAlmacen,
+            $etiquetaAlmacenes,
+            $nombreAlmacen,
+            $textoCantidad,
+            $contenidoHtml,
+            $fecha
+        );
 
         $seccionTexto = $this->construirSeccionArticulosNuevosTexto($articulosNuevos, $almacenesConsulta, true);
         $cuerpoTexto =
@@ -898,27 +868,7 @@ private function construirTablaDesgloseHtml(
         $totalDesglose = count($articulosDesglose);
         $numColumnas = 4 + (count($almacenesConsulta) * 2);
 
-        $thAlmacenesHtml = '';
-        foreach ($almacenesConsulta as $codAlm) {
-            $nombreAlm = trim((string) ($almacenesNombres[$codAlm] ?? ''));
-            $codAlmHtml = self::esc($codAlm);
-            if ($nombreAlm !== '') {
-                $nombreAlmHtml = self::esc($nombreAlm);
-                $etiquetaTh = "<span style='display:block;font-weight:bold;color:#ffffff;'>{$nombreAlmHtml}</span>"
-                    . "<span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>";
-            } else {
-                $etiquetaTh = "Stock {$codAlmHtml}";
-            }
-
-            $thAlmacenesHtml .= "
-                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
-                        {$etiquetaTh}
-                    </th>
-                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
-                        <span style='display:block;font-weight:bold;color:#ffffff;'>Prom. Costo</span>
-                        <span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>
-                    </th>";
-        }
+        $thAlmacenesHtml = $this->construirThAlmacenesEmailHtml($almacenesConsulta, $almacenesNombres);
 
         if ($totalDesglose === 0) {
             $tbodyHtml = "
@@ -941,10 +891,6 @@ private function construirTablaDesgloseHtml(
                 $artCod = trim((string) ($art['art_codigo'] ?? $art['codigo'] ?? ''));
                 $artNom = trim((string) ($art['art_nombre'] ?? $art['nombre'] ?? ''));
                 $ume = trim((string) ($art['unidad_medida'] ?? ''));
-                $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
-                $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
-                $costoSumaAlmArr = is_array($art['costo_dolar_suma_por_almacen'] ?? null) ? $art['costo_dolar_suma_por_almacen'] : [];
-                $costoCntAlmArr = is_array($art['costo_dolar_cnt_por_almacen'] ?? null) ? $art['costo_dolar_cnt_por_almacen'] : [];
                 $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
                 $sumaTotalVisible += $stockTotalArt;
                 $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
@@ -955,22 +901,15 @@ private function construirTablaDesgloseHtml(
 
                 $celdasAlmHtml = '';
 
-                foreach ($almacenesConsulta as $codAlm) {
-                    $rawAlm = $stockPorAlm[$codAlm] ?? 0.0;
-                    $valAlm = is_array($rawAlm) ? (float) ($rawAlm['valor'] ?? 0.0) : (float) $rawAlm;
+                foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $codAlm => $almData) {
+                    $valAlm = $almData['stock'];
                     $totalesPorAlm[$codAlm] += $valAlm;
+                    $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
+                    $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
+
                     $colorVal = $valAlm <= 0 ? '#94a3b8' : '#1e293b';
                     $txtAlm = self::esc(self::formatearCantidadDesglose($valAlm, $ume));
-
-                    $valCostoAlm = null;
-                    if (is_array($rawAlm) && isset($rawAlm['costo_dolar']) && $rawAlm['costo_dolar'] !== null) {
-                        $valCostoAlm = (float) $rawAlm['costo_dolar'];
-                    } elseif (isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null) {
-                        $valCostoAlm = (float) $costoPorAlm[$codAlm];
-                    }
-                    $costoSumaPorAlm[$codAlm] += (float) ($costoSumaAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_suma'] ?? 0.0) : 0.0));
-                    $costoCntPorAlm[$codAlm] += (int) ($costoCntAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_cnt'] ?? 0) : 0));
-
+                    $valCostoAlm = $almData['costo'];
                     $txtCostoAlm = self::esc(self::formatearCostoDolar($valCostoAlm));
                     $colorCostoAlm = ($valCostoAlm === null || $valCostoAlm <= 0.0) ? '#94a3b8' : '#1e293b';
 
@@ -1115,10 +1054,6 @@ private function construirTablaDesgloseHtml(
             $artCod = trim((string) ($art['art_codigo'] ?? $art['codigo'] ?? ''));
             $artNom = trim((string) ($art['art_nombre'] ?? $art['nombre'] ?? ''));
             $ume = trim((string) ($art['unidad_medida'] ?? ''));
-            $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
-            $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
-            $costoSumaAlmArr = is_array($art['costo_dolar_suma_por_almacen'] ?? null) ? $art['costo_dolar_suma_por_almacen'] : [];
-            $costoCntAlmArr = is_array($art['costo_dolar_cnt_por_almacen'] ?? null) ? $art['costo_dolar_cnt_por_almacen'] : [];
             $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
             $sumaTotal += $stockTotalArt;
             $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
@@ -1128,22 +1063,15 @@ private function construirTablaDesgloseHtml(
             $cntCosto += (int) ($art['costo_dolar_cnt'] ?? 0);
 
             $partesAlm = [];
-            foreach ($almacenesConsulta as $codAlm) {
-                $rawAlm = $stockPorAlm[$codAlm] ?? 0.0;
-                $valAlm = is_array($rawAlm) ? (float) ($rawAlm['valor'] ?? 0.0) : (float) $rawAlm;
+            foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $codAlm => $almData) {
+                $valAlm = $almData['stock'];
                 $totalesPorAlm[$codAlm] += $valAlm;
-                $valCostoAlm = null;
-                if (is_array($rawAlm) && isset($rawAlm['costo_dolar']) && $rawAlm['costo_dolar'] !== null) {
-                    $valCostoAlm = (float) $rawAlm['costo_dolar'];
-                } elseif (isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null) {
-                    $valCostoAlm = (float) $costoPorAlm[$codAlm];
-                }
-                $costoSumaPorAlm[$codAlm] += (float) ($costoSumaAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_suma'] ?? 0.0) : 0.0));
-                $costoCntPorAlm[$codAlm] += (int) ($costoCntAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_cnt'] ?? 0) : 0));
+                $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
+                $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
                 $nomAlm = trim((string) ($almacenesNombres[$codAlm] ?? ''));
                 $etiquetaAlm = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : $codAlm;
                 $partesAlm[] = "{$etiquetaAlm}: " . self::formatearCantidadDesglose($valAlm, $ume)
-                    . ' (Prom. Costo: ' . self::formatearCostoDolar($valCostoAlm) . ')';
+                    . ' (Prom. Costo: ' . self::formatearCostoDolar($almData['costo']) . ')';
             }
 
             $partesAlm[] = 'Total: ' . self::formatearCantidadDesglose($stockTotalArt, $ume);
@@ -1259,27 +1187,7 @@ private function construirTablaDesgloseHtml(
         array $almacenesConsulta,
         array $almacenesNombres
     ): string {
-        $thAlmacenesHtml = '';
-        foreach ($almacenesConsulta as $codAlm) {
-            $nombreAlm = trim((string) ($almacenesNombres[$codAlm] ?? ''));
-            $codAlmHtml = self::esc($codAlm);
-            if ($nombreAlm !== '') {
-                $nombreAlmHtml = self::esc($nombreAlm);
-                $etiquetaTh = "<span style='display:block;font-weight:bold;color:#ffffff;'>{$nombreAlmHtml}</span>"
-                    . "<span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>";
-            } else {
-                $etiquetaTh = "Stock {$codAlmHtml}";
-            }
-
-            $thAlmacenesHtml .= "
-                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
-                        {$etiquetaTh}
-                    </th>
-                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
-                        <span style='display:block;font-weight:bold;color:#ffffff;'>Prom. Costo</span>
-                        <span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>
-                    </th>";
-        }
+        $thAlmacenesHtml = $this->construirThAlmacenesEmailHtml($almacenesConsulta, $almacenesNombres);
 
         $filasHtml = '';
         foreach ($articulosNuevos as $art) {
@@ -1297,18 +1205,14 @@ private function construirTablaDesgloseHtml(
             $artNomHtml = self::esc(trim((string) ($art['art_nombre'] ?? '')));
             $ume = trim((string) ($art['unidad_medida'] ?? ''));
             $fechaDetHtml = self::esc(trim((string) ($art['fecha_deteccion'] ?? '')));
-            $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
-            $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
             $stockTotal = (float) ($art['stock_actual'] ?? 0.0);
 
             $celdasAlmHtml = '';
-            foreach ($almacenesConsulta as $codAlm) {
-                $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
+            foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $almData) {
+                $valAlm = $almData['stock'];
                 $colorVal = $valAlm <= 0 ? '#94a3b8' : '#1e293b';
                 $txtAlm = self::esc(self::formatearCantidadDesglose($valAlm, $ume));
-                $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
-                    ? (float) $costoPorAlm[$codAlm]
-                    : null;
+                $valCostoAlm = $almData['costo'];
                 $txtCostoAlm = self::esc(self::formatearCostoDolar($valCostoAlm));
                 $colorCostoAlm = ($valCostoAlm === null || $valCostoAlm <= 0.0) ? '#94a3b8' : '#1e293b';
                 $celdasAlmHtml .= "
@@ -1494,9 +1398,119 @@ private function construirTablaDesgloseHtml(
             $anchoMaximo = '640px';
         }
 
-        $nombreAlmacenHtml = self::esc($nombreAlmacen);
         $etiquetaAlmacenes = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
         $prefijoAlmacen = (function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo)) ? 'Almacenes' : 'Almacén';
+
+        $contenidoHtml = "
+        <p style='
+            font-size:14px;
+            line-height:1.5;
+            margin:0 0 18px 0;
+        '>
+            {$textoIntro}
+        </p>
+
+        {$tarjetasHtml}
+
+        {$seccionExtraHtml}";
+
+        return $this->construirPlantillaCorreoHtml(
+            $anchoMaximo,
+            '#c62828',
+            'ALERTA DE STOCK MÍNIMO',
+            $prefijoAlmacen,
+            $etiquetaAlmacenes,
+            $nombreAlmacen,
+            $textoCantidad,
+            $contenidoHtml,
+            $fecha
+        );
+    }
+
+    /**
+     * Construye los encabezados <th> de Stock y Prom. Costo para cada almacén físico en tablas de correo.
+     *
+     * @param string[]              $almacenesConsulta
+     * @param array<string, string> $almacenesNombres
+     */
+    private function construirThAlmacenesEmailHtml(array $almacenesConsulta, array $almacenesNombres): string
+    {
+        $html = '';
+        foreach ($almacenesConsulta as $codAlm) {
+            $nombreAlm = trim((string) ($almacenesNombres[$codAlm] ?? ''));
+            $codAlmHtml = self::esc($codAlm);
+            if ($nombreAlm !== '') {
+                $nombreAlmHtml = self::esc($nombreAlm);
+                $etiquetaTh = "<span style='display:block;font-weight:bold;color:#ffffff;'>{$nombreAlmHtml}</span>"
+                    . "<span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>";
+            } else {
+                $etiquetaTh = "Stock {$codAlmHtml}";
+            }
+
+            $html .= "
+                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
+                        {$etiquetaTh}
+                    </th>
+                    <th style='padding:7px 8px;text-align:right;font-size:11px;font-weight:bold;color:#ffffff;background-color:#1f2229;border-bottom:2px solid #334155;white-space:nowrap;vertical-align:bottom;'>
+                        <span style='display:block;font-weight:bold;color:#ffffff;'>Prom. Costo</span>
+                        <span style='display:block;font-weight:normal;color:#cbd5e1;font-size:10px;'>({$codAlmHtml})</span>
+                    </th>";
+        }
+
+        return $html;
+    }
+
+    /**
+     * Extrae de forma uniforme stock, costo unitario y acumuladores ponderados por almacén de un artículo.
+     *
+     * @param string[] $almacenesConsulta
+     * @return array<string, array{stock: float, costo: ?float, costo_suma: float, costo_cnt: int}>
+     */
+    private function extraerDatosAlmacenArticulo(array $art, array $almacenesConsulta): array
+    {
+        $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
+        $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
+        $costoSumaAlmArr = is_array($art['costo_dolar_suma_por_almacen'] ?? null) ? $art['costo_dolar_suma_por_almacen'] : [];
+        $costoCntAlmArr = is_array($art['costo_dolar_cnt_por_almacen'] ?? null) ? $art['costo_dolar_cnt_por_almacen'] : [];
+
+        $out = [];
+        foreach ($almacenesConsulta as $codAlm) {
+            $rawAlm = $stockPorAlm[$codAlm] ?? 0.0;
+            $valAlm = is_array($rawAlm) ? (float) ($rawAlm['valor'] ?? 0.0) : (float) $rawAlm;
+
+            $valCosto = null;
+            if (is_array($rawAlm) && isset($rawAlm['costo_dolar']) && $rawAlm['costo_dolar'] !== null) {
+                $valCosto = (float) $rawAlm['costo_dolar'];
+            } elseif (isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null) {
+                $valCosto = (float) $costoPorAlm[$codAlm];
+            }
+
+            $out[$codAlm] = [
+                'stock' => $valAlm,
+                'costo' => $valCosto,
+                'costo_suma' => (float) ($costoSumaAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_suma'] ?? 0.0) : 0.0)),
+                'costo_cnt' => (int) ($costoCntAlmArr[$codAlm] ?? (is_array($rawAlm) ? ($rawAlm['costo_dolar_cnt'] ?? 0) : 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Cascarón HTML compartido por los correos de alerta de stock y de artículos nuevos pendientes.
+     */
+    private function construirPlantillaCorreoHtml(
+        string $anchoMaximo,
+        string $colorHeader,
+        string $tituloHeader,
+        string $prefijoAlmacen,
+        string $etiquetaAlmacenes,
+        string $nombreAlmacen,
+        string $textoCantidad,
+        string $contenidoHtml,
+        string $fecha
+    ): string {
+        $nombreAlmacenHtml = self::esc($nombreAlmacen);
         $almCodigoHtml = self::esc($etiquetaAlmacenes);
         $footerHtml = $this->construirFooterHtml();
 
@@ -1509,21 +1523,16 @@ private function construirTablaDesgloseHtml(
     box-sizing:border-box;
     color:#333333;
 '>
-
     <div style='
-        background-color:#c62828;
+        background-color:{$colorHeader};
         color:#ffffff;
         padding:22px 14px;
         text-align:center;
         box-sizing:border-box;
     '>
-        <h2 style='
-            margin:0;
-            font-size:21px;
-        '>
-            ALERTA DE STOCK MÍNIMO
+        <h2 style='margin:0;font-size:20px;'>
+            {$tituloHeader}
         </h2>
-
         <div style='
             margin-top:8px;
             font-size:15px;
@@ -1533,12 +1542,7 @@ private function construirTablaDesgloseHtml(
         '>
             {$prefijoAlmacen}: {$almCodigoHtml} - {$nombreAlmacenHtml}
         </div>
-
-        <p style='
-            margin:8px 0 0 0;
-            font-size:13.5px;
-            opacity:0.95;
-        '>
+        <p style='margin:8px 0 0 0;font-size:13.5px;opacity:0.95;'>
             {$textoCantidad}.
         </p>
     </div>
@@ -1548,27 +1552,11 @@ private function construirTablaDesgloseHtml(
         background-color:#ffffff;
         box-sizing:border-box;
     '>
+        {$contenidoHtml}
 
-        <p style='
-            font-size:14px;
-            line-height:1.5;
-            margin:0 0 18px 0;
-        '>
-            {$textoIntro}
-        </p>
-
-        {$tarjetasHtml}
-
-        {$seccionExtraHtml}
-
-        <p style='
-            margin-top:20px;
-            font-size:12px;
-            color:#777777;
-        '>
+        <p style='margin-top:20px;font-size:12px;color:#777777;'>
             Fecha de generación: {$fecha}
         </p>
-
     </div>
 {$footerHtml}
 </div>";

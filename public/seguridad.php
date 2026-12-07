@@ -180,6 +180,156 @@ function renderBotonModoOscuro(string $href = '?toggle_dark_mode=1'): void
     <?php
 }
 
+/**
+ * Formatea el mapa stock_por_almacen (y Prom. Costo por almacén) de un artículo para respuestas JSON.
+ *
+ * @param string[] $almacenesConsulta
+ * @return array<string, array<string, mixed>>
+ */
+function formatearStockPorAlmacenJson(
+    array $art,
+    array $almacenesConsulta,
+    string $ume,
+    bool $incluirAcumuladores = true
+): array {
+    $out = [];
+    foreach ($almacenesConsulta as $codAlm) {
+        $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
+        $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
+        $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
+        $entrada = [
+            'valor' => $valorAlm,
+            'formateado' => formatearStockCantidad($valorAlm, $ume),
+            'costo_dolar' => $costoAlmVal,
+            'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
+        ];
+        if ($incluirAcumuladores) {
+            $entrada['costo_dolar_suma'] = (float) ($art['costo_dolar_suma_por_almacen'][$codAlm] ?? 0.0);
+            $entrada['costo_dolar_cnt'] = (int) ($art['costo_dolar_cnt_por_almacen'][$codAlm] ?? 0);
+        }
+        $out[$codAlm] = $entrada;
+    }
+    return $out;
+}
+
+/**
+ * Decodifica el JSON emitido por bin/procesar_alertas.php --json (tolerando avisos previos en stdout).
+ */
+function decodificarSalidaProcesoAlertas(string $salida): ?array
+{
+    $recortada = trim($salida);
+    if ($recortada === '') {
+        return null;
+    }
+
+    $decodificado = json_decode($recortada, true);
+    if (is_array($decodificado) && array_key_exists('exito', $decodificado)) {
+        return $decodificado;
+    }
+
+    foreach (array_reverse(explode("\n", $recortada)) as $linea) {
+        $linea = trim($linea);
+        if ($linea !== '' && str_starts_with($linea, '{')) {
+            $cand = json_decode($linea, true);
+            if (is_array($cand) && array_key_exists('exito', $cand)) {
+                return $cand;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Resuelve y valida el almacén objetivo para operaciones POST (ejecución manual, exportación Excel).
+ */
+function resolverAlmacenOperacionPost(
+    ?string $almacenParam,
+    string $almActivo,
+    bool $esAdminGlobal,
+    string $mensajeNoAutorizado
+): string {
+    $paramLimpio = ($almacenParam !== null && trim($almacenParam) !== '')
+        ? trim($almacenParam)
+        : null;
+
+    if (!$esAdminGlobal) {
+        if ($paramLimpio !== null && $paramLimpio !== $almActivo) {
+            throw new RuntimeException($mensajeNoAutorizado);
+        }
+        return $almActivo;
+    }
+
+    if ($paramLimpio !== null) {
+        if (!esAlmacenSoportado($paramLimpio)) {
+            throw new RuntimeException('Almacén especificado no válido.');
+        }
+        return $paramLimpio;
+    }
+
+    return $almActivo;
+}
+
+/**
+ * Lee y normaliza los filtros y el criterio de ordenación del tablero principal (GET o POST).
+ *
+ * @return array{filtros: array<string, string>, orden: string}
+ */
+function leerFiltrosYOrdenListado(array $origen, bool $esPorCategoria, bool $filtrarPorModo = true): array
+{
+    $filtroDisponible = isset($origen['disponible']) && in_array((string) $origen['disponible'], ['0', '1'], true)
+        ? (string) $origen['disponible']
+        : '';
+    $filtroStock = isset($origen['stock']) && in_array((string) $origen['stock'], ['0', '1'], true)
+        ? (string) $origen['stock']
+        : '';
+    $filtroCorreo = isset($origen['correo']) && in_array((string) $origen['correo'], ['0', '1'], true)
+        ? (string) $origen['correo']
+        : '';
+    $filtroCatalogo = isset($origen['catalogo']) && $origen['catalogo'] === 'no_encontrado'
+        ? 'no_encontrado'
+        : '';
+
+    $permitirCat = !$filtrarPorModo || $esPorCategoria;
+    $permitirArt = !$filtrarPorModo || !$esPorCategoria;
+
+    $filtroGrupoRaw = ($permitirCat && isset($origen['grupo'])) ? trim((string) $origen['grupo']) : '';
+    $filtroGrupo = (
+        in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true)
+        || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int) $filtroGrupoRaw > 0)
+    ) ? $filtroGrupoRaw : '';
+
+    $filtroPendientes = ($permitirCat && isset($origen['pendientes']) && (string) $origen['pendientes'] === '1')
+        ? '1'
+        : '';
+    $filtroCategoria = ($permitirArt && isset($origen['categoria'])) ? trim((string) $origen['categoria']) : '';
+    $filtroFamilia = ($permitirArt && isset($origen['familia'])) ? trim((string) $origen['familia']) : '';
+    $filtroTfa = ($permitirArt && isset($origen['tfa'])) ? trim((string) $origen['tfa']) : '';
+
+    $ordenesValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
+    $orden = isset($origen['orden']) && in_array((string) $origen['orden'], $ordenesValidos, true)
+        ? (string) $origen['orden']
+        : '';
+
+    $busqueda = substr(trim((string) ($origen['q'] ?? '')), 0, 50);
+
+    return [
+        'filtros' => [
+            'disponible' => $filtroDisponible,
+            'catalogo' => $filtroCatalogo,
+            'stock' => $filtroStock,
+            'correo' => $filtroCorreo,
+            'grupo' => $filtroGrupo,
+            'pendientes' => $filtroPendientes,
+            'categoria' => $filtroCategoria,
+            'familia' => $filtroFamilia,
+            'tfa' => $filtroTfa,
+            'busqueda' => $busqueda,
+        ],
+        'orden' => $orden,
+    ];
+}
+
 require_once __DIR__ . '/autenticacion.php';
 
 // Si no es una página pública (como login.php o logout.php), exigir sesión

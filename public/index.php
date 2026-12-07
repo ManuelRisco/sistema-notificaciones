@@ -20,39 +20,19 @@ $paginaActual = 1;
 $totalPaginas = 1;
 $error = null;
 // Filtros recibidos por GET (consultados directamente a la base de datos)
-$filtroDisponible = isset($_GET['disponible']) && in_array((string)$_GET['disponible'], ['0', '1'], true)
-    ? (string)$_GET['disponible']
-    : '';
-
-$filtroStock = isset($_GET['stock']) && in_array((string)$_GET['stock'], ['0', '1'], true)
-    ? (string)$_GET['stock']
-    : '';
-
-$filtroCorreo = isset($_GET['correo']) && in_array((string)$_GET['correo'], ['0', '1'], true)
-    ? (string)$_GET['correo']
-    : '';
-
-$filtroCatalogo = isset($_GET['catalogo']) && $_GET['catalogo'] === 'no_encontrado'
-    ? 'no_encontrado'
-    : '';
-
-$filtroGrupoRaw = ($esPorCategoria && isset($_GET['grupo'])) ? trim((string)$_GET['grupo']) : '';
-$filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int)$filtroGrupoRaw > 0))
-    ? $filtroGrupoRaw
-    : '';
-$filtroPendientes = ($esPorCategoria && isset($_GET['pendientes']) && (string) $_GET['pendientes'] === '1')
-    ? '1'
-    : '';
-$filtroCategoria = (!$esPorCategoria && isset($_GET['categoria'])) ? trim((string)$_GET['categoria']) : '';
-$filtroFamilia = (!$esPorCategoria && isset($_GET['familia'])) ? trim((string)$_GET['familia']) : '';
-$filtroTfa = (!$esPorCategoria && isset($_GET['tfa'])) ? trim((string)$_GET['tfa']) : '';
-
-$ordenValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
-$orden = isset($_GET['orden']) && in_array((string)$_GET['orden'], $ordenValidos, true)
-    ? (string)$_GET['orden']
-    : '';
-
-$busqueda = substr(trim((string) ($_GET['q'] ?? '')), 0, 50);
+$consultaListado = leerFiltrosYOrdenListado($_GET, $esPorCategoria, true);
+$filtrosListado = $consultaListado['filtros'];
+$filtroDisponible = $filtrosListado['disponible'];
+$filtroStock = $filtrosListado['stock'];
+$filtroCorreo = $filtrosListado['correo'];
+$filtroCatalogo = $filtrosListado['catalogo'];
+$filtroGrupo = $filtrosListado['grupo'];
+$filtroPendientes = $filtrosListado['pendientes'];
+$filtroCategoria = $filtrosListado['categoria'];
+$filtroFamilia = $filtrosListado['familia'];
+$filtroTfa = $filtrosListado['tfa'];
+$orden = $consultaListado['orden'];
+$busqueda = $filtrosListado['busqueda'];
 $pagina = max(1, (int) ($_GET['pagina'] ?? 1));
 $porPaginaRaw = (int) ($_GET['por_pagina'] ?? 10);
 $porPagina = in_array($porPaginaRaw, [10, 15, 25, 50], true) ? $porPaginaRaw : 10;
@@ -96,18 +76,7 @@ try {
     }
 
     // 6. Registros del almacén activo paginados con filtros, búsqueda y orden en BD
-    $resultadoPaginado = $repositorio->listarConfiguracionPaginada($almActivo, [
-        'disponible' => $filtroDisponible,
-        'catalogo' => $filtroCatalogo,
-        'stock' => $filtroStock,
-        'correo' => $filtroCorreo,
-        'grupo' => $filtroGrupo,
-        'pendientes' => $filtroPendientes,
-        'categoria' => $filtroCategoria,
-        'familia' => $filtroFamilia,
-        'tfa' => $filtroTfa,
-        'busqueda' => $busqueda
-    ], $orden, $pagina, $porPagina);
+    $resultadoPaginado = $repositorio->listarConfiguracionPaginada($almActivo, $filtrosListado, $orden, $pagina, $porPagina);
 
     $registros = $resultadoPaginado['items'];
     $totalRegistrosFiltrados = $resultadoPaginado['total'];
@@ -516,80 +485,9 @@ require __DIR__ . '/includes/layout_head.php';
                         <?php endif; ?>
 
                         <?php
-                        renderThFiltro(
-                            'Stock físico',
-                            'menu-filtro-stock-fisico',
-                            in_array($orden, ['stock_desc', 'stock_asc'], true),
-                            'Ordenar por Stock físico',
-                            [
-                                [
-                                    'href' => urlConFiltros(['orden' => '', 'pagina' => '']),
-                                    'seleccionada' => !in_array($orden, ['stock_desc', 'stock_asc'], true),
-                                    'texto' => 'Por defecto',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'stock_desc' ? '' : 'stock_desc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'stock_desc'),
-                                    'texto' => 'De mayor a menor (↓)',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'stock_asc' ? '' : 'stock_asc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'stock_asc'),
-                                    'texto' => 'De menor a mayor (↑)',
-                                ],
-                            ],
-                            'col-numerica'
-                        );
-
-                        renderThFiltro(
-                            'Stock mínimo',
-                            'menu-filtro-stock-minimo',
-                            in_array($orden, ['minimo_desc', 'minimo_asc'], true),
-                            'Ordenar por Stock mínimo',
-                            [
-                                [
-                                    'href' => urlConFiltros(['orden' => '', 'pagina' => '']),
-                                    'seleccionada' => !in_array($orden, ['minimo_desc', 'minimo_asc'], true),
-                                    'texto' => 'Por defecto',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'minimo_desc' ? '' : 'minimo_desc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'minimo_desc'),
-                                    'texto' => 'De mayor a menor (↓)',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'minimo_asc' ? '' : 'minimo_asc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'minimo_asc'),
-                                    'texto' => 'De menor a mayor (↑)',
-                                ],
-                            ],
-                            'col-numerica'
-                        );
-
-                        renderThFiltro(
-                            'Prom. Costo',
-                            'menu-filtro-costo-dolar',
-                            in_array($orden, ['costo_desc', 'costo_asc'], true),
-                            'Ordenar por Prom. Costo',
-                            [
-                                [
-                                    'href' => urlConFiltros(['orden' => '', 'pagina' => '']),
-                                    'seleccionada' => !in_array($orden, ['costo_desc', 'costo_asc'], true),
-                                    'texto' => 'Por defecto',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'costo_desc' ? '' : 'costo_desc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'costo_desc'),
-                                    'texto' => 'De mayor a menor (↓)',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['orden' => ($orden === 'costo_asc' ? '' : 'costo_asc'), 'pagina' => '']),
-                                    'seleccionada' => ($orden === 'costo_asc'),
-                                    'texto' => 'De menor a mayor (↑)',
-                                ],
-                            ],
-                            'col-numerica'
-                        );
+                        renderThOrdenNumerico('Stock físico', 'menu-filtro-stock-fisico', $orden, 'stock_desc', 'stock_asc', 'urlConFiltros');
+                        renderThOrdenNumerico('Stock mínimo', 'menu-filtro-stock-minimo', $orden, 'minimo_desc', 'minimo_asc', 'urlConFiltros');
+                        renderThOrdenNumerico('Prom. Costo', 'menu-filtro-costo-dolar', $orden, 'costo_desc', 'costo_asc', 'urlConFiltros');
 
                         $opcionesFiltroStock = [
                             [

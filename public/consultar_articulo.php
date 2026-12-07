@@ -102,20 +102,7 @@ if (isset($_GET['desglose'])) {
                         }
                     }
 
-                    $stockPorAlmFmt = [];
-                    foreach ($almacenesConsulta as $codAlm) {
-                        $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
-                        $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
-                        $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
-                        $stockPorAlmFmt[$codAlm] = [
-                            'valor' => $valorAlm,
-                            'formateado' => formatearStockCantidad($valorAlm, $umeArt),
-                            'costo_dolar' => $costoAlmVal,
-                            'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
-                            'costo_dolar_suma' => (float) ($art['costo_dolar_suma_por_almacen'][$codAlm] ?? 0.0),
-                            'costo_dolar_cnt' => (int) ($art['costo_dolar_cnt_por_almacen'][$codAlm] ?? 0),
-                        ];
-                    }
+                    $stockPorAlmFmt = formatearStockPorAlmacenJson($art, $almacenesConsulta, $umeArt, true);
                     $stockArt = (float) ($art['stock_actual'] ?? 0.0);
                     $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
                         ? (float) $art['costo_dolar']
@@ -293,20 +280,7 @@ if (isset($_GET['desglose'])) {
         $articulosFormateados = [];
         foreach ($articulos as $art) {
             $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
-            $stockPorAlmFmt = [];
-            foreach ($almacenesConsulta as $codAlm) {
-                $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
-                $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
-                $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
-                $stockPorAlmFmt[$codAlm] = [
-                    'valor' => $valorAlm,
-                    'formateado' => formatearStockCantidad($valorAlm, $umeArt),
-                    'costo_dolar' => $costoAlmVal,
-                    'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
-                    'costo_dolar_suma' => (float) ($art['costo_dolar_suma_por_almacen'][$codAlm] ?? 0.0),
-                    'costo_dolar_cnt' => (int) ($art['costo_dolar_cnt_por_almacen'][$codAlm] ?? 0),
-                ];
-            }
+            $stockPorAlmFmt = formatearStockPorAlmacenJson($art, $almacenesConsulta, $umeArt, true);
 
             $stockArt = (float) ($art['stock_actual'] ?? 0.0);
             $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null

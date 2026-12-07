@@ -20,35 +20,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 /**
- * Decodifica el JSON emitido por bin/procesar_alertas.php --json.
- */
-function decodificarSalidaRevisionExcel(string $salida): ?array
-{
-    $recortada = trim($salida);
-    if ($recortada === '') {
-        return null;
-    }
-
-    $decodificado = json_decode($recortada, true);
-    if (is_array($decodificado) && array_key_exists('exito', $decodificado)) {
-        return $decodificado;
-    }
-
-    $lineas = array_reverse(explode("\n", $recortada));
-    foreach ($lineas as $linea) {
-        $linea = trim($linea);
-        if ($linea !== '' && str_starts_with($linea, '{')) {
-            $cand = json_decode($linea, true);
-            if (is_array($cand) && array_key_exists('exito', $cand)) {
-                return $cand;
-            }
-        }
-    }
-
-    return null;
-}
-
-/**
  * Ejecuta la revisión de stock del almacén correspondiente antes de exportar,
  * reutilizando exactamente la misma lógica, candado de concurrencia y logs
  * de bin/procesar_alertas.php.
@@ -76,7 +47,7 @@ function revisarStockAntesDeExportar(string $raizProyecto, string $almCodigo): v
             $salida = (string) ob_get_clean();
         }
 
-        $datosProceso = decodificarSalidaRevisionExcel($salida);
+        $datosProceso = decodificarSalidaProcesoAlertas($salida);
         $enCurso = ($datosProceso !== null && !empty($datosProceso['en_curso']))
             || strpos($salida, 'AVISO: Ya existe otro proceso de alertas en ejecución') !== false;
 
@@ -97,73 +68,17 @@ try {
     validarTokenCsrf();
 
     // 2. Validar almacén solicitado
-    $almacenParam = isset($_POST['almacen']) && trim((string) $_POST['almacen']) !== ''
-        ? trim((string) $_POST['almacen'])
-        : null;
-
-    if (!$esAdminGlobal) {
-        if ($almacenParam !== null && $almacenParam !== $almActivo) {
-            throw new RuntimeException('No tiene autorización para exportar los datos de otro almacén.');
-        }
-        $almacenAExportar = $almActivo;
-    } else {
-        if ($almacenParam !== null) {
-            if (!esAlmacenSoportado($almacenParam)) {
-                throw new RuntimeException('Almacén especificado no válido.');
-            }
-            $almacenAExportar = $almacenParam;
-        } else {
-            $almacenAExportar = $almActivo;
-        }
-    }
+    $almacenAExportar = resolverAlmacenOperacionPost(
+        isset($_POST['almacen']) ? (string) $_POST['almacen'] : null,
+        $almActivo,
+        $esAdminGlobal,
+        'No tiene autorización para exportar los datos de otro almacén.'
+    );
 
     // 3. Capturar todos los filtros y ordenamiento activos de index.php
-    $filtroDisponible = isset($_POST['disponible']) && in_array((string) $_POST['disponible'], ['0', '1'], true)
-        ? (string) $_POST['disponible']
-        : '';
-
-    $filtroStock = isset($_POST['stock']) && in_array((string) $_POST['stock'], ['0', '1'], true)
-        ? (string) $_POST['stock']
-        : '';
-
-    $filtroCorreo = isset($_POST['correo']) && in_array((string) $_POST['correo'], ['0', '1'], true)
-        ? (string) $_POST['correo']
-        : '';
-
-    $filtroCatalogo = isset($_POST['catalogo']) && $_POST['catalogo'] === 'no_encontrado'
-        ? 'no_encontrado'
-        : '';
-
-    $filtroGrupoRaw = isset($_POST['grupo']) ? trim((string) $_POST['grupo']) : '';
-    $filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int) $filtroGrupoRaw > 0))
-        ? $filtroGrupoRaw
-        : '';
-    $filtroPendientes = (isset($_POST['pendientes']) && (string) $_POST['pendientes'] === '1')
-        ? '1'
-        : '';
-    $filtroCategoria = isset($_POST['categoria']) ? trim((string) $_POST['categoria']) : '';
-    $filtroFamilia = isset($_POST['familia']) ? trim((string) $_POST['familia']) : '';
-    $filtroTfa = isset($_POST['tfa']) ? trim((string) $_POST['tfa']) : '';
-
-    $ordenesValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
-    $orden = isset($_POST['orden']) && in_array((string) $_POST['orden'], $ordenesValidos, true)
-        ? (string) $_POST['orden']
-        : '';
-
-    $busqueda = substr(trim((string) ($_POST['q'] ?? '')), 0, 50);
-
-    $filtros = [
-        'disponible' => $filtroDisponible,
-        'catalogo' => $filtroCatalogo,
-        'stock' => $filtroStock,
-        'correo' => $filtroCorreo,
-        'grupo' => $filtroGrupo,
-        'pendientes' => $filtroPendientes,
-        'categoria' => $filtroCategoria,
-        'familia' => $filtroFamilia,
-        'tfa' => $filtroTfa,
-        'busqueda' => $busqueda,
-    ];
+    $consultaExport = leerFiltrosYOrdenListado($_POST, esMonitoreoPorCategoria($almacenAExportar), false);
+    $filtros = $consultaExport['filtros'];
+    $orden = $consultaExport['orden'];
 
     $usuarioEtiqueta = '';
     if (is_array($usuario)) {

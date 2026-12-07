@@ -51,6 +51,44 @@ function renderThFiltro(
 }
 
 /**
+ * Renderiza una cabecera de columna numérica con menú de ordenación estándar (Por defecto / ↓ / ↑).
+ */
+function renderThOrdenNumerico(
+    string $titulo,
+    string $menuId,
+    string $ordenActual,
+    string $claveDesc,
+    string $claveAsc,
+    callable $urlBuilder
+): void {
+    $activo = in_array($ordenActual, [$claveDesc, $claveAsc], true);
+    renderThFiltro(
+        $titulo,
+        $menuId,
+        $activo,
+        "Ordenar por {$titulo}",
+        [
+            [
+                'href' => (string) $urlBuilder(['orden' => '', 'pagina' => '']),
+                'seleccionada' => !$activo,
+                'texto' => 'Por defecto',
+            ],
+            [
+                'href' => (string) $urlBuilder(['orden' => ($ordenActual === $claveDesc ? '' : $claveDesc), 'pagina' => '']),
+                'seleccionada' => ($ordenActual === $claveDesc),
+                'texto' => 'De mayor a menor (↓)',
+            ],
+            [
+                'href' => (string) $urlBuilder(['orden' => ($ordenActual === $claveAsc ? '' : $claveAsc), 'pagina' => '']),
+                'seleccionada' => ($ordenActual === $claveAsc),
+                'texto' => 'De menor a mayor (↑)',
+            ],
+        ],
+        'col-numerica'
+    );
+}
+
+/**
  * Renderiza el formulario POST para desactivar o reactivar un artículo o categoría configurado.
  */
 function renderFormCambioEstado(array $registro, bool $activar, bool $esPorCategoria = false): void

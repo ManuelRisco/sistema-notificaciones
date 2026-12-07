@@ -341,12 +341,7 @@ class ExcelExportService
                 $alturaFila = mb_strlen($artNombre, 'UTF-8') > 45 ? 30 : 21;
                 $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
 
-                foreach ($valoresAncho as $colNum => $valStr) {
-                    $largo = mb_strlen($valStr, 'UTF-8') + 3;
-                    if ($largo > $anchos[$colNum]) {
-                        $anchos[$colNum] = $largo;
-                    }
-                }
+                $this->actualizarAnchosDesdeFila($anchos, $valoresAncho);
 
                 $filaActual++;
         }
@@ -354,11 +349,7 @@ class ExcelExportService
         $ultimaFila = $filaActual - 1;
 
         // Aplicar límites máximo/mínimo de ancho por columna
-        $colsXml = [];
-        for ($c = 1; $c <= $numColumnas; $c++) {
-            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
-            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
-        }
+        $colsXml = $this->construirColsXml($numColumnas, $anchos, $anchosMin, $anchosMax);
 
         $nombreHoja = self::sanitizarNombreHoja($almNombre);
         $sheetXml = $this->construirSheetXml(
@@ -550,29 +541,18 @@ class ExcelExportService
         $anchosMin = [1 => 22, 2 => 18, 3 => 30, 4 => 18, 5 => 36, 6 => 10];
         $anchosMax = [1 => 34, 2 => 20, 3 => 44, 4 => 22, 5 => 52, 6 => 14];
 
-        $colIdx = 7;
-        foreach ($almacenesConsulta as $codAlm) {
-            $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
-            $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
-            $anchosMin[$colIdx] = 18;
-            $anchosMax[$colIdx] = 26;
-            $colIdx++;
-
-            $encabezados[] = "Prom. Costo ({$codAlm})";
-            $anchosMin[$colIdx] = 17;
-            $anchosMax[$colIdx] = 22;
-            $colIdx++;
-        }
-
-        $encabezados[] = 'Stock Total';
-        $anchosMin[$colIdx] = 18;
-        $anchosMax[$colIdx] = 24;
-        $colIdx++;
-
-        $encabezados[] = 'Prom. Costo';
-        $anchosMin[$colIdx] = 16;
-        $anchosMax[$colIdx] = 20;
-        $colIdx++;
+        $colIdx = $this->agregarColumnasAlmacenDetalle(
+            $almacenesConsulta,
+            $almacenesNombres,
+            $encabezados,
+            $anchosMin,
+            $anchosMax,
+            7,
+            18,
+            26,
+            18,
+            24
+        );
 
         $encabezados[] = 'Estado Categoría';
         $anchosMin[$colIdx] = 16;
@@ -665,24 +645,20 @@ class ExcelExportService
                         6 => $unidad,
                     ];
 
-                    foreach ($almacenesConsulta as $ignored) {
-                        $ref = self::indiceAColumna($c) . $filaActual;
-                        $celdas[] = $this->celdaNumero($ref, 0.0, 18);
-                        $valoresAncho[$c] = number_format(0.0, 0, '.', ',');
-                        $c++;
-
-                        $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', 17);
-                        $valoresAncho[$c] = '-';
-                        $c++;
-                    }
-
-                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, 0.0, 18);
-                    $valoresAncho[$c] = number_format(0.0, 0, '.', ',');
-                    $c++;
-
-                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', 17);
-                    $valoresAncho[$c] = '-';
-                    $c++;
+                    $this->agregarCeldasAlmacenYTotal(
+                        $celdas,
+                        $valoresAncho,
+                        $c,
+                        $filaActual,
+                        $almacenesConsulta,
+                        [],
+                        [],
+                        0.0,
+                        null,
+                        18,
+                        25,
+                        17
+                    );
 
                     $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
                     $valoresAncho[$c] = $textoEstado;
@@ -690,12 +666,7 @@ class ExcelExportService
                     $alturaFila = mb_strlen($catNombre, 'UTF-8') > 45 ? 30 : 21;
                     $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
 
-                    foreach ($valoresAncho as $colNum => $valStr) {
-                        $largo = mb_strlen($valStr, 'UTF-8') + 3;
-                        if ($largo > $anchos[$colNum]) {
-                            $anchos[$colNum] = $largo;
-                        }
-                    }
+                    $this->actualizarAnchosDesdeFila($anchos, $valoresAncho);
 
                     $filaActual++;
                     $idxDetalle++;
@@ -731,7 +702,6 @@ class ExcelExportService
                     $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
                         ? (float) $art['costo_dolar']
                         : null;
-                    $tieneCostoArt = ($costoArt !== null && $costoArt > 0.0);
 
                     $celdas = [];
                     $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '-' ? $stWrap : $stCenter);
@@ -751,38 +721,20 @@ class ExcelExportService
                         6 => $umeTexto,
                     ];
 
-                    foreach ($almacenesConsulta as $codAlm) {
-                        $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
-                        $ref = self::indiceAColumna($c) . $filaActual;
-                        $celdas[] = $this->celdaNumero($ref, $valAlm, $stNum);
-                        $valoresAncho[$c] = number_format($valAlm, 0, '.', ',');
-                        $c++;
-
-                        $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
-                            ? (float) $costoPorAlm[$codAlm]
-                            : null;
-                        if ($valCostoAlm !== null && $valCostoAlm > 0.0) {
-                            $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valCostoAlm, $stDec3);
-                            $valoresAncho[$c] = '$' . number_format($valCostoAlm, 3, '.', ',');
-                        } else {
-                            $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
-                            $valoresAncho[$c] = '-';
-                        }
-                        $c++;
-                    }
-
-                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotalArt, $stNum);
-                    $valoresAncho[$c] = number_format($stockTotalArt, 0, '.', ',');
-                    $c++;
-
-                    if ($tieneCostoArt) {
-                        $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $costoArt, $stDec3);
-                        $valoresAncho[$c] = '$' . number_format($costoArt, 3, '.', ',');
-                    } else {
-                        $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
-                        $valoresAncho[$c] = '-';
-                    }
-                    $c++;
+                    $this->agregarCeldasAlmacenYTotal(
+                        $celdas,
+                        $valoresAncho,
+                        $c,
+                        $filaActual,
+                        $almacenesConsulta,
+                        $stockPorAlm,
+                        $costoPorAlm,
+                        $stockTotalArt,
+                        $costoArt,
+                        $stNum,
+                        $stDec3,
+                        $stCenter
+                    );
 
                     $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
                     $valoresAncho[$c] = $textoEstado;
@@ -791,12 +743,7 @@ class ExcelExportService
                     $alturaFila = $maxLenTexto > 45 ? 30 : 21;
                     $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
 
-                    foreach ($valoresAncho as $colNum => $valStr) {
-                        $largo = mb_strlen($valStr, 'UTF-8') + 3;
-                        if ($largo > $anchos[$colNum]) {
-                            $anchos[$colNum] = $largo;
-                        }
-                    }
+                    $this->actualizarAnchosDesdeFila($anchos, $valoresAncho);
 
                     $filaActual++;
                     $idxDetalle++;
@@ -805,11 +752,7 @@ class ExcelExportService
 
         $ultimaFila = $filaActual - 1;
 
-        $colsXml = [];
-        for ($c = 1; $c <= $numColumnas; $c++) {
-            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
-            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
-        }
+        $colsXml = $this->construirColsXml($numColumnas, $anchos, $anchosMin, $anchosMax);
 
         return $this->construirSheetXml(
             $ultimaColumna,
@@ -943,29 +886,18 @@ class ExcelExportService
         $anchosMin = [1 => 20, 2 => 15, 3 => 28, 4 => 18, 5 => 36, 6 => 10];
         $anchosMax = [1 => 30, 2 => 18, 3 => 44, 4 => 22, 5 => 52, 6 => 14];
 
-        $colIdx = 7;
-        foreach ($almacenesConsulta as $codAlm) {
-            $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
-            $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
-            $anchosMin[$colIdx] = 16;
-            $anchosMax[$colIdx] = 24;
-            $colIdx++;
-
-            $encabezados[] = "Prom. Costo ({$codAlm})";
-            $anchosMin[$colIdx] = 17;
-            $anchosMax[$colIdx] = 22;
-            $colIdx++;
-        }
-
-        $encabezados[] = 'Stock Total';
-        $anchosMin[$colIdx] = 16;
-        $anchosMax[$colIdx] = 22;
-        $colIdx++;
-
-        $encabezados[] = 'Prom. Costo';
-        $anchosMin[$colIdx] = 16;
-        $anchosMax[$colIdx] = 20;
-        $colIdx++;
+        $colIdx = $this->agregarColumnasAlmacenDetalle(
+            $almacenesConsulta,
+            $almacenesNombres,
+            $encabezados,
+            $anchosMin,
+            $anchosMax,
+            7,
+            16,
+            24,
+            16,
+            22
+        );
 
         $encabezados[] = 'Fecha Detección';
         $anchosMin[$colIdx] = 18;
@@ -1032,40 +964,23 @@ class ExcelExportService
                 6 => $umeTxt,
             ];
 
-            foreach ($almacenesConsulta as $codAlm) {
-                $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
-                $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valAlm, $stNum);
-                $valoresAncho[$c] = number_format($valAlm, 0, '.', ',');
-                $c++;
-
-                $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
-                    ? (float) $costoPorAlm[$codAlm]
-                    : null;
-                if ($valCostoAlm !== null && $valCostoAlm > 0.0) {
-                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valCostoAlm, $stDec3);
-                    $valoresAncho[$c] = '$' . number_format($valCostoAlm, 3, '.', ',');
-                } else {
-                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
-                    $valoresAncho[$c] = '-';
-                }
-                $c++;
-            }
-
-            $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotal, $stNum);
-            $valoresAncho[$c] = number_format($stockTotal, 0, '.', ',');
-            $c++;
-
             $costoPend = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
                 ? (float) $art['costo_dolar']
                 : null;
-            if ($costoPend !== null && $costoPend > 0.0) {
-                $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $costoPend, $stDec3);
-                $valoresAncho[$c] = '$' . number_format($costoPend, 3, '.', ',');
-            } else {
-                $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
-                $valoresAncho[$c] = '-';
-            }
-            $c++;
+            $this->agregarCeldasAlmacenYTotal(
+                $celdas,
+                $valoresAncho,
+                $c,
+                $filaActual,
+                $almacenesConsulta,
+                $stockPorAlm,
+                $costoPorAlm,
+                $stockTotal,
+                $costoPend,
+                $stNum,
+                $stDec3,
+                $stCenter
+            );
 
             $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $fechaDet, $stCenter);
             $valoresAncho[$c] = $fechaDet;
@@ -1073,22 +988,13 @@ class ExcelExportService
             $alturaFila = mb_strlen($artNom, 'UTF-8') > 45 ? 30 : 21;
             $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
 
-            foreach ($valoresAncho as $colNum => $valStr) {
-                $largo = mb_strlen($valStr, 'UTF-8') + 3;
-                if ($largo > $anchos[$colNum]) {
-                    $anchos[$colNum] = $largo;
-                }
-            }
+            $this->actualizarAnchosDesdeFila($anchos, $valoresAncho);
 
             $filaActual++;
         }
 
         $ultimaFila = max($filaHeader, $filaActual - 1);
-        $colsXml = [];
-        for ($c = 1; $c <= $numColumnas; $c++) {
-            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
-            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
-        }
+        $colsXml = $this->construirColsXml($numColumnas, $anchos, $anchosMin, $anchosMax);
 
         return $this->construirSheetXml(
             $ultimaColumna,
@@ -1099,6 +1005,127 @@ class ExcelExportService
             $merges,
             false
         );
+    }
+
+    /**
+     * Agrega encabezados y límites de ancho para cada almacén (Stock + Prom. Costo)
+     * seguidos de Stock Total y Prom. Costo.
+     */
+    private function agregarColumnasAlmacenDetalle(
+        array $almacenesConsulta,
+        array $almacenesNombres,
+        array &$encabezados,
+        array &$anchosMin,
+        array &$anchosMax,
+        int $colIdx,
+        int $minStockAlm,
+        int $maxStockAlm,
+        int $minStockTot,
+        int $maxStockTot
+    ): int {
+        foreach ($almacenesConsulta as $codAlm) {
+            $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
+            $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
+            $anchosMin[$colIdx] = $minStockAlm;
+            $anchosMax[$colIdx] = $maxStockAlm;
+            $colIdx++;
+
+            $encabezados[] = "Prom. Costo ({$codAlm})";
+            $anchosMin[$colIdx] = 17;
+            $anchosMax[$colIdx] = 22;
+            $colIdx++;
+        }
+
+        $encabezados[] = 'Stock Total';
+        $anchosMin[$colIdx] = $minStockTot;
+        $anchosMax[$colIdx] = $maxStockTot;
+        $colIdx++;
+
+        $encabezados[] = 'Prom. Costo';
+        $anchosMin[$colIdx] = 16;
+        $anchosMax[$colIdx] = 20;
+        $colIdx++;
+
+        return $colIdx;
+    }
+
+    /**
+     * Agrega las celdas de Stock y Prom. Costo por cada almacén físico más las columnas totales.
+     */
+    private function agregarCeldasAlmacenYTotal(
+        array &$celdas,
+        array &$valoresAncho,
+        int &$c,
+        int $filaActual,
+        array $almacenesConsulta,
+        array $stockPorAlm,
+        array $costoPorAlm,
+        float $stockTotal,
+        ?float $costoTotal,
+        int $stNum,
+        int $stDec3,
+        int $stCenter
+    ): void {
+        foreach ($almacenesConsulta as $codAlm) {
+            $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
+            $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valAlm, $stNum);
+            $valoresAncho[$c] = number_format($valAlm, 0, '.', ',');
+            $c++;
+
+            $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
+                ? (float) $costoPorAlm[$codAlm]
+                : null;
+            $this->agregarCeldaCosto($celdas, $valoresAncho, $c, $filaActual, $valCostoAlm, $stDec3, $stCenter);
+        }
+
+        $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotal, $stNum);
+        $valoresAncho[$c] = number_format($stockTotal, 0, '.', ',');
+        $c++;
+
+        $this->agregarCeldaCosto($celdas, $valoresAncho, $c, $filaActual, $costoTotal, $stDec3, $stCenter);
+    }
+
+    private function agregarCeldaCosto(
+        array &$celdas,
+        array &$valoresAncho,
+        int &$c,
+        int $filaActual,
+        ?float $costo,
+        int $stDec3,
+        int $stCenter
+    ): void {
+        $ref = self::indiceAColumna($c) . $filaActual;
+        if ($costo !== null && $costo > 0.0) {
+            $celdas[] = $this->celdaNumero($ref, $costo, $stDec3);
+            $valoresAncho[$c] = '$' . number_format($costo, 3, '.', ',');
+        } else {
+            $celdas[] = $this->celdaTexto($ref, '-', $stCenter);
+            $valoresAncho[$c] = '-';
+        }
+        $c++;
+    }
+
+    private function actualizarAnchosDesdeFila(array &$anchos, array $valoresAncho): void
+    {
+        foreach ($valoresAncho as $colNum => $valStr) {
+            $largo = mb_strlen($valStr, 'UTF-8') + 3;
+            if ($largo > $anchos[$colNum]) {
+                $anchos[$colNum] = $largo;
+            }
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function construirColsXml(int $numColumnas, array $anchos, array $anchosMin, array $anchosMax): array
+    {
+        $colsXml = [];
+        for ($c = 1; $c <= $numColumnas; $c++) {
+            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
+            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
+        }
+        return $colsXml;
     }
 
     private function construirSheetXml(

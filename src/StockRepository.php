@@ -2439,16 +2439,6 @@ class StockRepository
     ): array {
         $porCategoria = [];
 
-        $formatearFecha = static function (mixed $val): ?string {
-            if ($val instanceof \DateTimeInterface) {
-                return $val->format('d/m/Y H:i');
-            }
-            if (is_string($val) && trim($val) !== '') {
-                return trim($val);
-            }
-            return null;
-        };
-
         foreach ($filas as $fila) {
             $linCod = trim((string) ($fila['lin_codigo'] ?? ''));
             $artCod = trim((string) ($fila['art_codigo'] ?? ''));
@@ -2457,47 +2447,25 @@ class StockRepository
             }
 
             if (!isset($porCategoria[$linCod][$artCod])) {
-                $porCategoria[$linCod][$artCod] = [
+                $porCategoria[$linCod][$artCod] = array_merge([
                     'art_codigo' => $artCod,
                     'art_nombre' => trim((string) ($fila['art_nombre'] ?? '')),
                     'unidad_medida' => trim((string) ($fila['unidad_medida'] ?? '')),
                     'fam_nombre' => trim((string) ($fila['fam_nombre'] ?? '')),
                     'tfa_nombre' => trim((string) ($fila['tfa_nombre'] ?? '')),
                     'estado_articulo' => strtoupper(trim((string) ($fila['estado_articulo'] ?? ''))),
-                    'fecha_deteccion' => $formatearFecha($fila['fecha_deteccion'] ?? null),
-                    'fecha_revision' => $formatearFecha($fila['fecha_revision'] ?? null),
-                    'stock_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
-                    'stock_actual' => 0.0,
-                    'costo_dolar_por_almacen' => array_fill_keys($almacenesConsulta, null),
-                    'costo_dolar_suma_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
-                    'costo_dolar_cnt_por_almacen' => array_fill_keys($almacenesConsulta, 0),
-                    'costo_dolar_suma' => 0.0,
-                    'costo_dolar_cnt' => 0,
-                    'costo_dolar' => null,
-                ];
+                    'fecha_deteccion' => self::formatearFechaValor($fila['fecha_deteccion'] ?? null),
+                    'fecha_revision' => self::formatearFechaValor($fila['fecha_revision'] ?? null),
+                ], self::inicializarMetricasAlmacen($almacenesConsulta));
             }
 
-            $almMov = trim((string) ($fila['alm_codigo'] ?? ''));
-            $stockAlm = (float) ($fila['stock_alm'] ?? 0);
-            $sumaCostoAlm = (float) ($fila['suma_costo_dolar'] ?? 0);
-            $cntCostoAlm = (int) ($fila['cnt_costo_dolar'] ?? 0);
-            if ($almMov !== '' && array_key_exists($almMov, $porCategoria[$linCod][$artCod]['stock_por_almacen'])) {
-                $porCategoria[$linCod][$artCod]['stock_por_almacen'][$almMov] += $stockAlm;
-                $porCategoria[$linCod][$artCod]['costo_dolar_suma_por_almacen'][$almMov] += $sumaCostoAlm;
-                $porCategoria[$linCod][$artCod]['costo_dolar_cnt_por_almacen'][$almMov] += $cntCostoAlm;
-                if ($porCategoria[$linCod][$artCod]['costo_dolar_cnt_por_almacen'][$almMov] > 0) {
-                    $porCategoria[$linCod][$artCod]['costo_dolar_por_almacen'][$almMov] =
-                        $porCategoria[$linCod][$artCod]['costo_dolar_suma_por_almacen'][$almMov]
-                        / $porCategoria[$linCod][$artCod]['costo_dolar_cnt_por_almacen'][$almMov];
-                }
-            }
-            $porCategoria[$linCod][$artCod]['stock_actual'] += $stockAlm;
-            $porCategoria[$linCod][$artCod]['costo_dolar_suma'] += $sumaCostoAlm;
-            $porCategoria[$linCod][$artCod]['costo_dolar_cnt'] += $cntCostoAlm;
-            if ($porCategoria[$linCod][$artCod]['costo_dolar_cnt'] > 0) {
-                $porCategoria[$linCod][$artCod]['costo_dolar'] =
-                    $porCategoria[$linCod][$artCod]['costo_dolar_suma'] / $porCategoria[$linCod][$artCod]['costo_dolar_cnt'];
-            }
+            self::acumularMetricasAlmacen(
+                $porCategoria[$linCod][$artCod],
+                trim((string) ($fila['alm_codigo'] ?? '')),
+                (float) ($fila['stock_alm'] ?? 0),
+                (float) ($fila['suma_costo_dolar'] ?? 0),
+                (int) ($fila['cnt_costo_dolar'] ?? 0)
+            );
         }
 
         $prioridadEstado = static fn(string $est): int => match ($est) {
@@ -3339,24 +3307,12 @@ class StockRepository
         int $disponible,
         array $linCodigos
     ): array {
-        $nombreLimpio = trim((string) preg_replace('/\s+/', ' ', $nombre));
-        if ($nombreLimpio === '') {
-            throw new RuntimeException('El nombre del grupo es obligatorio.');
-        }
-        if (mb_strlen($nombreLimpio, 'UTF-8') > 50) {
-            throw new RuntimeException('El nombre del grupo admite máximo 50 caracteres.');
-        }
-        if (!preg_match('/^\d{1,9}$/D', $stockMinimo)) {
-            throw new RuntimeException('El stock mínimo debe ser un número entero positivo o cero.');
-        }
-        if (!in_array($disponible, [0, 1], true)) {
-            throw new RuntimeException('El valor de disponibilidad no es válido.');
-        }
-
-        $codigosLimpios = array_values(array_unique(array_filter(
-            array_map(static fn(mixed $c): string => trim((string) $c), $linCodigos),
-            static fn(string $c): bool => $c !== '' && strlen($c) <= 3
-        )));
+        ['nombre' => $nombreLimpio, 'codigos' => $codigosLimpios] = $this->validarYNormalizarDatosGrupo(
+            $nombre,
+            $stockMinimo,
+            $disponible,
+            $linCodigos
+        );
 
         $db = $this->database;
         $tablaGrupo = self::TABLA_GRUPO;
@@ -3430,19 +3386,12 @@ class StockRepository
         if ($idGrupo <= 0) {
             throw new RuntimeException('Identificador de grupo no válido.');
         }
-        $nombreLimpio = trim((string) preg_replace('/\s+/', ' ', $nombre));
-        if ($nombreLimpio === '') {
-            throw new RuntimeException('El nombre del grupo es obligatorio.');
-        }
-        if (mb_strlen($nombreLimpio, 'UTF-8') > 50) {
-            throw new RuntimeException('El nombre del grupo admite máximo 50 caracteres.');
-        }
-        if (!preg_match('/^\d{1,9}$/D', $stockMinimo)) {
-            throw new RuntimeException('El stock mínimo debe ser un número entero positivo o cero.');
-        }
-        if (!in_array($disponible, [0, 1], true)) {
-            throw new RuntimeException('El valor de disponibilidad no es válido.');
-        }
+        ['nombre' => $nombreLimpio, 'codigos' => $codigosNuevos] = $this->validarYNormalizarDatosGrupo(
+            $nombre,
+            $stockMinimo,
+            $disponible,
+            $linCodigos
+        );
 
         $actual = $this->obtenerGrupoCompleto($empresa, $almacen, $idGrupo);
         if ($actual === null) {
@@ -3451,11 +3400,6 @@ class StockRepository
 
         $codigosActuales = array_map(static fn(array $c): string => $c['lin_codigo'], $actual['categorias']);
         sort($codigosActuales);
-
-        $codigosNuevos = array_values(array_unique(array_filter(
-            array_map(static fn(mixed $c): string => trim((string) $c), $linCodigos),
-            static fn(string $c): bool => $c !== '' && strlen($c) <= 3
-        )));
         sort($codigosNuevos);
 
         $cambiaronCategorias = ($codigosActuales !== $codigosNuevos);
@@ -4084,16 +4028,7 @@ class StockRepository
 
             $clave = "{$emp}|{$alm}|{$lin}|{$art}";
             if (!isset($agrupado[$clave])) {
-                $fechaRaw = $f['fecha_deteccion'] ?? null;
-                if ($fechaRaw instanceof \DateTimeInterface) {
-                    $fechaFmt = $fechaRaw->format('d/m/Y H:i');
-                } elseif (is_string($fechaRaw) && trim($fechaRaw) !== '') {
-                    $fechaFmt = trim($fechaRaw);
-                } else {
-                    $fechaFmt = $ahoraFmt;
-                }
-
-                $agrupado[$clave] = [
+                $agrupado[$clave] = array_merge([
                     'emp_codigo' => $emp,
                     'alm_codigo' => $alm,
                     'lin_codigo' => $lin,
@@ -4105,42 +4040,119 @@ class StockRepository
                     'unidad_medida' => trim((string) ($f['unidad_medida'] ?? '')),
                     'estado' => 'PENDIENTE',
                     'notificado' => (int) ($f['notificado'] ?? 0),
-                    'fecha_deteccion' => $fechaFmt,
-                    'stock_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
-                    'stock_actual' => 0.0,
-                    'costo_dolar_por_almacen' => array_fill_keys($almacenesConsulta, null),
-                    'costo_dolar_suma_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
-                    'costo_dolar_cnt_por_almacen' => array_fill_keys($almacenesConsulta, 0),
-                    'costo_dolar_suma' => 0.0,
-                    'costo_dolar_cnt' => 0,
-                    'costo_dolar' => null,
-                ];
+                    'fecha_deteccion' => (string) self::formatearFechaValor($f['fecha_deteccion'] ?? null, $ahoraFmt),
+                ], self::inicializarMetricasAlmacen($almacenesConsulta));
             }
 
-            $movAlm = trim((string) ($f['mov_alm_codigo'] ?? ''));
-            $stockAlm = (float) ($f['stock_alm'] ?? 0);
-            $sumaCostoAlm = (float) ($f['suma_costo_dolar'] ?? 0);
-            $cntCostoAlm = (int) ($f['cnt_costo_dolar'] ?? 0);
-            if ($movAlm !== '' && array_key_exists($movAlm, $agrupado[$clave]['stock_por_almacen'])) {
-                $agrupado[$clave]['stock_por_almacen'][$movAlm] += $stockAlm;
-                $agrupado[$clave]['costo_dolar_suma_por_almacen'][$movAlm] += $sumaCostoAlm;
-                $agrupado[$clave]['costo_dolar_cnt_por_almacen'][$movAlm] += $cntCostoAlm;
-                if ($agrupado[$clave]['costo_dolar_cnt_por_almacen'][$movAlm] > 0) {
-                    $agrupado[$clave]['costo_dolar_por_almacen'][$movAlm] =
-                        $agrupado[$clave]['costo_dolar_suma_por_almacen'][$movAlm]
-                        / $agrupado[$clave]['costo_dolar_cnt_por_almacen'][$movAlm];
-                }
-            }
-            $agrupado[$clave]['stock_actual'] += $stockAlm;
-            $agrupado[$clave]['costo_dolar_suma'] += $sumaCostoAlm;
-            $agrupado[$clave]['costo_dolar_cnt'] += $cntCostoAlm;
-            if ($agrupado[$clave]['costo_dolar_cnt'] > 0) {
-                $agrupado[$clave]['costo_dolar'] =
-                    $agrupado[$clave]['costo_dolar_suma'] / $agrupado[$clave]['costo_dolar_cnt'];
-            }
+            self::acumularMetricasAlmacen(
+                $agrupado[$clave],
+                trim((string) ($f['mov_alm_codigo'] ?? '')),
+                (float) ($f['stock_alm'] ?? 0),
+                (float) ($f['suma_costo_dolar'] ?? 0),
+                (int) ($f['cnt_costo_dolar'] ?? 0)
+            );
         }
 
         return array_values($agrupado);
+    }
+
+    /**
+     * Formatea un valor de fecha SQL Server (DateTimeInterface o string) a 'd/m/Y H:i'.
+     */
+    private static function formatearFechaValor(mixed $val, ?string $default = null): ?string
+    {
+        if ($val instanceof \DateTimeInterface) {
+            return $val->format('d/m/Y H:i');
+        }
+        if (is_string($val) && trim($val) !== '') {
+            return trim($val);
+        }
+        return $default;
+    }
+
+    /**
+     * Inicializa los acumuladores de stock y costo ponderado por almacén físico.
+     *
+     * @param string[] $almacenesConsulta
+     * @return array<string, mixed>
+     */
+    private static function inicializarMetricasAlmacen(array $almacenesConsulta): array
+    {
+        return [
+            'stock_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
+            'stock_actual' => 0.0,
+            'costo_dolar_por_almacen' => array_fill_keys($almacenesConsulta, null),
+            'costo_dolar_suma_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
+            'costo_dolar_cnt_por_almacen' => array_fill_keys($almacenesConsulta, 0),
+            'costo_dolar_suma' => 0.0,
+            'costo_dolar_cnt' => 0,
+            'costo_dolar' => null,
+        ];
+    }
+
+    /**
+     * Acumula stock y costo ponderado de un almacén físico en una entrada pivoteada de artículo.
+     */
+    private static function acumularMetricasAlmacen(
+        array &$entrada,
+        string $codAlm,
+        float $stockAlm,
+        float $sumaCostoAlm,
+        int $cntCostoAlm
+    ): void {
+        if ($codAlm !== '' && array_key_exists($codAlm, $entrada['stock_por_almacen'])) {
+            $entrada['stock_por_almacen'][$codAlm] += $stockAlm;
+            $entrada['costo_dolar_suma_por_almacen'][$codAlm] += $sumaCostoAlm;
+            $entrada['costo_dolar_cnt_por_almacen'][$codAlm] += $cntCostoAlm;
+            if ($entrada['costo_dolar_cnt_por_almacen'][$codAlm] > 0) {
+                $entrada['costo_dolar_por_almacen'][$codAlm] =
+                    $entrada['costo_dolar_suma_por_almacen'][$codAlm]
+                    / $entrada['costo_dolar_cnt_por_almacen'][$codAlm];
+            }
+        }
+        $entrada['stock_actual'] += $stockAlm;
+        $entrada['costo_dolar_suma'] += $sumaCostoAlm;
+        $entrada['costo_dolar_cnt'] += $cntCostoAlm;
+        if ($entrada['costo_dolar_cnt'] > 0) {
+            $entrada['costo_dolar'] = $entrada['costo_dolar_suma'] / $entrada['costo_dolar_cnt'];
+        }
+    }
+
+    /**
+     * Valida nombre, stock mínimo, disponibilidad y normaliza la lista de categorías de un grupo.
+     *
+     * @param string[] $linCodigos
+     * @return array{nombre: string, codigos: string[]}
+     */
+    private function validarYNormalizarDatosGrupo(
+        string $nombre,
+        string $stockMinimo,
+        int $disponible,
+        array $linCodigos
+    ): array {
+        $nombreLimpio = trim((string) preg_replace('/\s+/', ' ', $nombre));
+        if ($nombreLimpio === '') {
+            throw new RuntimeException('El nombre del grupo es obligatorio.');
+        }
+        if (mb_strlen($nombreLimpio, 'UTF-8') > 50) {
+            throw new RuntimeException('El nombre del grupo admite máximo 50 caracteres.');
+        }
+        if (!preg_match('/^\d{1,9}$/D', $stockMinimo)) {
+            throw new RuntimeException('El stock mínimo debe ser un número entero positivo o cero.');
+        }
+        if (!in_array($disponible, [0, 1], true)) {
+            throw new RuntimeException('El valor de disponibilidad no es válido.');
+        }
+
+        $codigosLimpios = array_values(array_unique(array_filter(
+            array_map(static fn(mixed $c): string => trim((string) $c), $linCodigos),
+            static fn(string $c): bool => $c !== '' && strlen($c) <= 3
+        )));
+
+        return [
+            'nombre' => $nombreLimpio,
+            'codigos' => $codigosLimpios,
+        ];
     }
 
     /**
@@ -4406,87 +4418,13 @@ class StockRepository
             throw new RuntimeException('Ninguno de los artículos enviados para guardar selección es válido.');
         }
 
-        $db = $this->database;
-        $tablaCatArt = self::TABLA_CAT_ARTICULO;
-        $empLimpio = trim($empresa);
-        $almLimpio = trim($almacen);
-        $afectadas = 0;
+        $afectadas = $this->upsertEstadosArticulosEnTransaccion($empresa, $almacen, $normalizados);
 
-        if (sqlsrv_begin_transaction($this->connection) === false) {
-            throw $this->crearErrorSql('No se pudo iniciar la transacción para guardar la selección de artículos');
-        }
-
-        try {
-            $sqlUpd = "
-                UPDATE [{$db}].dbo.{$tablaCatArt}
-                SET estado = ?,
-                    notificado = 1,
-                    fecha_revision = SYSDATETIME()
-                WHERE emp_codigo = CAST(? AS CHAR(3))
-                  AND lin_codigo = CAST(? AS CHAR(3))
-                  AND alm_codigo = CAST(? AS CHAR(3))
-                  AND RTRIM(art_codigo) = ?;
-            ";
-
-            $sqlIns = "
-                INSERT INTO [{$db}].dbo.{$tablaCatArt}
-                    (emp_codigo, lin_codigo, alm_codigo, art_codigo, estado, notificado, fecha_deteccion, fecha_revision)
-                SELECT
-                    cfg.emp_codigo,
-                    cfg.lin_codigo,
-                    cfg.alm_codigo,
-                    m.art_codigo,
-                    ?,
-                    1,
-                    SYSDATETIME(),
-                    SYSDATETIME()
-                FROM [{$db}].dbo.cfg_alerta_stock_categoria cfg
-                INNER JOIN [{$db}].dbo.mae_articulo m
-                    ON m.emp_codigo = cfg.emp_codigo
-                    AND m.lin_codigo = cfg.lin_codigo
-                WHERE cfg.emp_codigo = CAST(? AS CHAR(3))
-                  AND cfg.lin_codigo = CAST(? AS CHAR(3))
-                  AND cfg.alm_codigo = CAST(? AS CHAR(3))
-                  AND RTRIM(m.art_codigo) = ?
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM [{$db}].dbo.{$tablaCatArt} ca
-                      WHERE ca.emp_codigo = cfg.emp_codigo
-                        AND ca.lin_codigo = cfg.lin_codigo
-                        AND ca.alm_codigo = cfg.alm_codigo
-                        AND ca.art_codigo = m.art_codigo
-                  );
-            ";
-
-            foreach ($normalizados as $reg) {
-                $upd = $this->ejecutar(
-                    $sqlUpd,
-                    [$reg['estado'], $empLimpio, $reg['lin_codigo'], $almLimpio, $reg['art_codigo']],
-                    'No se pudo actualizar el estado del artículo en la categoría.'
-                );
-
-                if ($upd === 0) {
-                    $upd = $this->ejecutar(
-                        $sqlIns,
-                        [$reg['estado'], $empLimpio, $reg['lin_codigo'], $almLimpio, $reg['art_codigo']],
-                        'No se pudo registrar el estado del artículo en la categoría.'
-                    );
-                }
-
-                $afectadas += $upd;
-            }
-
-            sqlsrv_commit($this->connection);
-
-            return [
-                'actualizados' => $afectadas,
-                'activos' => $activos,
-                'excluidos' => $excluidos,
-            ];
-        } catch (\Throwable $e) {
-            sqlsrv_rollback($this->connection);
-            throw $e;
-        }
+        return [
+            'actualizados' => $afectadas,
+            'activos' => $activos,
+            'excluidos' => $excluidos,
+        ];
     }
 
     /**
@@ -4509,6 +4447,43 @@ class StockRepository
             throw new RuntimeException('No se recibieron artículos para actualizar.');
         }
 
+        $normalizados = [];
+        $vistos = [];
+        foreach ($paresLinArt as $par) {
+            $lin = trim((string) ($par['lin_codigo'] ?? ''));
+            $art = trim((string) ($par['art_codigo'] ?? ''));
+            if ($lin === '' || strlen($lin) > 3 || $art === '' || strlen($art) > 15) {
+                continue;
+            }
+            $clave = "{$lin}|{$art}";
+            if (isset($vistos[$clave])) {
+                continue;
+            }
+            $vistos[$clave] = true;
+            $normalizados[] = [
+                'lin_codigo' => $lin,
+                'art_codigo' => $art,
+                'estado' => $estadoNorm,
+            ];
+        }
+
+        if (empty($normalizados)) {
+            return 0;
+        }
+
+        return $this->upsertEstadosArticulosEnTransaccion($empresa, $almacen, $normalizados);
+    }
+
+    /**
+     * Actualiza o inserta en una transacción el estado (ACTIVO / EXCLUIDO) de artículos en cfg_categoria_articulo.
+     *
+     * @param array<int, array{lin_codigo: string, art_codigo: string, estado: string}> $registros
+     */
+    private function upsertEstadosArticulosEnTransaccion(
+        string $empresa,
+        string $almacen,
+        array $registros
+    ): int {
         $db = $this->database;
         $tablaCatArt = self::TABLA_CAT_ARTICULO;
         $empLimpio = trim($empresa);
@@ -4520,7 +4495,6 @@ class StockRepository
         }
 
         try {
-            $vistos = [];
             $sqlUpd = "
                 UPDATE [{$db}].dbo.{$tablaCatArt}
                 SET estado = ?,
@@ -4562,28 +4536,17 @@ class StockRepository
                   );
             ";
 
-            foreach ($paresLinArt as $par) {
-                $lin = trim((string) ($par['lin_codigo'] ?? ''));
-                $art = trim((string) ($par['art_codigo'] ?? ''));
-                if ($lin === '' || strlen($lin) > 3 || $art === '' || strlen($art) > 15) {
-                    continue;
-                }
-                $clave = "{$lin}|{$art}";
-                if (isset($vistos[$clave])) {
-                    continue;
-                }
-                $vistos[$clave] = true;
-
+            foreach ($registros as $reg) {
                 $upd = $this->ejecutar(
                     $sqlUpd,
-                    [$estadoNorm, $empLimpio, $lin, $almLimpio, $art],
+                    [$reg['estado'], $empLimpio, $reg['lin_codigo'], $almLimpio, $reg['art_codigo']],
                     'No se pudo actualizar el estado del artículo en la categoría.'
                 );
 
                 if ($upd === 0) {
                     $upd = $this->ejecutar(
                         $sqlIns,
-                        [$estadoNorm, $empLimpio, $lin, $almLimpio, $art],
+                        [$reg['estado'], $empLimpio, $reg['lin_codigo'], $almLimpio, $reg['art_codigo']],
                         'No se pudo registrar el estado del artículo en la categoría.'
                     );
                 }
