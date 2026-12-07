@@ -65,54 +65,97 @@ function swalEntendido(icon, title, html) {
   });
 }
 
-// Helper reutilizable para peticiones AJAX que devuelven JSON
-function fetchJson(url, opciones = {}) {
-  const headers = Object.assign(
-    { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
-    opciones.headers || {},
-  );
-  return fetch(url, Object.assign({}, opciones, { headers })).then((r) =>
-    r
-      .json()
-      .then((data) => ({ ok: r.ok, status: r.status, data }))
-      .catch(() => ({
-        ok: false,
-        status: r.status,
-        data: { exito: false, error: "Respuesta inválida del servidor." },
-      })),
-  );
-}
-
-// Helper reutilizable para confirmaciones estándar con botones unificados
-function swalConfirmar(opts) {
+// Aviso de error con texto plano seguro (sin HTML)
+function swalError(titulo, mensaje) {
   return Swal.fire({
-    title: opts.title || "¿Estás seguro?",
-    html: opts.html || undefined,
-    text: opts.text || undefined,
-    icon: opts.icon || "question",
-    showCancelButton: true,
+    icon: "error",
+    title: titulo,
+    text: mensaje,
     confirmButtonColor: COLOR_BTN_PRIMARIO,
-    cancelButtonColor: COLOR_BTN_CANCELAR,
-    confirmButtonText: opts.confirmText || "Confirmar",
-    cancelButtonText: opts.cancelText || "Cancelar",
-    reverseButtons: true,
-    focusCancel: true,
+    confirmButtonText: "Entendido",
   });
 }
 
-// Modal de progreso mientras se guarda un formulario (requiere SweetAlert2)
-function mostrarGuardando(titulo, detalle) {
-  Swal.fire({
+// Aviso de éxito que se cierra automáticamente
+function swalExitoAuto(titulo, mensaje, timer = 2400) {
+  return Swal.fire({
+    icon: "success",
     title: titulo,
-    html:
-      detalle +
-      '<br><small style="color: #64748b;">Por favor espera un momento...</small>',
+    text: mensaje,
+    timer: timer,
+    timerProgressBar: true,
+    showConfirmButton: false,
+  });
+}
+
+// Modal de confirmación con estilos y botones unificados
+function swalConfirmar(opts = {}) {
+  return Swal.fire(
+    Object.assign(
+      {
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: COLOR_BTN_PRIMARIO,
+        cancelButtonColor: COLOR_BTN_CANCELAR,
+        cancelButtonText: "Cancelar",
+        reverseButtons: true,
+        focusCancel: true,
+      },
+      opts,
+    ),
+  );
+}
+
+// Modal de carga bloqueante con spinner
+function swalCargando(titulo, html = "") {
+  const cfg = {
+    title: titulo,
     allowOutsideClick: false,
     allowEscapeKey: false,
     didOpen: () => {
       Swal.showLoading();
     },
+  };
+  if (html) {
+    cfg.html = html;
+  }
+  return Swal.fire(cfg);
+}
+
+// Modal de progreso mientras se guarda un formulario (requiere SweetAlert2)
+function mostrarGuardando(titulo, detalle) {
+  return swalCargando(
+    titulo,
+    detalle +
+      '<br><small style="color: #64748b;">Por favor espera un momento...</small>',
+  );
+}
+
+// Petición AJAX JSON estándar con validación de respuesta y manejo de error
+async function fetchJson(
+  url,
+  opciones = {},
+  mensajeError = "Error en la comunicación con el servidor.",
+) {
+  const { validarExito = true, headers = {}, ...restOpts } = opciones;
+  const res = await fetch(url, {
+    ...restOpts,
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      ...headers,
+    },
   });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (_) {
+    throw new Error("Respuesta inválida del servidor.");
+  }
+  if (!res.ok || (validarExito && (!data || !data.exito))) {
+    throw new Error((data && data.error) || mensajeError);
+  }
+  return data;
 }
 
 /**
@@ -377,6 +420,144 @@ function obtenerNombreAlmacenDesglose(codAlm, mapaNombres = {}) {
 }
 
 /**
+ * Inicializa acumuladores de stock y costo ponderado por almacén físico.
+ *
+ * @param {string[]} almacenes
+ * @returns {{ stockPorAlm: Object, costoSumaPorAlm: Object, costoCntPorAlm: Object }}
+ */
+function crearAcumuladorAlmacenesDesglose(almacenes) {
+  const stockPorAlm = {};
+  const costoSumaPorAlm = {};
+  const costoCntPorAlm = {};
+  almacenes.forEach((codAlm) => {
+    stockPorAlm[codAlm] = 0;
+    costoSumaPorAlm[codAlm] = 0;
+    costoCntPorAlm[codAlm] = 0;
+  });
+  return { stockPorAlm, costoSumaPorAlm, costoCntPorAlm };
+}
+
+/**
+ * Construye los encabezados <th> de Stock y Prom. Costo para cada almacén físico.
+ *
+ * @param {string[]} almacenes
+ * @param {Object} [mapaNombres]
+ * @param {Object} [opciones]
+ * @param {string} [opciones.claseCol]
+ * @param {boolean} [opciones.dobleLinea]
+ * @returns {string}
+ */
+function construirThAlmacenesDesglose(almacenes, mapaNombres = {}, opciones = {}) {
+  const claseCol = opciones.claseCol || "desglose-col-num";
+  const dobleLinea = opciones.dobleLinea !== false;
+
+  return almacenes
+    .map((codAlm) => {
+      const nombreAlm = obtenerNombreAlmacenDesglose(codAlm, mapaNombres);
+      if (!dobleLinea) {
+        return (
+          `<th class="${claseCol}">${escapeHtml(nombreAlm ? `${nombreAlm} (${codAlm})` : codAlm)}</th>` +
+          `<th class="${claseCol}" title="Prom. Costo ${escapeHtml(nombreAlm || codAlm)} (${escapeHtml(codAlm)})">Prom. Costo (${escapeHtml(codAlm)})</th>`
+        );
+      }
+      const thStock = !nombreAlm
+        ? `<th class="${claseCol}">Stock ${escapeHtml(codAlm)}</th>`
+        : `<th class="${claseCol} desglose-th-almacen" title="Stock ${escapeHtml(nombreAlm)} (${escapeHtml(codAlm)})">` +
+          `<span class="desglose-th-alm-nombre">${escapeHtml(nombreAlm)}</span>` +
+          `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
+          `</th>`;
+      const thCosto =
+        `<th class="${claseCol} desglose-th-almacen" title="Prom. Costo ${escapeHtml(nombreAlm || codAlm)} (${escapeHtml(codAlm)})">` +
+        `<span class="desglose-th-alm-nombre">Prom. Costo</span>` +
+        `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
+        `</th>`;
+      return thStock + thCosto;
+    })
+    .join("");
+}
+
+/**
+ * Construye las celdas <td> de Stock y Prom. Costo por almacén para un artículo,
+ * y opcionalmente acumula los valores en el acumulador de totales.
+ *
+ * @param {Object} art
+ * @param {string[]} almacenes
+ * @param {Object} [opciones]
+ * @param {string} [opciones.claseCol]
+ * @param {Object|null} [opciones.acumulador]
+ * @param {boolean} [opciones.sumar]
+ * @returns {string}
+ */
+function construirCeldasAlmacenesDesglose(art, almacenes, opciones = {}) {
+  const claseCol = opciones.claseCol || "desglose-col-num";
+  const acum = opciones.acumulador || null;
+  const sumar = Boolean(acum && opciones.sumar !== false);
+  const ume = String(art.unidad_medida || "");
+
+  return almacenes
+    .map((codAlm) => {
+      const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
+      const valAlm = infoAlm ? Number(infoAlm.valor) || 0 : 0;
+      const txtAlm = formatearStockOCero(
+        valAlm,
+        infoAlm && infoAlm.formateado ? infoAlm.formateado : "",
+        ume,
+      );
+      const txtCostoAlm = formatearCostoDolar(
+        infoAlm ? infoAlm.costo_dolar : null,
+        infoAlm && infoAlm.costo_dolar_formateado
+          ? infoAlm.costo_dolar_formateado
+          : "",
+      );
+      if (sumar) {
+        acum.stockPorAlm[codAlm] += valAlm;
+        acum.costoSumaPorAlm[codAlm] += infoAlm
+          ? Number(infoAlm.costo_dolar_suma) || 0
+          : 0;
+        acum.costoCntPorAlm[codAlm] += infoAlm
+          ? Number(infoAlm.costo_dolar_cnt) || 0
+          : 0;
+      }
+      const clsCero = Math.abs(valAlm) < 0.000001 ? " desglose-valor-cero" : "";
+      const clsCeroCosto = txtCostoAlm === "-" ? " desglose-valor-cero" : "";
+      return (
+        `<td class="${claseCol}${clsCero}">${escapeHtml(txtAlm)}</td>` +
+        `<td class="${claseCol}${clsCeroCosto}">${escapeHtml(txtCostoAlm)}</td>`
+      );
+    })
+    .join("");
+}
+
+/**
+ * Construye las celdas <td> del tfoot con stock total y Prom. Costo por almacén.
+ *
+ * @param {string[]} almacenes
+ * @param {{ stockPorAlm: Object, costoSumaPorAlm: Object, costoCntPorAlm: Object }} acum
+ * @param {string} [unidadFooter]
+ * @param {string} [claseCol]
+ * @returns {string}
+ */
+function construirTdsTotalesAlmacenesDesglose(
+  almacenes,
+  acum,
+  unidadFooter = "",
+  claseCol = "desglose-col-num",
+) {
+  return almacenes
+    .map((codAlm) => {
+      const promCostoAlm =
+        acum.costoCntPorAlm[codAlm] > 0
+          ? acum.costoSumaPorAlm[codAlm] / acum.costoCntPorAlm[codAlm]
+          : null;
+      return (
+        `<td class="${claseCol}">${escapeHtml(formatearStockOCero(acum.stockPorAlm[codAlm], "", unidadFooter))}</td>` +
+        `<td class="${claseCol}">${escapeHtml(formatearCostoDolar(promCostoAlm))}</td>`
+      );
+    })
+    .join("");
+}
+
+/**
  * Renderiza la tabla HTML del desglose de artículos de una categoría dentro de un contenedor,
  * aplicando filtro de texto y el filtro booleano soloConStock.
  *
@@ -616,14 +797,7 @@ function renderizarTablaDesgloseArticulos(
     }
   });
 
-  const totalesPorAlm = {};
-  const costoSumaPorAlm = {};
-  const costoCntPorAlm = {};
-  almacenesLista.forEach((a) => {
-    totalesPorAlm[a] = 0;
-    costoSumaPorAlm[a] = 0;
-    costoCntPorAlm[a] = 0;
-  });
+  const acumAlm = crearAcumuladorAlmacenesDesglose(almacenesLista);
   let sumaTotalVisible = 0;
   let sumaCostoVisible = 0;
   let cntCostoVisible = 0;
@@ -654,37 +828,11 @@ function renderizarTablaDesgloseArticulos(
       contadosVisibles++;
     }
 
-    let celdasAlmHtml = "";
-    almacenesLista.forEach((codAlm) => {
-      const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
-      const valAlm = infoAlm ? Number(infoAlm.valor) || 0 : 0;
-      const txtAlm = formatearStockOCero(
-        valAlm,
-        infoAlm && infoAlm.formateado ? infoAlm.formateado : "",
-        ume,
-      );
-      const valCostoAlm = infoAlm ? infoAlm.costo_dolar : null;
-      const txtCostoAlm = formatearCostoDolar(
-        valCostoAlm,
-        infoAlm && infoAlm.costo_dolar_formateado
-          ? infoAlm.costo_dolar_formateado
-          : "",
-      );
-      if (estaMarcado) {
-        totalesPorAlm[codAlm] += valAlm;
-        costoSumaPorAlm[codAlm] += infoAlm
-          ? Number(infoAlm.costo_dolar_suma) || 0
-          : 0;
-        costoCntPorAlm[codAlm] += infoAlm
-          ? Number(infoAlm.costo_dolar_cnt) || 0
-          : 0;
-      }
-      const claseCero =
-        Math.abs(valAlm) < 0.000001 ? " desglose-valor-cero" : "";
-      const claseCeroCosto = txtCostoAlm === "-" ? " desglose-valor-cero" : "";
-      celdasAlmHtml += `<td class="desglose-col-num${claseCero}">${escapeHtml(txtAlm)}</td>`;
-      celdasAlmHtml += `<td class="desglose-col-num${claseCeroCosto}">${escapeHtml(txtCostoAlm)}</td>`;
-    });
+    const celdasAlmHtml = construirCeldasAlmacenesDesglose(
+      art,
+      almacenesLista,
+      { acumulador: acumAlm, sumar: estaMarcado },
+    );
 
     const txtTotalArt = formatearStockOCero(
       stockTotalArt,
@@ -767,36 +915,15 @@ function renderizarTablaDesgloseArticulos(
           ? datosDesglose.unidad_medida
           : "";
 
-  const thAlmacenesHtml = almacenesLista
-    .map((codAlm) => {
-      const nombreAlm = obtenerNombreAlmacenDesglose(codAlm, mapaNombres);
-      const thStock = !nombreAlm
-        ? `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`
-        : `<th class="desglose-col-num desglose-th-almacen" title="Stock ${escapeHtml(nombreAlm)} (${escapeHtml(codAlm)})">` +
-          `<span class="desglose-th-alm-nombre">${escapeHtml(nombreAlm)}</span>` +
-          `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
-          `</th>`;
-      const thCosto =
-        `<th class="desglose-col-num desglose-th-almacen" title="Prom. Costo ${escapeHtml(nombreAlm || codAlm)} (${escapeHtml(codAlm)})">` +
-        `<span class="desglose-th-alm-nombre">Prom. Costo</span>` +
-        `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
-        `</th>`;
-      return thStock + thCosto;
-    })
-    .join("");
-
-  const tdTotalesAlmHtml = almacenesLista
-    .map((codAlm) => {
-      const promCostoAlm =
-        costoCntPorAlm[codAlm] > 0
-          ? costoSumaPorAlm[codAlm] / costoCntPorAlm[codAlm]
-          : null;
-      return (
-        `<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totalesPorAlm[codAlm], "", unidadFooter))}</td>` +
-        `<td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promCostoAlm))}</td>`
-      );
-    })
-    .join("");
+  const thAlmacenesHtml = construirThAlmacenesDesglose(
+    almacenesLista,
+    mapaNombres,
+  );
+  const tdTotalesAlmHtml = construirTdsTotalesAlmacenesDesglose(
+    almacenesLista,
+    acumAlm,
+    unidadFooter,
+  );
 
   let etiquetaTotalVisibles;
   if (controlActivo && !soloActivos) {
@@ -976,9 +1103,6 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
       alCambiarSeleccion: renderizar,
       alGuardarSeleccion: opciones.alGuardarSeleccion,
     });
-    if (typeof opciones.alRenderizar === "function") {
-      opciones.alRenderizar(datosActuales);
-    }
   }
 
   function reiniciarControles() {
@@ -1060,23 +1184,11 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
       codigo,
     });
 
-    fetch(`consultar_articulo.php?${params.toString()}`, {
-      headers: {
-        Accept: "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-      },
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok || !data || !data.exito) {
-          throw new Error(
-            (data && data.error) ||
-              "No se pudo cargar el desglose de artículos.",
-          );
-        }
-        return data;
-      })
+    fetchJson(
+      `consultar_articulo.php?${params.toString()}`,
+      { signal: controller.signal },
+      "No se pudo cargar el desglose de artículos.",
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
         if (abortController === controller) {

@@ -8,9 +8,6 @@ use Manue\SistemaNotificaciones\StockRepository;
 require_once __DIR__ . '/seguridad.php';
 require_once __DIR__ . '/includes/componentes_index.php';
 
-// 2. Cargar las variables de entorno.
-$raizProyecto = dirname(__DIR__);
-
 // Validar autorización y recuperar almacén activo
 $almActivo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
 $nombreAlmacen = getNombreAlmacen($almActivo);
@@ -271,8 +268,6 @@ require __DIR__ . '/includes/layout_head.php';
 <main class="contenedor">
     <?php
     $tituloEncabezado = 'ALMACÉN - ' . strtoupper(getNombreAlmacen($almActivo));
-    $etiquetaAlmsActivo = getEtiquetaAlmacenes($almActivo);
-    $prefijoAlmsActivo = esAlmacenCompuesto($almActivo) ? 'Almacenes' : 'Almacén';
     ob_start();
     ?>
         <a href="seleccionar_almacen.php" class="btn btn-secundario" title="Cambiar de almacén">
@@ -704,12 +699,9 @@ document.addEventListener('DOMContentLoaded', function() {
         totalRegistros: <?= (int) $totalRegistrosFiltrados ?>,
         pagina: <?= (int) $paginaActual ?>,
         porPagina: <?= (int) $porPagina ?>,
-        totalPaginas: <?= (int) $totalPaginas ?>,
         busqueda: <?= json_encode($busqueda, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>,
         almCodigo: <?= json_encode($almActivo, JSON_UNESCAPED_UNICODE) ?>,
-        pendientesNuevos: <?= (int) ($pendientesInfo['total'] ?? 0) ?>,
-        filtroPendientes: <?= json_encode($filtroPendientes === '1') ?>,
         csrfToken: <?= json_encode(generarTokenCsrf(), JSON_UNESCAPED_UNICODE) ?>
     });
 });

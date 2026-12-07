@@ -6,8 +6,6 @@ use Manue\SistemaNotificaciones\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
-
 // Validar autorización y obtener el almacén activo
 $almCodigo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
 $almNombre = getNombreAlmacen($almCodigo);
@@ -40,9 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // 2. Recibir los datos editables.
         $artCodigo = trim($_POST['art_codigo'] ?? '');
         $stockMinimo = str_replace(',', '', trim($_POST['stock_minimo'] ?? ''));
-        if (str_starts_with($stockMinimo, '.')) {
-            $stockMinimo = '0' . $stockMinimo;
-        }
         $categoria = trim($_POST['categoria'] ?? '');
         $famNombre = trim($_POST['fam_nombre'] ?? '');
         $tfaNombre = trim($_POST['tfa_nombre'] ?? '');
@@ -60,12 +55,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $esPorCategoria
                     ? 'El código de categoría y el stock mínimo son obligatorios.'
                     : 'El código de artículo y el stock mínimo son obligatorios.'
-            );
-        }
-
-        if (!in_array($disponible, [0, 1], true)) {
-            throw new RuntimeException(
-                'El valor del campo disponibilidad no es válido.'
             );
         }
 

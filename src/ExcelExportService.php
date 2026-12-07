@@ -134,19 +134,7 @@ class ExcelExportService
             $anchos[$colNum] = max($anchos[$colNum], mb_strlen($tituloCol, 'UTF-8') + 5);
         }
 
-        $tituloBanner = trim((string) ($contexto['titulo_banner'] ?? ''));
-        if ($tituloBanner === '') {
-            $tituloBanner = 'REPORTE DE MONITOREO DE STOCK MÍNIMO - ' . mb_strtoupper($almNombre, 'UTF-8');
-        }
-        $tituloBannerDetalle = trim((string) ($contexto['titulo_banner_detalle'] ?? ''));
-        $etiquetaFecha = trim((string) ($contexto['etiqueta_fecha'] ?? ''));
-        if ($etiquetaFecha === '') {
-            $etiquetaFecha = 'Fecha y hora de exportación:';
-        }
-        $etiquetaOrigen = trim((string) ($contexto['etiqueta_origen'] ?? ''));
-        if ($etiquetaOrigen === '') {
-            $etiquetaOrigen = 'Origen / Exportado por:';
-        }
+        $tituloBanner = 'REPORTE DE MONITOREO DE STOCK MÍNIMO - ' . mb_strtoupper($almNombre, 'UTF-8');
 
         $cabecera = $this->construirCabeceraHoja(
             $tituloBanner,
@@ -154,9 +142,7 @@ class ExcelExportService
             $fechaExportacion,
             $textoOrigen,
             $encabezados,
-            26,
-            $etiquetaFecha,
-            $etiquetaOrigen
+            26
         );
         $ultimaColumna = $cabecera['ultimaColumna'];
         $filasXml = $cabecera['filasXml'];
@@ -164,14 +150,8 @@ class ExcelExportService
         $filaHeader = $cabecera['filaHeader'];
         $filaActual = $cabecera['filaInicioDatos'];
 
-        // Filas 10+: Datos completos de la tabla filtrada
-        if (empty($registros)) {
-            $mensajeVacio = 'No existen configuraciones que coincidan con los filtros aplicados.';
-            $filasXml[] = $this->construirFilaCombinadaTexto($filaActual, 1, $numColumnas, $mensajeVacio, 19, 28);
-            $merges[] = "A{$filaActual}:{$ultimaColumna}{$filaActual}";
-            $ultimaFila = $filaActual;
-        } else {
-            foreach ($registros as $idxFila => $registro) {
+        // Filas 7+: Datos completos de la tabla filtrada
+        foreach ($registros as $idxFila => $registro) {
                 $estaDisponible = ((int) ($registro['disponible'] ?? 1) === 1);
                 $artEncontrado = !empty($registro['mae_art_codigo']);
                 $esPar = ($idxFila % 2 === 1);
@@ -369,10 +349,9 @@ class ExcelExportService
                 }
 
                 $filaActual++;
-            }
-
-            $ultimaFila = $filaActual - 1;
         }
+
+        $ultimaFila = $filaActual - 1;
 
         // Aplicar límites máximo/mínimo de ancho por columna
         $colsXml = [];
@@ -405,10 +384,7 @@ class ExcelExportService
                 $almNombre,
                 $textoAlmacen,
                 $fechaExportacion,
-                $textoOrigen,
-                $tituloBannerDetalle,
-                $etiquetaFecha,
-                $etiquetaOrigen
+                $textoOrigen
             );
             $hojas[] = [
                 'nombre' => self::sanitizarNombreHoja('Detalle Artículos'),
@@ -423,9 +399,7 @@ class ExcelExportService
                     $almNombre,
                     $textoAlmacen,
                     $fechaExportacion,
-                    $textoOrigen,
-                    $etiquetaFecha,
-                    $etiquetaOrigen
+                    $textoOrigen
                 );
                 $hojas[] = [
                     'nombre' => self::sanitizarNombreHoja('Artículos Pendientes'),
@@ -448,11 +422,9 @@ class ExcelExportService
     public static function construirNombreArchivo(
         string $almCodigo,
         string $nombreAlmacen,
-        ?DateTimeInterface $fecha = null,
-        string $prefijo = 'stock'
+        ?DateTimeInterface $fecha = null
     ): string {
         $momento = $fecha ?? new DateTimeImmutable();
-        $prefijoLimpio = preg_replace('/[^A-Za-z0-9_-]/', '', trim($prefijo)) ?: 'stock';
         $codLimpio = preg_replace('/[^A-Za-z0-9_-]/', '', trim($almCodigo)) ?: 'almacen';
 
         $slug = mb_strtolower(trim($nombreAlmacen), 'UTF-8');
@@ -466,8 +438,7 @@ class ExcelExportService
         }
 
         return sprintf(
-            '%s_%s_%s_%s.xlsx',
-            $prefijoLimpio,
+            'stock_%s_%s_%s.xlsx',
             $codLimpio,
             $slug,
             $momento->format('Y-m-d_H-i-s')
@@ -493,9 +464,7 @@ class ExcelExportService
         string $fechaExportacion,
         string $textoOrigen,
         array $encabezados,
-        int $alturaHeader = 26,
-        string $etiquetaFecha = 'Fecha y hora de exportación:',
-        string $etiquetaOrigen = 'Origen / Exportado por:'
+        int $alturaHeader = 26
     ): array {
         $numColumnas = count($encabezados);
         $ultimaColumna = self::indiceAColumna($numColumnas);
@@ -509,8 +478,8 @@ class ExcelExportService
         // Filas 2..4: Metadatos del reporte
         $metadatos = [
             ['Almacén:', $textoAlmacen, 21],
-            [$etiquetaFecha, $fechaExportacion, 21],
-            [$etiquetaOrigen, $textoOrigen, 21],
+            ['Fecha y hora de exportación:', $fechaExportacion, 21],
+            ['Origen / Exportado por:', $textoOrigen, 21],
         ];
 
         $filaActual = 2;
@@ -568,10 +537,7 @@ class ExcelExportService
         string $almNombre,
         string $textoAlmacen,
         string $fechaExportacion,
-        string $textoOrigen,
-        string $tituloBannerDetalle = '',
-        string $etiquetaFecha = 'Fecha y hora de exportación:',
-        string $etiquetaOrigen = 'Origen / Exportado por:'
+        string $textoOrigen
     ): string {
         $encabezados = [
             'Grupo',
@@ -619,18 +585,14 @@ class ExcelExportService
             $anchos[$cNum] = max($anchos[$cNum], mb_strlen($tituloCol, 'UTF-8') + 4);
         }
 
-        $tituloBanner = $tituloBannerDetalle !== ''
-            ? $tituloBannerDetalle
-            : 'DESGLOSE DE ARTÍCULOS POR CATEGORÍA - ' . mb_strtoupper($almNombre, 'UTF-8');
+        $tituloBanner = 'DESGLOSE DE ARTÍCULOS POR CATEGORÍA - ' . mb_strtoupper($almNombre, 'UTF-8');
         $cabecera = $this->construirCabeceraHoja(
             $tituloBanner,
             $textoAlmacen,
             $fechaExportacion,
             $textoOrigen,
             $encabezados,
-            28,
-            $etiquetaFecha,
-            $etiquetaOrigen
+            28
         );
         $ultimaColumna = $cabecera['ultimaColumna'];
         $filasXml = $cabecera['filasXml'];
@@ -638,13 +600,7 @@ class ExcelExportService
         $filaHeader = $cabecera['filaHeader'];
         $filaActual = $cabecera['filaInicioDatos'];
 
-        if (empty($registros)) {
-            $mensajeVacio = 'No existen configuraciones que coincidan con los filtros aplicados.';
-            $filasXml[] = $this->construirFilaCombinadaTexto($filaActual, 1, $numColumnas, $mensajeVacio, 19, 28);
-            $merges[] = "A{$filaActual}:{$ultimaColumna}{$filaActual}";
-            $ultimaFila = $filaActual;
-        } else {
-            $idxDetalle = 0;
+        $idxDetalle = 0;
 
             // Expandir grupos en sus categorías asignadas para listar el detalle artículo por artículo
             $bloquesDetalle = [];
@@ -847,8 +803,7 @@ class ExcelExportService
                 }
             }
 
-            $ultimaFila = $filaActual - 1;
-        }
+        $ultimaFila = $filaActual - 1;
 
         $colsXml = [];
         for ($c = 1; $c <= $numColumnas; $c++) {
@@ -975,9 +930,7 @@ class ExcelExportService
         string $almNombre,
         string $textoAlmacen,
         string $fechaExportacion,
-        string $textoOrigen,
-        string $etiquetaFecha = '',
-        string $etiquetaOrigen = ''
+        string $textoOrigen
     ): string {
         $encabezados = [
             'Grupo',
@@ -1032,9 +985,7 @@ class ExcelExportService
             $fechaExportacion,
             $textoOrigen,
             $encabezados,
-            30,
-            $etiquetaFecha,
-            $etiquetaOrigen
+            30
         );
 
         $ultimaColumna = $cabecera['ultimaColumna'];

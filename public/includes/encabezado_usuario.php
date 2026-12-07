@@ -9,7 +9,6 @@ declare(strict_types=1);
  * - string $tituloEncabezado
  * - string $nombreBD
  * Variables opcionales:
- * - ?string $subtituloEncabezado
  * - ?array  $usuarioEncabezado (si no se indica, usa obtenerUsuarioAutenticado())
  * - string  $accionesEncabezadoHtml
  */
@@ -21,9 +20,6 @@ $urlToggleDark = '?' . http_build_query($paramsToggleDark);
 <header class="encabezado">
     <div class="encabezado-info">
         <h1><?= h($tituloEncabezado) ?></h1>
-        <?php if (!empty($subtituloEncabezado)): ?>
-            <p><?= h($subtituloEncabezado) ?></p>
-        <?php endif; ?>
     </div>
 
     <div class="encabezado-derecha">

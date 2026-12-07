@@ -196,7 +196,6 @@ class StockNotificationService
             $resultados[$indice]['correo_enviado'] = false;
             $resultados[$indice]['error_correo'] = null;
             $resultados[$indice]['error_actualizacion_bandera'] = null;
-            $resultados[$indice]['band_correo_actualizada'] = false;
 
             if ($articulo['correo_pendiente']) {
                 $alm = trim((string) ($articulo['alm_codigo'] ?? ''));
@@ -431,8 +430,6 @@ class StockNotificationService
             'almacenes_nombres' => function_exists('getNombresAlmacenesConsulta')
                 ? getNombresAlmacenesConsulta($almCodigo)
                 : [],
-            'base_datos' => function_exists('getDatabaseName') ? getDatabaseName() : '',
-            'adjuntar_excel' => true,
         ];
     }
 
@@ -451,7 +448,6 @@ class StockNotificationService
                     $articulo['art_codigo'],
                     $articulo['alm_codigo']
                 );
-                $resultados[$indice]['band_correo_actualizada'] = true;
             } catch (Throwable $e) {
                 $resultados[$indice]['error_actualizacion_bandera'] = $e->getMessage();
                 $errores++;

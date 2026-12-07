@@ -15,15 +15,6 @@ function obtenerAuthRepository(): AuthRepository
 }
 
 /**
- * Codifica una contraseña utilizando el algoritmo de ERPTECNOFILM.
- * Codificación compatible con Windows-1252 (CP1252).
- */
-function encodePassword(string $text): string
-{
-    return AuthRepository::encodePassword($text);
-}
-
-/**
  * Verifica una contraseña contra el valor almacenado en el ERP.
  */
 function verifyPassword(string $plainPassword, string $storedPassword): bool

@@ -80,7 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/login.css')) ?>">
-    <script src="<?= h(assetUrl('js/sweetalert2.all.min.js')) ?>"></script>
 </head>
 <body>
 <div class="login-wrapper">

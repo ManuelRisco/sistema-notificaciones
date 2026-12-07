@@ -33,13 +33,9 @@
 
     /* Neutros y superficies */
     --color-secundario: #64748b;
-    --color-secundario-hover: #475569;
     --color-secundario-fondo: #f1f5f9;
 
-    /* Encabezado y cabeceras de tabla (siempre negro elegante) */
-    --color-header-bg: #111318;
-    --color-header-borde: #1f242e;
-    --color-header-texto: #ffffff;
+    /* Cabeceras de tabla (siempre negro elegante) */
     --color-header-muted: #94a3b8;
     --color-th-bg: #111318;
     --color-th-texto: #f8fafc;
@@ -90,12 +86,8 @@ html.dark-mode {
     --color-btn-sec-hover: #2d333b;
 
     --color-secundario: #94a3b8;
-    --color-secundario-hover: #cbd5e1;
     --color-secundario-fondo: #21262d;
 
-    --color-header-bg: #090b10;
-    --color-header-borde: #262c36;
-    --color-header-texto: #ffffff;
     --color-header-muted: #94a3b8;
     --color-th-bg: #090b10;
     --color-th-texto: #f8fafc;
@@ -493,45 +485,26 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     color: var(--color-primario-texto);
 }
 
-.btn-primario {
-    background-color: #006eff;
-    color: rgb(255, 255, 255);
-}
-
-.btn-primario:hover {
-    background-color: rgb(0, 96, 223);
-}
-
-.btn-secundario {
-    background-color: #006eff;
-    color: rgb(255, 255, 255);
-}
-
-.btn-secundario:hover {
-    background-color: rgb(0, 96, 223);
-}
-
-.btn-ejecutar {
-    background-color: #006eff;
-    color: rgb(255, 255, 255);
-}
-
-.btn-ejecutar:hover {
-    background-color: rgb(0, 96, 223);
-}
-
 .btn-elegir-art:hover {
     background-color: var(--color-primario-hover);
     border-color: var(--color-primario-hover);
     color: var(--color-primario-texto);
 }
 
-.btn-grupo-header {
+.btn-primario,
+.btn-secundario,
+.btn-ejecutar,
+.btn-grupo-header,
+.btn-desglose {
     background-color: #006eff;
-    color: rgb(255, 255, 255);
+    color: #ffffff;
 }
 
-.btn-grupo-header:hover {
+.btn-primario:hover,
+.btn-secundario:hover,
+.btn-ejecutar:hover,
+.btn-grupo-header:hover,
+.btn-desglose:hover {
     background-color: rgb(0, 96, 223);
 }
 
@@ -564,15 +537,6 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
     background-color: var(--color-btn-sec-hover);
     border-color: var(--color-secundario);
     color: var(--color-texto);
-}
-
-.btn-desglose {
-    background-color: #006eff;
-    color: white;
-}
-
-.btn-desglose:hover {
-    background-color: rgb(0, 96, 223);
 }
 
 /* ==========================================================================
@@ -1271,20 +1235,6 @@ html.dark-mode .btn-toggle-dark:hover {
     color: #ffffff;
 }
 
-html.dark-mode .encabezado
-html.dark-mode .btn-secundario {
-    background-color: #21262d;
-    color: #f1f5f9;
-    border: 1px solid #3b4351;
-}
-
-html.dark-mode .encabezado
-html.dark-mode .btn-secundario:hover {
-    background-color: #2d333b;
-    border-color: #525c6e;
-    color: #ffffff;
-}
-
 html.dark-mode .campo input::placeholder,
 html.dark-mode .busqueda-campo input::placeholder,
 html.dark-mode .swal2-popup .catalogo-buscador::placeholder {
@@ -1335,37 +1285,9 @@ html.dark-mode ::-webkit-scrollbar-thumb:hover {
    13. ESTADOS Y ACCIONES DE ARTÍCULOS NUEVOS EN DESGLOSE DE CATEGORÍAS
    ========================================================================== */
 
-.desglose-alerta-pendientes {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    margin-bottom: 12px;
-    background-color: var(--color-aviso-fondo);
-    border: 1px solid var(--color-aviso-borde);
-    border-radius: var(--radio-control);
-    color: var(--color-aviso-texto);
-    font-size: 13px;
-    text-align: left;
-}
-
-.desglose-alerta-pendientes-txt strong {
-    font-weight: 700;
-}
-
-.desglose-col-estado,
-.desglose-col-accion {
+.desglose-col-estado {
     text-align: center !important;
     white-space: nowrap;
-}
-
-.desglose-acciones-art {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
 }
 
 .badge-art-estado {
@@ -1408,21 +1330,16 @@ html.dark-mode ::-webkit-scrollbar-thumb:hover {
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.btn-art-aprobar,
 .btn-art-aprobar-todos {
     background-color: #16a34a;
     border-color: #15803d;
     color: #ffffff;
-}
-
-.btn-art-aprobar:hover,
-.btn-art-aprobar-todos:hover {
-    background-color: #15803d;
-}
-
-.btn-art-aprobar-todos {
     padding: 6px 13px;
     font-size: 12.5px;
+}
+
+.btn-art-aprobar-todos:hover {
+    background-color: #15803d;
 }
 
 .btn-art-excluir {

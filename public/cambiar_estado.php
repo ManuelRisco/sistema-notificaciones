@@ -6,8 +6,6 @@ use Manue\SistemaNotificaciones\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
-
 $conexion = null;
 $actualizado = false;
 $error = null;

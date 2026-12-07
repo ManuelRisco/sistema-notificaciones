@@ -7,7 +7,6 @@ declare(strict_types=1);
  * Espera recibir $mensaje (string) y $darkMode (bool).
  */
 $estilosHref = function_exists('assetUrl') ? assetUrl('css/estilos.css') : 'css/estilos.css';
-$swalSrc = function_exists('assetUrl') ? assetUrl('js/sweetalert2.all.min.js') : 'js/sweetalert2.all.min.js';
 ?>
 <!DOCTYPE html>
 <html lang="es" class="<?= !empty($darkMode) ? 'dark-mode' : '' ?>">
@@ -16,7 +15,6 @@ $swalSrc = function_exists('assetUrl') ? assetUrl('js/sweetalert2.all.min.js') :
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso Denegado - Tecnofilm</title>
     <link rel="stylesheet" href="<?= htmlspecialchars($estilosHref, ENT_QUOTES, 'UTF-8') ?>">
-    <script src="<?= htmlspecialchars($swalSrc, ENT_QUOTES, 'UTF-8') ?>"></script>
 </head>
 <body class="error-autorizacion-body">
     <div class="error-autorizacion-card">

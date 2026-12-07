@@ -255,7 +255,7 @@ class StockRepository
     private function obtenerStockConfiguradoCategoria(string $almCodigo): array
     {
         $almLimpio = trim($almCodigo);
-        $cte = $this->cteStockConfiguradoCategoria($almLimpio, '');
+        $cte = $this->cteStockConfiguradoCategoria($almLimpio);
         $tabla = self::TABLA_CATEGORIA;
         $tablaGrupo = self::TABLA_GRUPO;
 
@@ -430,104 +430,6 @@ class StockRepository
             $fi['categorias'] = [];
             $fi['categorias_codigos'] = [];
             $resultado[] = $fi;
-        }
-
-        return $resultado;
-    }
-
-    /**
-     * Reemplaza las categorías que pertenecen a un grupo por UNA sola fila consolidada por grupo.
-     * Las categorías sin grupo (id_grupo vacío) se conservan tal cual (flujo normal).
-     *
-     * La fila del grupo suma el stock y la cantidad de artículos de sus categorías disponibles,
-     * usa el stock mínimo del grupo y lleva el detalle de sus categorías en 'categorias'.
-     * Banderas: band_stock = la mayor del grupo, band_correo = la menor (si algún integrante
-     * no fue notificado, el grupo se considera pendiente de notificar).
-     *
-     * @param array<int, array<string, mixed>> $filas Filas por categoría con id_grupo y grupo_nombre.
-     * @return array<int, array<string, mixed>>
-     */
-    private function consolidarGruposEnFilas(array $filas): array
-    {
-        $resultado = [];
-        $gruposPorId = [];
-
-        foreach ($filas as $fila) {
-            $idGrupo = isset($fila['id_grupo']) && $fila['id_grupo'] !== null ? (int) $fila['id_grupo'] : 0;
-
-            if ($idGrupo <= 0) {
-                $fila['id_grupo'] = null;
-                $fila['grupo_nombre'] = null;
-                $resultado[] = $fila;
-                continue;
-            }
-
-            $linCod = trim((string) ($fila['lin_codigo'] ?? $fila['art_codigo'] ?? ''));
-            $stockCat = (float) ($fila['stock_actual'] ?? 0);
-            $cantCat = (int) ($fila['cant_articulos'] ?? 0);
-            $umeCat = trim((string) ($fila['unidad_medida'] ?? ''));
-
-            if (!isset($gruposPorId[$idGrupo])) {
-                $gruposPorId[$idGrupo] = count($resultado);
-                $nombreGrupo = trim((string) ($fila['grupo_nombre'] ?? ''));
-                $resultado[] = [
-                    'emp_codigo' => $fila['emp_codigo'],
-                    'art_codigo' => 'GRP' . $idGrupo,
-                    'lin_codigo' => 'GRP' . $idGrupo,
-                    'descripcion' => $nombreGrupo !== '' ? $nombreGrupo : ('Grupo ' . $idGrupo),
-                    'alm_codigo' => $fila['alm_codigo'],
-                    'unidad_medida' => '',
-                    'categoria' => $nombreGrupo,
-                    'fam_nombre' => '',
-                    'tfa_nombre' => '',
-                    'stock_actual' => 0.0,
-                    'cant_articulos' => 0,
-                    'stock_minimo' => (float) ($fila['stock_minimo'] ?? 0),
-                    'band_stock' => (int) $fila['band_stock'],
-                    'band_correo' => (int) $fila['band_correo'],
-                    'disponible' => 1,
-                    'modo_monitoreo' => 'grupo',
-                    'id_grupo' => $idGrupo,
-                    'grupo_nombre' => $nombreGrupo,
-                    'categorias' => [],
-                    'categorias_codigos' => [],
-                    '_unidades' => [],
-                ];
-            }
-
-            $pos = $gruposPorId[$idGrupo];
-            $resultado[$pos]['stock_actual'] += $stockCat;
-            $resultado[$pos]['cant_articulos'] += $cantCat;
-            $resultado[$pos]['stock_minimo'] = max(
-                (float) $resultado[$pos]['stock_minimo'],
-                (float) ($fila['stock_minimo'] ?? 0)
-            );
-            $resultado[$pos]['band_stock'] = max((int) $resultado[$pos]['band_stock'], (int) $fila['band_stock']);
-            $resultado[$pos]['band_correo'] = min((int) $resultado[$pos]['band_correo'], (int) $fila['band_correo']);
-            if ($umeCat !== '') {
-                $resultado[$pos]['_unidades'][$umeCat] = true;
-            }
-            $resultado[$pos]['categorias_codigos'][] = $linCod;
-            $resultado[$pos]['categorias'][] = [
-                'lin_codigo' => $linCod,
-                'nombre' => trim((string) ($fila['descripcion'] ?? $fila['categoria'] ?? '')),
-                'stock_actual' => $stockCat,
-                'cant_articulos' => $cantCat,
-                'unidad_medida' => $umeCat,
-            ];
-        }
-
-        foreach ($resultado as $i => $item) {
-            if (($item['modo_monitoreo'] ?? '') !== 'grupo') {
-                continue;
-            }
-            $unidades = array_keys($item['_unidades'] ?? []);
-            $resultado[$i]['unidad_medida'] = match (count($unidades)) {
-                0 => '',
-                1 => (string) $unidades[0],
-                default => 'MIX',
-            };
-            unset($resultado[$i]['_unidades']);
         }
 
         return $resultado;
@@ -966,7 +868,7 @@ class StockRepository
      *
      * @return array{sql: string, params: array}
      */
-    private function cteStockConfiguradoCategoria(string $almCodigo, string $condicionExtra = '', bool $conGrupo = false): array
+    private function cteStockConfiguradoCategoria(string $almCodigo): array
     {
         $db = $this->database;
         $stock = $this->expresionStock();
@@ -987,36 +889,6 @@ class StockRepository
                     AND ca.alm_codigo = cfg.alm_codigo
                     AND ca.art_codigo = m.art_codigo
                     AND ca.estado = 'ACTIVO'";
-        }
-
-        // Totales por grupo (solo categorías disponibles): suma de stock y de artículos.
-        $cteGrupo = '';
-        $paramsGrupo = [];
-        if ($conGrupo) {
-            $cteGrupo = "
-            , StockGrupo AS
-            (
-                SELECT
-                    cg.id_grupo,
-                    SUM(ISNULL(sc.stock_actual, 0)) AS stock_grupo,
-                    CASE
-                        WHEN SUM(ISNULL(sc.cnt_costo_dolar, 0)) > 0
-                            THEN SUM(ISNULL(sc.suma_costo_dolar, 0)) / CAST(SUM(ISNULL(sc.cnt_costo_dolar, 0)) AS DECIMAL(18, 6))
-                        ELSE NULL
-                    END AS costo_dolar_grupo,
-                    SUM(ISNULL(sc.cant_articulos, 0)) AS cant_articulos_grupo,
-                    COUNT(*) AS cant_categorias_grupo
-                FROM [{$db}].dbo.{$tabla} cg
-                LEFT JOIN StockCalculado sc
-                    ON sc.emp_codigo = cg.emp_codigo
-                    AND sc.lin_codigo = cg.lin_codigo
-                    AND sc.alm_codigo = cg.alm_codigo
-                WHERE cg.id_grupo IS NOT NULL
-                  AND cg.disponible = 1
-                  AND cg.alm_codigo = CAST(? AS CHAR(3))
-                GROUP BY cg.id_grupo
-            )";
-            $paramsGrupo = [$almLimpio];
         }
 
         $countArtExpr = $this->tieneTablaCategoriaArticulo()
@@ -1060,18 +932,16 @@ class StockRepository
                 LEFT JOIN [{$db}].dbo.mae_cabumedida d
                     ON d.ume_codigo = m.ume_codigo
                 WHERE cfg.alm_codigo = CAST(? AS CHAR(3))
-                  {$condicionExtra}
                 GROUP BY
                     cfg.emp_codigo,
                     cfg.lin_codigo,
                     cfg.alm_codigo
             )
-            {$cteGrupo}
         ";
 
         return [
             'sql' => $sql,
-            'params' => array_merge($filtroMov['params'], [$almLimpio], $paramsGrupo),
+            'params' => array_merge($filtroMov['params'], [$almLimpio]),
         ];
     }
 
@@ -1570,7 +1440,7 @@ class StockRepository
         $tablaGrupo = self::TABLA_GRUPO;
         $almLimpio = trim($almCodigo);
 
-        $cteBase = $this->cteStockConfiguradoCategoria($almLimpio, '', false);
+        $cteBase = $this->cteStockConfiguradoCategoria($almLimpio);
 
         $cteUnificado = "
             {$cteBase['sql']},
@@ -1819,7 +1689,7 @@ class StockRepository
         $almLimpio = trim($almCodigo);
         $idsLista = array_values($idsGrupo);
         $placeholders = implode(', ', array_fill(0, count($idsLista), '?'));
-        $cte = $this->cteStockConfiguradoCategoria($almLimpio, '', false);
+        $cte = $this->cteStockConfiguradoCategoria($almLimpio);
 
         $sql = "
             {$cte['sql']}
@@ -1870,167 +1740,6 @@ class StockRepository
             } else {
                 $f['categorias'] = [];
             }
-        }
-        unset($f);
-
-        return $filas;
-    }
-
-    /**
-     * Adjunta el promedio de costo dólar por almacén físico (`costo_dolar_por_almacen`)
-     * a cada fila de categoría independiente y de grupo en el listado principal.
-     *
-     * @param array<int, array<string, mixed>> $filas
-     * @return array<int, array<string, mixed>>
-     */
-    private function adjuntarCostosPorAlmacenCategoria(string $almCodigo, array $filas): array
-    {
-        if (empty($filas)) {
-            return $filas;
-        }
-
-        $almacenesConsulta = $this->resolverAlmacenesConsulta($almCodigo);
-        if (empty($almacenesConsulta)) {
-            return $filas;
-        }
-
-        $codigosCats = [];
-        foreach ($filas as $f) {
-            if (!empty($f['es_grupo'])) {
-                $catsG = is_array($f['categorias'] ?? null) ? $f['categorias'] : [];
-                foreach ($catsG as $cg) {
-                    $c = trim((string) ($cg['lin_codigo'] ?? ''));
-                    if ($c !== '') {
-                        $codigosCats[$c] = $c;
-                    }
-                }
-            } else {
-                $c = trim((string) ($f['lin_codigo'] ?? $f['art_codigo'] ?? ''));
-                if ($c !== '') {
-                    $codigosCats[$c] = $c;
-                }
-            }
-        }
-
-        if (empty($codigosCats)) {
-            foreach ($filas as &$f) {
-                $f['costo_dolar_por_almacen'] = array_fill_keys($almacenesConsulta, null);
-            }
-            unset($f);
-            return $filas;
-        }
-
-        $db = $this->database;
-        $almLimpio = trim($almCodigo);
-        $listaCats = array_values($codigosCats);
-        $placeholdersCat = implode(', ', array_fill(0, count($listaCats), 'CAST(? AS CHAR(3))'));
-        $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
-        $sumaCostoDolar = $this->expresionSumaCostoDolar();
-        $cntCostoDolar = $this->expresionConteoCostoDolar();
-
-        $joinControl = '';
-        $paramsControl = [];
-        if ($this->tieneTablaCategoriaArticulo()) {
-            $tablaCatArt = self::TABLA_CAT_ARTICULO;
-            $joinControl = "
-                INNER JOIN [{$db}].dbo.{$tablaCatArt} ca
-                    ON ca.emp_codigo = m.emp_codigo
-                    AND ca.lin_codigo = m.lin_codigo
-                    AND ca.alm_codigo = CAST(? AS CHAR(3))
-                    AND ca.art_codigo = m.art_codigo
-                    AND ca.estado = 'ACTIVO'";
-            $paramsControl = [$almLimpio];
-        }
-
-        $sql = "
-            ;WITH {$this->cteOrdenCostoSql()}
-            SELECT
-                m.emp_codigo,
-                RTRIM(m.lin_codigo) AS lin_codigo,
-                RTRIM(b.alm_codigo) AS mov_alm_codigo,
-                {$sumaCostoDolar} AS suma_costo_dolar,
-                {$cntCostoDolar} AS cnt_costo_dolar
-            FROM [{$db}].dbo.mae_articulo m
-            {$joinControl}
-            INNER JOIN [{$db}].dbo.log_detmov a
-                ON a.emp_codigo = m.emp_codigo
-                AND a.art_codigo = m.art_codigo
-            INNER JOIN [{$db}].dbo.log_cabmov b
-                ON b.emp_codigo = a.emp_codigo
-                AND b.mov_id = a.mov_id
-                AND {$filtroMov['sql']}
-                AND b.mov_flag <> 'A'
-                AND b.mov_fecemi <= GETDATE()
-            {$this->joinOrdenCosto()}
-            WHERE m.lin_codigo IN ({$placeholdersCat})
-              AND b.tmo_codigo = '001'
-              AND b.mov_tipo = 'I'
-            GROUP BY
-                m.emp_codigo,
-                RTRIM(m.lin_codigo),
-                RTRIM(b.alm_codigo);
-        ";
-
-        $detalles = $this->consultar(
-            $sql,
-            array_merge($paramsControl, $filtroMov['params'], $listaCats),
-            'No se pudieron consultar los costos promedio por almacén'
-        );
-
-        // Mapa [emp|lin][codAlm] => ['suma' => float, 'cnt' => int]
-        $statsPorCat = [];
-        foreach ($detalles as $d) {
-            $empKey = trim((string) ($d['emp_codigo'] ?? ''));
-            $linKey = trim((string) ($d['lin_codigo'] ?? ''));
-            $almMov = trim((string) ($d['mov_alm_codigo'] ?? ''));
-            if ($linKey === '' || $almMov === '') {
-                continue;
-            }
-            $clave = "{$empKey}|{$linKey}";
-            if (!isset($statsPorCat[$clave][$almMov])) {
-                $statsPorCat[$clave][$almMov] = ['suma' => 0.0, 'cnt' => 0];
-            }
-            $statsPorCat[$clave][$almMov]['suma'] += (float) ($d['suma_costo_dolar'] ?? 0);
-            $statsPorCat[$clave][$almMov]['cnt'] += (int) ($d['cnt_costo_dolar'] ?? 0);
-        }
-
-        foreach ($filas as &$f) {
-            $empKey = trim((string) ($f['emp_codigo'] ?? ''));
-            $costosFila = array_fill_keys($almacenesConsulta, null);
-
-            if (!empty($f['es_grupo'])) {
-                $sumaGrp = array_fill_keys($almacenesConsulta, 0.0);
-                $cntGrp = array_fill_keys($almacenesConsulta, 0);
-                $catsG = is_array($f['categorias'] ?? null) ? $f['categorias'] : [];
-                foreach ($catsG as $cg) {
-                    $cCod = trim((string) ($cg['lin_codigo'] ?? ''));
-                    $clave = "{$empKey}|{$cCod}";
-                    if (!isset($statsPorCat[$clave])) {
-                        continue;
-                    }
-                    foreach ($almacenesConsulta as $codAlm) {
-                        if (isset($statsPorCat[$clave][$codAlm])) {
-                            $sumaGrp[$codAlm] += $statsPorCat[$clave][$codAlm]['suma'];
-                            $cntGrp[$codAlm] += $statsPorCat[$clave][$codAlm]['cnt'];
-                        }
-                    }
-                }
-                foreach ($almacenesConsulta as $codAlm) {
-                    if ($cntGrp[$codAlm] > 0) {
-                        $costosFila[$codAlm] = $sumaGrp[$codAlm] / $cntGrp[$codAlm];
-                    }
-                }
-            } else {
-                $linCod = trim((string) ($f['lin_codigo'] ?? $f['art_codigo'] ?? ''));
-                $clave = "{$empKey}|{$linCod}";
-                foreach ($almacenesConsulta as $codAlm) {
-                    if (isset($statsPorCat[$clave][$codAlm]) && $statsPorCat[$clave][$codAlm]['cnt'] > 0) {
-                        $costosFila[$codAlm] = $statsPorCat[$clave][$codAlm]['suma'] / $statsPorCat[$clave][$codAlm]['cnt'];
-                    }
-                }
-            }
-
-            $f['costo_dolar_por_almacen'] = $costosFila;
         }
         unset($f);
 
@@ -2726,8 +2435,7 @@ class StockRepository
      */
     private function agruparDesglosePorCategoria(
         array $filas,
-        array $almacenesConsulta,
-        string $linFallback = ''
+        array $almacenesConsulta
     ): array {
         $porCategoria = [];
 
@@ -2742,7 +2450,7 @@ class StockRepository
         };
 
         foreach ($filas as $fila) {
-            $linCod = trim((string) ($fila['lin_codigo'] ?? $linFallback));
+            $linCod = trim((string) ($fila['lin_codigo'] ?? ''));
             $artCod = trim((string) ($fila['art_codigo'] ?? ''));
             if ($linCod === '' || $artCod === '') {
                 continue;
@@ -3022,64 +2730,6 @@ class StockRepository
             'fromJoins' => $fromJoins,
             'params' => $params,
         ];
-    }
-
-    /**
-     * Catálogo de artículos o categorías con movimientos o configuración en el almacén (o sus almacenes asociados),
-     * con su stock físico consolidado y su disponibilidad actual (null si no está configurado).
-     *
-     * @throws RuntimeException Si la consulta falla.
-     */
-    public function listarCatalogo(string $empresa, string $almacen): array
-    {
-        if ($this->esPorCategoria($almacen)) {
-            $base = $this->construirBaseCatalogoCategoria($empresa, $almacen);
-
-            $sql = "
-                {$base['cte']}
-                SELECT
-                    RTRIM(l.lin_codigo) AS art_codigo,
-                    RTRIM(l.lin_codigo) AS lin_codigo,
-                    RTRIM(l.lin_nombre) AS art_nombre,
-                    ISNULL(s.unidad_medida, '') AS unidad_medida,
-                    RTRIM(l.lin_nombre) AS categoria,
-                    '' AS fam_nombre,
-                    '' AS tfa_nombre,
-                    ISNULL(s.cant_articulos, 0) AS cant_articulos,
-                    s.stock_actual,
-                    c.disponible,
-                    c.id_grupo,
-                    gr.nombre AS grupo_nombre
-                {$base['fromJoins']}
-                WHERE (s.lin_codigo IS NOT NULL OR c.lin_codigo IS NOT NULL)
-                ORDER BY l.lin_codigo ASC;
-            ";
-
-            return $this->consultar(
-                $sql,
-                $base['params'],
-                'Error al consultar el catálogo de categorías'
-            );
-        }
-
-        $base = $this->construirBaseCatalogo($empresa, $almacen);
-
-        $sql = "
-            {$base['cte']}
-            SELECT
-                RTRIM(m.art_codigo) AS art_codigo,
-                {$this->columnasMaestro()},
-                s.stock_actual,
-                c.disponible
-            {$base['fromJoins']}
-            ORDER BY m.art_codigo ASC;
-        ";
-
-        return $this->consultar(
-            $sql,
-            $base['params'],
-            'Error al consultar el catálogo de artículos'
-        );
     }
 
     /**
@@ -3626,7 +3276,7 @@ class StockRepository
         $db = $this->database;
         $tablaCat = self::TABLA_CATEGORIA;
         $almLimpio = trim($almacen);
-        $cte = $this->cteStockConfiguradoCategoria($almLimpio, '', false);
+        $cte = $this->cteStockConfiguradoCategoria($almLimpio);
 
         if ($idGrupoEditar !== null && $idGrupoEditar > 0) {
             $condGrupo = '(cfg.id_grupo IS NULL OR cfg.id_grupo = ?)';
@@ -3643,7 +3293,6 @@ class StockRepository
                 RTRIM(l.lin_nombre) AS lin_nombre,
                 cfg.id_grupo,
                 ISNULL(s.stock_actual, 0) AS stock_actual,
-                s.costo_dolar AS costo_dolar,
                 ISNULL(s.cant_articulos, 0) AS cant_articulos,
                 ISNULL(s.unidad_medida, '') AS unidad_medida
             FROM [{$db}].dbo.{$tablaCat} cfg
@@ -3711,7 +3360,6 @@ class StockRepository
 
         $db = $this->database;
         $tablaGrupo = self::TABLA_GRUPO;
-        $tablaCat = self::TABLA_CATEGORIA;
         $almLimpio = trim($almacen);
 
         if (sqlsrv_begin_transaction($this->connection) === false) {

@@ -186,18 +186,6 @@ function iniciarIndex(config = {}) {
       Number(pendientesInfo.total !== undefined ? pendientesInfo.total : 0) ||
       0;
 
-    const bannerEl = document.getElementById("banner-pendientes-articulos");
-    const bannerTituloEl = document.getElementById("banner-pendientes-titulo");
-    if (bannerEl) {
-      bannerEl.style.display = total > 0 ? "" : "none";
-    }
-    if (bannerTituloEl) {
-      bannerTituloEl.textContent =
-        total === 1
-          ? "Hay 1 artículo nuevo pendiente de revisión"
-          : `Hay ${total} artículos nuevos pendientes de revisión`;
-    }
-
     const resSepEl = document.getElementById("resumen-sep-pendientes");
     const resGrupoEl = document.getElementById("resumen-grupo-pendientes");
     const resCountEl = document.getElementById("resumen-pendientes-count");
@@ -222,173 +210,6 @@ function iniciarIndex(config = {}) {
       );
     }
     return data;
-  }
-
-  function confirmarYCambiarEstadoArticulo(opts) {
-    if (typeof Swal === "undefined") return;
-    const linCodigo = String(opts.linCodigo || "").trim();
-    const artCodigo = String(opts.artCodigo || "").trim();
-    const artNombre = String(opts.artNombre || "").trim();
-    const nuevoEstado = String(opts.nuevoEstado || "")
-      .trim()
-      .toUpperCase();
-    const estadoActual = String(opts.estadoActual || "")
-      .trim()
-      .toUpperCase();
-    const almDestino = String(opts.almCodigo || almCodigoActivo || "").trim();
-    const alReabrir =
-      typeof opts.alReabrir === "function" ? opts.alReabrir : null;
-
-    if (!linCodigo || !artCodigo || !nuevoEstado) return;
-
-    const esAprobacion = nuevoEstado === "ACTIVO";
-    const titulo = esAprobacion
-      ? estadoActual === "EXCLUIDO"
-        ? "¿Volver a incluir artículo?"
-        : "¿Aprobar artículo nuevo?"
-      : "¿Excluir artículo del cálculo?";
-    const texto = esAprobacion
-      ? `El artículo ${artCodigo}${artNombre ? " (" + artNombre + ")" : ""} pasará a ACTIVO y comenzará a sumarse al stock consolidado. Verifica si corresponde ajustar el stock mínimo.`
-      : `El artículo ${artCodigo}${artNombre ? " (" + artNombre + ")" : ""} quedará EXCLUIDO y no se sumará al stock consolidado de la categoría/grupo.`;
-
-    Swal.fire({
-      title: titulo,
-      text: texto,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: esAprobacion ? "#259256" : "#d97706",
-      cancelButtonColor: "#64748b",
-      confirmButtonText: esAprobacion
-        ? estadoActual === "EXCLUIDO"
-          ? "Sí, incluir"
-          : "Sí, aprobar"
-        : "Sí, excluir",
-      cancelButtonText: "Cancelar",
-      reverseButtons: true,
-      focusCancel: true,
-    }).then(async (res) => {
-      if (!res.isConfirmed) {
-        if (alReabrir) alReabrir(null);
-        return;
-      }
-
-      Swal.fire({
-        title: "Actualizando estado...",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => Swal.showLoading(),
-      });
-
-      try {
-        const fd = new FormData();
-        fd.append("csrf_token", csrfTokenIndex);
-        fd.append("accion", "cambiar_estado");
-        fd.append("almacen", almDestino);
-        fd.append("lin_codigo", linCodigo);
-        fd.append("art_codigo", artCodigo);
-        fd.append("estado", nuevoEstado);
-
-        const data = await enviarPeticionEstadoArticulos(fd);
-        if (data.conteos) {
-          actualizarIndicadoresPendientes(data.conteos);
-        }
-        cargarTablaIndex();
-        if (alReabrir) {
-          alReabrir(data);
-        } else {
-          Swal.fire({
-            icon: "success",
-            title: "Estado actualizado",
-            text: data.mensaje || "El estado del artículo fue actualizado.",
-            timer: 2000,
-            showConfirmButton: false,
-          });
-        }
-      } catch (err) {
-        Swal.fire({
-          icon: "error",
-          title: "Error al actualizar",
-          text: (err && err.message) || "No se pudo actualizar el artículo.",
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-        }).then(() => {
-          if (alReabrir) alReabrir(null);
-        });
-      }
-    });
-  }
-
-  function confirmarYAprobarLote(opts) {
-    if (typeof Swal === "undefined") return;
-    const articulos = Array.isArray(opts.articulos) ? opts.articulos : [];
-    const almDestino = String(opts.almCodigo || almCodigoActivo || "").trim();
-    const alReabrir =
-      typeof opts.alReabrir === "function" ? opts.alReabrir : null;
-
-    if (articulos.length === 0) return;
-
-    const titulo =
-      opts.titulo || `¿Aprobar ${articulos.length} artículo(s) pendiente(s)?`;
-    const texto = `Los ${articulos.length} artículos pendientes pasarán a estado ACTIVO y se sumarán al stock consolidado. Recuerda verificar si debes ajustar el stock mínimo configurado.`;
-
-    Swal.fire({
-      title: titulo,
-      text: texto,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#259256",
-      cancelButtonColor: "#64748b",
-      confirmButtonText: `Sí, aprobar (${articulos.length})`,
-      cancelButtonText: "Cancelar",
-      reverseButtons: true,
-      focusCancel: true,
-    }).then(async (res) => {
-      if (!res.isConfirmed) {
-        if (alReabrir) alReabrir(null);
-        return;
-      }
-
-      Swal.fire({
-        title: "Aprobando artículos...",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => Swal.showLoading(),
-      });
-
-      try {
-        const fd = new FormData();
-        fd.append("csrf_token", csrfTokenIndex);
-        fd.append("accion", "cambiar_estado_lote");
-        fd.append("almacen", almDestino);
-        fd.append("estado", "ACTIVO");
-        fd.append("articulos", JSON.stringify(articulos));
-
-        const data = await enviarPeticionEstadoArticulos(fd);
-        if (data.conteos) {
-          actualizarIndicadoresPendientes(data.conteos);
-        }
-        cargarTablaIndex();
-        if (alReabrir) {
-          alReabrir(data);
-        } else {
-          Swal.fire({
-            icon: "success",
-            title: "Artículos aprobados",
-            text: data.mensaje || "Se aprobaron los artículos pendientes.",
-            timer: 2000,
-            showConfirmButton: false,
-          });
-        }
-      } catch (err) {
-        Swal.fire({
-          icon: "error",
-          title: "Error al aprobar",
-          text: (err && err.message) || "No se pudieron aprobar los artículos.",
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-        }).then(() => {
-          if (alReabrir) alReabrir(null);
-        });
-      }
-    });
   }
 
   function confirmarYGuardarSeleccionArticulos(opts) {
@@ -2779,26 +2600,6 @@ function iniciarIndex(config = {}) {
               });
 
               cont.addEventListener("click", function (ev) {
-                const btnTodos = ev.target.closest
-                  ? ev.target.closest(".js-pend-sel-todos")
-                  : null;
-                if (btnTodos) {
-                  ev.preventDefault();
-                  seleccionPend.forEach((_v, k) => seleccionPend.set(k, true));
-                  renderizarTablaPendientes();
-                  return;
-                }
-
-                const btnNinguno = ev.target.closest
-                  ? ev.target.closest(".js-pend-sel-ninguno")
-                  : null;
-                if (btnNinguno) {
-                  ev.preventDefault();
-                  seleccionPend.forEach((_v, k) => seleccionPend.set(k, false));
-                  renderizarTablaPendientes();
-                  return;
-                }
-
                 const btnGuardar = ev.target.closest
                   ? ev.target.closest(".js-pend-guardar-seleccion")
                   : null;
@@ -2829,13 +2630,6 @@ function iniciarIndex(config = {}) {
             });
         },
       });
-    }
-
-    const btnRevisarPendientes = document.getElementById(
-      "btn-revisar-pendientes",
-    );
-    if (btnRevisarPendientes) {
-      btnRevisarPendientes.addEventListener("click", abrirModalPendientes);
     }
 
     const resumenPendientesEl = document.getElementById(

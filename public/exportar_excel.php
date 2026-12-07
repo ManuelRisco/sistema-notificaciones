@@ -52,10 +52,8 @@ function decodificarSalidaRevisionExcel(string $salida): ?array
  * Ejecuta la revisión de stock del almacén correspondiente antes de exportar,
  * reutilizando exactamente la misma lógica, candado de concurrencia y logs
  * de bin/procesar_alertas.php.
- *
- * @return array{en_curso: bool, estado_correo: string, correo_estado_mensaje: string, texto_metadato: string}
  */
-function revisarStockAntesDeExportar(string $raizProyecto, string $almCodigo): array
+function revisarStockAntesDeExportar(string $raizProyecto, string $almCodigo): void
 {
     $scriptProcesar = $raizProyecto . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'procesar_alertas.php';
     if (!is_file($scriptProcesar)) {
@@ -66,8 +64,6 @@ function revisarStockAntesDeExportar(string $raizProyecto, string $almCodigo): a
         define('PROCESAR_ALERTAS_EMBEBIDO', true);
     }
 
-    $datosProceso = null;
-    $enCurso = false;
     $maxIntentos = 3;
 
     for ($intento = 1; $intento <= $maxIntentos; $intento++) {
@@ -92,55 +88,6 @@ function revisarStockAntesDeExportar(string $raizProyecto, string $almCodigo): a
             usleep(1000000);
         }
     }
-
-    $horaRevision = date('d/m/Y H:i:s');
-
-    if ($enCurso) {
-        return [
-            'en_curso' => true,
-            'estado_correo' => 'en_curso',
-            'correo_estado_mensaje' => 'Había una revisión de stock en curso; se exportó con los datos más recientes disponibles.',
-            'texto_metadato' => "Otra revisión estaba en ejecución al exportar ({$horaRevision})",
-        ];
-    }
-
-    $correosEnviados = (int) ($datosProceso['correos_enviados'] ?? 0);
-    $correosFallidos = (int) ($datosProceso['correos_fallidos'] ?? 0);
-    $erroresBanderas = (int) ($datosProceso['errores_actualizacion_banderas'] ?? 0);
-
-    if ($correosFallidos > 0) {
-        return [
-            'en_curso' => false,
-            'estado_correo' => 'error',
-            'correo_estado_mensaje' => 'El stock se revisó, pero hubo un error al enviar el correo de notificación.',
-            'texto_metadato' => "Stock revisado antes de exportar ({$horaRevision}) - Error al enviar correo de alerta",
-        ];
-    }
-
-    if ($correosEnviados > 0 && $erroresBanderas > 0) {
-        return [
-            'en_curso' => false,
-            'estado_correo' => 'error',
-            'correo_estado_mensaje' => 'El stock se revisó, pero hubo un error al actualizar el estado de la notificación.',
-            'texto_metadato' => "Stock revisado antes de exportar ({$horaRevision}) - Error al actualizar bandera de correo",
-        ];
-    }
-
-    if ($correosEnviados > 0) {
-        return [
-            'en_curso' => false,
-            'estado_correo' => 'enviado',
-            'correo_estado_mensaje' => 'Se envió el correo de notificación de alertas pendientes.',
-            'texto_metadato' => "Stock revisado antes de exportar ({$horaRevision}) - Correo de alerta enviado",
-        ];
-    }
-
-    return [
-        'en_curso' => false,
-        'estado_correo' => 'ninguno',
-        'correo_estado_mensaje' => '',
-        'texto_metadato' => "Stock revisado antes de exportar ({$horaRevision})",
-    ];
 }
 
 $conexion = null;

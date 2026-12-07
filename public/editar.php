@@ -6,8 +6,6 @@ use Manue\SistemaNotificaciones\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
-
 // Clave original del registro.
 $empOriginal = trim($_GET['emp'] ?? $_POST['emp_original'] ?? '');
 $artOriginal = trim($_GET['art'] ?? $_POST['art_original'] ?? '');
@@ -72,9 +70,6 @@ try {
         // 4. Recuperar los nuevos valores.
         $artCodigo = trim($_POST['art_codigo'] ?? '');
         $stockMinimo = str_replace(',', '', trim($_POST['stock_minimo'] ?? ''));
-        if (str_starts_with($stockMinimo, '.')) {
-            $stockMinimo = '0' . $stockMinimo;
-        }
         $disponible = isset($_POST['disponible']) ? (int) $_POST['disponible'] : 1;
         $idGrupoRaw = ($esPorCategoria && isset($_POST['id_grupo'])) ? trim((string) $_POST['id_grupo']) : '';
         $idGrupo = ($idGrupoRaw !== '' && ctype_digit($idGrupoRaw) && (int) $idGrupoRaw > 0) ? (int) $idGrupoRaw : null;

@@ -54,25 +54,6 @@ function esMonitoreoPorCategoria(string $almCodigo): bool
 }
 
 /**
- * Retorna la lista de códigos de almacén soportados que operan bajo un modo dado ('articulo' o 'categoria').
- *
- * @return string[]
- */
-function getAlmacenesPorModo(string $modo): array
-{
-    $modoNormalizado = $modo === 'categoria' ? 'categoria' : 'articulo';
-    $resultado = [];
-
-    foreach (getAlmacenesSoportados() as $codigo => $info) {
-        if (getModoMonitoreoAlmacen((string) $codigo) === $modoNormalizado) {
-            $resultado[] = (string) $codigo;
-        }
-    }
-
-    return $resultado;
-}
-
-/**
  * Retorna la lista de códigos de almacén reales del ERP que deben consultarse
  * para calcular el stock del almacén lógico indicado.
  * Por ejemplo: '001' (Materia Prima) consulta ['001', '208', '209']; '003' consulta ['003'].

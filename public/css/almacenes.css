@@ -30,13 +30,6 @@
     transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
-.tarjeta-almacen-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-}
-
 .tarjeta-almacen-titulo {
     font-size: 20px;
     font-weight: 700;
@@ -55,14 +48,6 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     margin-bottom: 14px;
-}
-
-.tarjeta-almacen-desc {
-    font-size: 13.5px;
-    color: var(--color-texto-muted);
-    line-height: 1.55;
-    margin-bottom: 22px;
-    flex-grow: 1;
 }
 
 .tarjeta-almacen-acciones {
@@ -88,7 +73,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-editar-texto);
+    color: var(--color-aviso-texto);
     margin-bottom: 16px;
 }
 

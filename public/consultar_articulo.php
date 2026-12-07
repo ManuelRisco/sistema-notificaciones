@@ -6,7 +6,6 @@ use Manue\SistemaNotificaciones\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
 header('Content-Type: application/json; charset=utf-8');
 
 $emp = getEmpresaDefecto();
@@ -366,7 +365,7 @@ if (isset($_GET['desglose'])) {
 }
 
 // Si se solicita el catálogo de artículos o categorías para la ventana modal
-if (isset($_GET['catalogo']) || isset($_GET['listar'])) {
+if (isset($_GET['catalogo'])) {
     $conexion = null;
     $artActual = trim((string) ($_GET['art_actual'] ?? ''));
     $busqueda = substr(trim((string) ($_GET['q'] ?? '')), 0, 50);

@@ -87,11 +87,6 @@ if (isset($_GET['alm'])) {
 
                     <div class="tarjeta-almacen">
                         <div>
-                            <?php
-                            $etiquetaAlms = function_exists('getEtiquetaAlmacenes') ? getEtiquetaAlmacenes($almCodigo) : $almCodigo;
-                            $esCompuesto = function_exists('esAlmacenCompuesto') && esAlmacenCompuesto($almCodigo);
-                            ?>
-
                             <h2 class="tarjeta-almacen-titulo">
                                 <?= htmlspecialchars($info['nombre'], ENT_QUOTES, 'UTF-8') ?>
                             </h2>

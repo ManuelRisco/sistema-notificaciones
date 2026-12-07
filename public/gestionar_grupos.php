@@ -70,9 +70,6 @@ try {
     if ($accion === 'crear_grupo') {
         $nombre = trim((string) ($_POST['nombre'] ?? ''));
         $stockMinimo = str_replace(',', '', trim((string) ($_POST['stock_minimo'] ?? '0')));
-        if (str_starts_with($stockMinimo, '.')) {
-            $stockMinimo = '0' . $stockMinimo;
-        }
         $disponible = isset($_POST['disponible']) && (string) $_POST['disponible'] === '0' ? 0 : 1;
         $categoriasSel = is_array($_POST['categorias'] ?? null) ? $_POST['categorias'] : [];
 
@@ -104,9 +101,6 @@ try {
         $idGrupo = (int) ($_POST['id_grupo'] ?? 0);
         $nombre = trim((string) ($_POST['nombre'] ?? ''));
         $stockMinimo = str_replace(',', '', trim((string) ($_POST['stock_minimo'] ?? '0')));
-        if (str_starts_with($stockMinimo, '.')) {
-            $stockMinimo = '0' . $stockMinimo;
-        }
         $disponible = isset($_POST['disponible']) && (string) $_POST['disponible'] === '0' ? 0 : 1;
         $categoriasSel = is_array($_POST['categorias'] ?? null) ? $_POST['categorias'] : [];
 
