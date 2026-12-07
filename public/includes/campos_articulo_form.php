@@ -24,15 +24,40 @@ $unidadMedida = $unidadMedida ?? '';
 $placeholderStockMinimo = $placeholderStockMinimo ?? '';
 $ocultarClasificacion = $ocultarClasificacion ?? false;
 $mostrarSelectorGrupo = $mostrarSelectorGrupo ?? false;
+$mostrarSelectorArticulosCategoria = $mostrarSelectorArticulosCategoria ?? $mostrarSelectorGrupo;
 $listaGrupos = $listaGrupos ?? [];
 $idGrupo = $idGrupo ?? null;
 ?>
+<?php if ($mostrarSelectorArticulosCategoria): ?>
+<!-- Selección de artículos a contar dentro de la categoría (solo Materia Prima) -->
+<div class="campo" id="bloque-articulos-categoria" style="display: none;">
+    <input type="hidden" id="articulos_seleccion_enviada" name="articulos_seleccion_enviada" value="0">
+    <input type="hidden" id="articulos_seleccion_json" name="articulos_seleccion_json" value="[]">
+    <div class="form-articulos-header">
+        <label for="filtro-articulos-cat-form">Artículos a contar en esta categoría</label>
+        <div class="form-articulos-acciones">
+            <button type="button" id="btn-form-arts-todos" class="btn-art-estado btn-art-excluir">Todos</button>
+            <button type="button" id="btn-form-arts-ninguno" class="btn-art-estado btn-art-excluir">Ninguno</button>
+        </div>
+    </div>
+    <div id="form-articulos-resumen" class="form-articulos-resumen"></div>
+    <input
+        type="search"
+        id="filtro-articulos-cat-form"
+        class="form-articulos-buscador"
+        placeholder="Filtrar artículo por código o nombre..."
+        autocomplete="off"
+    >
+    <div id="lista-articulos-cat-form" class="form-articulos-lista"></div>
+</div>
+<?php endif; ?>
+
 <?php if ($mostrarSelectorGrupo): ?>
 <!-- Grupo (solo Materia Prima) -->
 <div class="campo">
     <label for="id_grupo">Grupo (opcional)</label>
     <select id="id_grupo" name="id_grupo">
-        <option value="">Sin grupo (evaluación individual)</option>
+        <option value="">No aplica</option>
         <?php foreach ($listaGrupos as $grpOpt): ?>
             <option
                 value="<?= (int) $grpOpt['id_grupo'] ?>"
@@ -60,7 +85,7 @@ $idGrupo = $idGrupo ?? null;
         value="<?= h($categoria) ?>"
         autocomplete="off"
         readonly
-        placeholder="—"
+        placeholder="-"
     >
 </div>
 
@@ -74,7 +99,7 @@ $idGrupo = $idGrupo ?? null;
         value="<?= h($famNombre) ?>"
         autocomplete="off"
         readonly
-        placeholder="—"
+        placeholder="-"
     >
 </div>
 
@@ -88,7 +113,7 @@ $idGrupo = $idGrupo ?? null;
         value="<?= h($tfaNombre) ?>"
         autocomplete="off"
         readonly
-        placeholder="—"
+        placeholder="-"
     >
 </div>
 <?php endif; ?>
@@ -97,16 +122,21 @@ $idGrupo = $idGrupo ?? null;
 <div class="campo">
     <label for="stock_minimo">Stock mínimo</label>
     <div class="campo-con-sufijo">
+        <?php
+        $stockMinimoVista = $stockMinimo !== ''
+            ? number_format((float) str_replace(',', '', $stockMinimo), 0, '.', ',')
+            : '';
+        ?>
         <input
-            type="number"
+            type="text"
+            inputmode="numeric"
             id="stock_minimo"
             name="stock_minimo"
-            min="0"
-            max="999999999.99999"
-            step="0.00001"
+            maxlength="11"
+            autocomplete="off"
             required
             <?= $placeholderStockMinimo !== '' ? 'placeholder="' . h($placeholderStockMinimo) . '"' : '' ?>
-            value="<?= h($stockMinimo) ?>"
+            value="<?= h($stockMinimoVista) ?>"
         >
         <span id="sufijo-unidad-minimo" class="sufijo-unidad"><?= h($unidadMedida) ?></span>
     </div>

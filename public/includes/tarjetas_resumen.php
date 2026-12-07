@@ -59,5 +59,17 @@
             </div>
         </div>
     <?php endif; ?>
+
+    <?php if (!empty($esPorCategoria)): ?>
+        <?php $totalPendResumen = (int) ($pendientesInfo['total'] ?? 0); ?>
+        <div class="resumen-separador" id="resumen-sep-pendientes" style="<?= $totalPendResumen > 0 ? '' : 'display: none;' ?>"></div>
+        <div class="resumen-grupo" id="resumen-grupo-pendientes" style="<?= $totalPendResumen > 0 ? '' : 'display: none;' ?>">
+            <span class="resumen-grupo-titulo">Artículos:</span>
+            <div class="resumen-item resumen-item-alerta">
+                <span>Por revisar</span>
+                <strong id="resumen-pendientes-count"><?= $totalPendResumen ?></strong>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>
 

@@ -121,13 +121,13 @@ function renderResumenFiltrosIndex(bool $hayFiltrosActivos, string $busqueda, in
     $etiqueta = $totalRegistros === 1 ? 'registro encontrado' : 'registros encontrados';
     if ($busqueda !== '') {
         ?>
-        Resultados para <strong>"<?= h($busqueda) ?>"</strong> — <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
+        Resultados para <strong>"<?= h($busqueda) ?>"</strong> - <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
         <a href="index.php" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
         <?php
         return;
     }
     ?>
-    Filtros activos en base de datos — <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
+    Filtros activos en base de datos - <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
     <a href="index.php" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
     <?php
 }
@@ -139,9 +139,12 @@ function renderFilasTablaConfiguracion(
     array $registros,
     bool $hayFiltrosActivos,
     bool $esPorCategoria = false,
-    array $grupos = []
+    array $grupos = [],
+    array $pendientesInfo = []
 ): void {
-    $colspanVacia = $esPorCategoria ? 9 : 10;
+    $colspanVacia = $esPorCategoria ? 10 : 11;
+    $pendientesPorCategoria = is_array($pendientesInfo['por_categoria'] ?? null) ? $pendientesInfo['por_categoria'] : [];
+    $pendientesPorGrupo = is_array($pendientesInfo['por_grupo'] ?? null) ? $pendientesInfo['por_grupo'] : [];
 
     if (empty($registros)) {
         ?>
@@ -189,7 +192,7 @@ function renderFilasTablaConfiguracion(
                                 aria-expanded="false"
                                 title="Asignar esta categoría a un grupo"
                             >
-                                <span class="btn-grupo-texto">Sin grupo</span>
+                                <span class="btn-grupo-texto">No aplica</span>
                                 <svg class="btn-grupo-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polyline points="6 9 12 15 18 9"></polyline>
                                 </svg>
@@ -252,73 +255,92 @@ function renderFilasTablaConfiguracion(
                 <?php endif; ?>
             </td>
             <?php if ($esPorCategoria): ?>
+                <?php
+                $pendientesFila = $esGrupoFila
+                    ? (int) ($pendientesPorGrupo[$idGrupoFila] ?? 0)
+                    : (int) ($pendientesPorCategoria[$artCodigo] ?? 0);
+                ?>
                 <td class="celda-desglose">
-                    <?php if ($esGrupoFila): ?>
-                        <?php if ($cantArticulos > 0): ?>
+                    <div class="celda-desglose-wrap">
+                        <?php if ($esGrupoFila): ?>
                             <button
                                 type="button"
                                 class="btn btn-desglose js-ver-desglose-grupo"
                                 data-grupo="<?= $idGrupoFila ?>"
                                 data-nombre="<?= h($grupoNombreFila) ?>"
                                 data-almacen="<?= h($almCodigoFila) ?>"
-                                title="Ver los <?= $cantArticulos ?> <?= $cantArticulos === 1 ? 'artículo' : 'artículos' ?> agrupados por categoría"
+                                title="<?= $cantArticulos > 0 ? "Ver los artículos del grupo ({$cantArticulos} activos)" : 'Ver artículos del grupo' ?>"
                             >
                                 Ver artículos (<?= $cantArticulos ?>)
                             </button>
+                            <?php if ($pendientesFila > 0): ?>
+                                <button
+                                    type="button"
+                                    class="badge-pendiente-articulos js-revisar-pendientes-fila"
+                                    title="<?= $pendientesFila ?> <?= $pendientesFila === 1 ? 'artículo nuevo pendiente' : 'artículos nuevos pendientes' ?> de revisión en este grupo"
+                                >
+                                    +<?= $pendientesFila ?> <?= $pendientesFila === 1 ? 'nuevo' : 'nuevos' ?>
+                                </button>
+                            <?php endif; ?>
                         <?php else: ?>
-                            <span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>
+                            <?php if ($artEncontrado): ?>
+                                <button
+                                    type="button"
+                                    class="btn btn-desglose js-ver-desglose"
+                                    data-codigo="<?= h($artCodigo) ?>"
+                                    data-nombre="<?= h($artNombre) ?>"
+                                    data-almacen="<?= h($almCodigoFila) ?>"
+                                    title="<?= $cantArticulos > 0 ? "Ver los artículos de esta categoría ({$cantArticulos} activos)" : 'Ver artículos de esta categoría' ?>"
+                                >
+                                    Ver artículos (<?= $cantArticulos ?>)
+                                </button>
+                            <?php else: ?>
+                                <span class="badge badge-sin-datos" title="Categoría no encontrada en el catálogo">0 artículos</span>
+                            <?php endif; ?>
+                            <?php if ($pendientesFila > 0): ?>
+                                <button
+                                    type="button"
+                                    class="badge-pendiente-articulos js-revisar-pendientes-fila"
+                                    title="<?= $pendientesFila ?> <?= $pendientesFila === 1 ? 'artículo nuevo pendiente' : 'artículos nuevos pendientes' ?> de revisión en esta categoría"
+                                >
+                                    +<?= $pendientesFila ?> <?= $pendientesFila === 1 ? 'nuevo' : 'nuevos' ?>
+                                </button>
+                            <?php endif; ?>
                         <?php endif; ?>
-                    <?php elseif ($artEncontrado && $cantArticulos > 0): ?>
-                        <button
-                            type="button"
-                            class="btn btn-desglose js-ver-desglose"
-                            data-codigo="<?= h($artCodigo) ?>"
-                            data-nombre="<?= h($artNombre) ?>"
-                            data-almacen="<?= h($almCodigoFila) ?>"
-                            title="Ver los <?= $cantArticulos ?> <?= $cantArticulos === 1 ? 'artículo' : 'artículos' ?> incluidos en esta categoría"
-                        >
-                            Ver artículos (<?= $cantArticulos ?>)
-                        </button>
-                    <?php else: ?>
-                        <span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>
-                    <?php endif; ?>
+                    </div>
                 </td>
             <?php else: ?>
                 <td>
                     <?php if ($artEncontrado && !empty($registro['categoria'])): ?>
                         <span class="texto-clasificacion"><?= h($registro['categoria']) ?></span>
                     <?php else: ?>
-                        <span class="badge badge-sin-datos" title="Sin categoría">—</span>
+                        <span class="badge badge-sin-datos" title="Sin categoría">-</span>
                     <?php endif; ?>
                 </td>
                 <td>
                     <?php if ($artEncontrado && !empty($registro['fam_nombre'])): ?>
                         <span class="texto-clasificacion"><?= h($registro['fam_nombre']) ?></span>
                     <?php else: ?>
-                        <span class="badge badge-sin-datos" title="Sin familia">—</span>
+                        <span class="badge badge-sin-datos" title="Sin familia">-</span>
                     <?php endif; ?>
                 </td>
                 <td>
                     <?php if ($artEncontrado && !empty($registro['tfa_nombre'])): ?>
                         <span class="texto-clasificacion"><?= h($registro['tfa_nombre']) ?></span>
                     <?php else: ?>
-                        <span class="badge badge-sin-datos" title="Sin tipo de familia">—</span>
+                        <span class="badge badge-sin-datos" title="Sin tipo de familia">-</span>
                     <?php endif; ?>
                 </td>
             <?php endif; ?>
             <td class="col-numerica">
                 <?php if (!$artEncontrado): ?>
-                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">—</span>
-                <?php elseif ($registro['stock_actual'] === null): ?>
-                    <span class="badge badge-sin-datos">
-                        NULL
-                    </span>
+                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">-</span>
                 <?php else: ?>
                     <strong>
                         <?= h(
                             number_format(
-                                (float) $registro['stock_actual'],
-                                5,
+                                (float) ($registro['stock_actual'] ?? 0),
+                                0,
                                 '.',
                                 ','
                             )
@@ -330,15 +352,27 @@ function renderFilasTablaConfiguracion(
                 <?= h(
                     number_format(
                         (float) $registro['stock_minimo'],
-                        5,
+                        0,
                         '.',
                         ','
                     )
                 ) . (!empty($registro['unidad_medida']) ? ' ' . h($registro['unidad_medida']) : '') ?>
             </td>
+            <td class="col-numerica">
+                <?php
+                $costoDolarFila = ($artEncontrado && isset($registro['costo_dolar']) && $registro['costo_dolar'] !== null)
+                    ? (float) $registro['costo_dolar']
+                    : null;
+                ?>
+                <?php if ($costoDolarFila !== null && $costoDolarFila > 0): ?>
+                    <strong><?= h(formatearCostoDolar($costoDolarFila)) ?></strong>
+                <?php else: ?>
+                    <span class="badge badge-sin-datos" title="Sin órdenes de compra en dólares (tmo 001)">—</span>
+                <?php endif; ?>
+            </td>
             <td>
                 <?php if (!$artEncontrado): ?>
-                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">—</span>
+                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">-</span>
                 <?php elseif ($registro['band_stock']): ?>
                     <span class="badge badge-alerta">Alerta de stock</span>
                 <?php else: ?>
@@ -347,7 +381,7 @@ function renderFilasTablaConfiguracion(
             </td>
             <td>
                 <?php if (!$artEncontrado): ?>
-                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">—</span>
+                    <span class="badge badge-sin-datos" title="No existe en el catálogo maestro">-</span>
                 <?php elseif ($registro['band_correo']): ?>
                     <span class="badge badge-alerta">Correo enviado</span>
                 <?php else: ?>

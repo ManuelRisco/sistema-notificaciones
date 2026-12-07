@@ -68,6 +68,9 @@ class ExcelExportService
         $desglosePorCategoria = is_array($contexto['desglose_por_categoria'] ?? null)
             ? $contexto['desglose_por_categoria']
             : [];
+        $articulosPendientes = is_array($contexto['articulos_pendientes'] ?? null)
+            ? array_values($contexto['articulos_pendientes'])
+            : [];
         $baseDatos = trim((string) ($contexto['base_datos'] ?? ''));
         $usuario = trim((string) ($contexto['usuario'] ?? ''));
         $fechaExportacion = trim((string) ($contexto['fecha_exportacion'] ?? date('d/m/Y H:i:s')));
@@ -97,12 +100,13 @@ class ExcelExportService
                 'Stock físico',
                 'Stock mínimo',
                 'Unidad',
+                'Prom. Costo',
                 'Band. stock',
                 'Band. correo',
                 'Estado',
             ];
-            $anchosMin = [1 => 22, 2 => 40, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 17, 8 => 20, 9 => 15];
-            $anchosMax = [1 => 34, 2 => 64, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 24, 8 => 24, 9 => 18];
+            $anchosMin = [1 => 22, 2 => 40, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 16, 8 => 17, 9 => 20, 10 => 15];
+            $anchosMax = [1 => 34, 2 => 64, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 20, 8 => 24, 9 => 24, 10 => 18];
         } else {
             $encabezados = [
                 'Código',
@@ -113,15 +117,16 @@ class ExcelExportService
                 'Stock físico',
                 'Stock mínimo',
                 'Unidad',
+                'Prom. Costo',
                 'Band. stock',
                 'Band. correo',
                 'Estado',
             ];
-            $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 17, 10 => 20, 11 => 15];
-            $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 24, 10 => 24, 11 => 18];
+            $anchosMin = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 16, 10 => 17, 11 => 20, 12 => 15];
+            $anchosMax = [1 => 24, 2 => 50, 3 => 30, 4 => 30, 5 => 30, 6 => 24, 7 => 24, 8 => 14, 9 => 20, 10 => 24, 11 => 24, 12 => 18];
         }
 
-        $numColumnas = count($encabezados); // 9 (A..I) en categoría o 11 (A..K) en artículo
+        $numColumnas = count($encabezados); // 10 (A..J) en categoría o 12 (A..L) en artículo
         $anchos = $anchosMin;
 
         foreach ($encabezados as $idx => $tituloCol) {
@@ -177,20 +182,25 @@ class ExcelExportService
                     : 'No encontrado en catálogo';
                 $categoria = ($artEncontrado && !empty($registro['categoria']))
                     ? trim((string) $registro['categoria'])
-                    : '—';
+                    : '-';
                 $familia = ($artEncontrado && !empty($registro['fam_nombre']))
                     ? trim((string) $registro['fam_nombre'])
-                    : '—';
+                    : '-';
                 $tipoFamilia = ($artEncontrado && !empty($registro['tfa_nombre']))
                     ? trim((string) $registro['tfa_nombre'])
-                    : '—';
+                    : '-';
                 $unidad = ($artEncontrado && !empty($registro['unidad_medida']))
                     ? trim((string) $registro['unidad_medida'])
-                    : '—';
+                    : '-';
 
                 $stockMinimo = (float) ($registro['stock_minimo'] ?? 0);
                 $tieneStockActual = $artEncontrado && $registro['stock_actual'] !== null;
                 $stockActual = $tieneStockActual ? (float) $registro['stock_actual'] : null;
+                $costoDolar = ($artEncontrado && isset($registro['costo_dolar']) && $registro['costo_dolar'] !== null)
+                    ? (float) $registro['costo_dolar']
+                    : null;
+                $tieneCostoDolar = ($costoDolar !== null && $costoDolar > 0.0);
+                $textoCostoAncho = $tieneCostoDolar ? ('$' . number_format($costoDolar, 3, '.', ',')) : '-';
                 $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
 
                 if (!$artEncontrado) {
@@ -205,7 +215,7 @@ class ExcelExportService
                 }
 
                 if (!$artEncontrado) {
-                    $textoBandCorreo = '—';
+                    $textoBandCorreo = '-';
                     $estiloBandCorreo = 10;
                 } elseif (!empty($registro['band_correo'])) {
                     $textoBandCorreo = 'Correo enviado';
@@ -225,26 +235,28 @@ class ExcelExportService
                     $stCenter = 17;
                     $stNum = 18;
                     $stInt = 22;
+                    $stDec3 = 25;
                 } elseif ($esPar) {
                     $stLeft = 11;
                     $stWrap = 12;
                     $stCenter = 13;
                     $stNum = 14;
                     $stInt = 21;
+                    $stDec3 = 24;
                 } else {
                     $stLeft = 0;
                     $stWrap = 5;
                     $stCenter = 6;
                     $stNum = 7;
                     $stInt = 20;
+                    $stDec3 = 23;
                 }
 
-                if ($tieneStockActual) {
-                    $textoStockAncho = number_format($stockActual, 5, '.', ',');
-                } elseif (!$artEncontrado) {
-                    $textoStockAncho = '—';
+                if (!$artEncontrado) {
+                    $textoStockAncho = '-';
                 } else {
-                    $textoStockAncho = 'NULL';
+                    $stockParaExcel = $tieneStockActual ? $stockActual : 0.0;
+                    $textoStockAncho = number_format($stockParaExcel, 0, '.', ',');
                 }
 
                 $celdas = [];
@@ -252,7 +264,7 @@ class ExcelExportService
                     $esGrupoFila = !empty($registro['es_grupo']) || !empty($registro['id_grupo']);
                     $grupoTexto = $esGrupoFila
                         ? trim((string) ($registro['grupo_nombre'] ?? $artNombre))
-                        : '—';
+                        : '-';
 
                     if ($esGrupoFila) {
                         $catsGrupo = is_array($registro['categorias'] ?? null) ? $registro['categorias'] : [];
@@ -277,30 +289,34 @@ class ExcelExportService
                     $celdas[] = $this->celdaTexto("B{$filaActual}", $categoriasTexto, ($esGrupoFila || $artEncontrado) ? $stWrap : 8);
                     $celdas[] = $this->celdaEntero("C{$filaActual}", $cantArticulos, $stInt);
 
-                    if ($tieneStockActual) {
-                        $celdas[] = $this->celdaNumero("D{$filaActual}", $stockActual, $stNum);
-                    } elseif (!$artEncontrado) {
-                        $celdas[] = $this->celdaTexto("D{$filaActual}", '—', $stCenter);
+                    if (!$artEncontrado) {
+                        $celdas[] = $this->celdaTexto("D{$filaActual}", '-', $stCenter);
                     } else {
-                        $celdas[] = $this->celdaTexto("D{$filaActual}", 'NULL', 10);
+                        $celdas[] = $this->celdaNumero("D{$filaActual}", $tieneStockActual ? $stockActual : 0.0, $stNum);
                     }
 
                     $celdas[] = $this->celdaNumero("E{$filaActual}", $stockMinimo, $stNum);
                     $celdas[] = $this->celdaTexto("F{$filaActual}", $unidad, $stCenter);
-                    $celdas[] = $this->celdaTexto("G{$filaActual}", $textoBandStock, $estiloBandStock);
-                    $celdas[] = $this->celdaTexto("H{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
-                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoEstado, $estiloEstado);
+                    if ($tieneCostoDolar) {
+                        $celdas[] = $this->celdaNumero("G{$filaActual}", $costoDolar, $stDec3);
+                    } else {
+                        $celdas[] = $this->celdaTexto("G{$filaActual}", '-', $stCenter);
+                    }
+                    $celdas[] = $this->celdaTexto("H{$filaActual}", $textoBandStock, $estiloBandStock);
+                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
+                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoEstado, $estiloEstado);
 
                     $valoresAncho = [
                         1 => $grupoTexto,
                         2 => $categoriasTexto,
                         3 => (string) $cantArticulos,
                         4 => $textoStockAncho,
-                        5 => number_format($stockMinimo, 5, '.', ','),
+                        5 => number_format($stockMinimo, 0, '.', ','),
                         6 => $unidad,
-                        7 => $textoBandStock,
-                        8 => $textoBandCorreo,
-                        9 => $textoEstado,
+                        7 => $textoCostoAncho,
+                        8 => $textoBandStock,
+                        9 => $textoBandCorreo,
+                        10 => $textoEstado,
                     ];
                 } else {
                     $celdas[] = $this->celdaTexto("A{$filaActual}", $artCodigo, $stCenter);
@@ -309,19 +325,22 @@ class ExcelExportService
                     $celdas[] = $this->celdaTexto("D{$filaActual}", $familia, $stLeft);
                     $celdas[] = $this->celdaTexto("E{$filaActual}", $tipoFamilia, $stLeft);
 
-                    if ($tieneStockActual) {
-                        $celdas[] = $this->celdaNumero("F{$filaActual}", $stockActual, $stNum);
-                    } elseif (!$artEncontrado) {
-                        $celdas[] = $this->celdaTexto("F{$filaActual}", '—', $stCenter);
+                    if (!$artEncontrado) {
+                        $celdas[] = $this->celdaTexto("F{$filaActual}", '-', $stCenter);
                     } else {
-                        $celdas[] = $this->celdaTexto("F{$filaActual}", 'NULL', 10);
+                        $celdas[] = $this->celdaNumero("F{$filaActual}", $tieneStockActual ? $stockActual : 0.0, $stNum);
                     }
 
                     $celdas[] = $this->celdaNumero("G{$filaActual}", $stockMinimo, $stNum);
                     $celdas[] = $this->celdaTexto("H{$filaActual}", $unidad, $stCenter);
-                    $celdas[] = $this->celdaTexto("I{$filaActual}", $textoBandStock, $estiloBandStock);
-                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
-                    $celdas[] = $this->celdaTexto("K{$filaActual}", $textoEstado, $estiloEstado);
+                    if ($tieneCostoDolar) {
+                        $celdas[] = $this->celdaNumero("I{$filaActual}", $costoDolar, $stDec3);
+                    } else {
+                        $celdas[] = $this->celdaTexto("I{$filaActual}", '-', $stCenter);
+                    }
+                    $celdas[] = $this->celdaTexto("J{$filaActual}", $textoBandStock, $estiloBandStock);
+                    $celdas[] = $this->celdaTexto("K{$filaActual}", $textoBandCorreo, $estiloBandCorreo);
+                    $celdas[] = $this->celdaTexto("L{$filaActual}", $textoEstado, $estiloEstado);
 
                     $valoresAncho = [
                         1 => $artCodigo,
@@ -330,11 +349,12 @@ class ExcelExportService
                         4 => $familia,
                         5 => $tipoFamilia,
                         6 => $textoStockAncho,
-                        7 => number_format($stockMinimo, 5, '.', ','),
+                        7 => number_format($stockMinimo, 0, '.', ','),
                         8 => $unidad,
-                        9 => $textoBandStock,
-                        10 => $textoBandCorreo,
-                        11 => $textoEstado,
+                        9 => $textoCostoAncho,
+                        10 => $textoBandStock,
+                        11 => $textoBandCorreo,
+                        12 => $textoEstado,
                     ];
                 }
 
@@ -394,6 +414,24 @@ class ExcelExportService
                 'nombre' => self::sanitizarNombreHoja('Detalle Artículos'),
                 'xml' => $sheetDetalleXml,
             ];
+
+            if (!empty($articulosPendientes)) {
+                $sheetPendientesXml = $this->construirHojaArticulosPendientes(
+                    $articulosPendientes,
+                    $almacenesConsulta,
+                    $almacenesNombres,
+                    $almNombre,
+                    $textoAlmacen,
+                    $fechaExportacion,
+                    $textoOrigen,
+                    $etiquetaFecha,
+                    $etiquetaOrigen
+                );
+                $hojas[] = [
+                    'nombre' => self::sanitizarNombreHoja('Artículos Pendientes'),
+                    'xml' => $sheetPendientesXml,
+                ];
+            }
         }
 
         return $this->empaquetarXlsx(
@@ -553,11 +591,21 @@ class ExcelExportService
             $anchosMin[$colIdx] = 18;
             $anchosMax[$colIdx] = 26;
             $colIdx++;
+
+            $encabezados[] = "Prom. Costo ({$codAlm})";
+            $anchosMin[$colIdx] = 17;
+            $anchosMax[$colIdx] = 22;
+            $colIdx++;
         }
 
         $encabezados[] = 'Stock Total';
         $anchosMin[$colIdx] = 18;
         $anchosMax[$colIdx] = 24;
+        $colIdx++;
+
+        $encabezados[] = 'Prom. Costo';
+        $anchosMin[$colIdx] = 16;
+        $anchosMax[$colIdx] = 20;
         $colIdx++;
 
         $encabezados[] = 'Estado Categoría';
@@ -618,7 +666,7 @@ class ExcelExportService
                 } else {
                     $artEnc = !empty($registro['mae_art_codigo']);
                     $bloquesDetalle[] = [
-                        'grupo' => '—',
+                        'grupo' => '-',
                         'lin_codigo' => trim((string) ($registro['lin_codigo'] ?? $registro['art_codigo'] ?? '')),
                         'cat_nombre' => $artEnc ? trim((string) ($registro['art_nombre'] ?? '')) : 'No encontrado en catálogo',
                         'encontrado' => $artEnc,
@@ -639,12 +687,12 @@ class ExcelExportService
                 $arts = $desglosePorCategoria[$linCodigo] ?? [];
 
                 if (empty($arts)) {
-                    $artCodigo = '—';
-                    $artNombre = 'Sin artículos con movimientos registrados';
-                    $unidad = '—';
+                    $artCodigo = '-';
+                    $artNombre = 'Sin artículos activos incluidos en el cálculo';
+                    $unidad = '-';
 
                     $celdas = [];
-                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '—' ? 15 : 17);
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '-' ? 15 : 17);
                     $celdas[] = $this->celdaTexto("B{$filaActual}", $linCodigo, 17);
                     $celdas[] = $this->celdaTexto("C{$filaActual}", $catNombre, $artEncontrado ? 16 : 8);
                     $celdas[] = $this->celdaTexto("D{$filaActual}", $artCodigo, 17);
@@ -664,12 +712,20 @@ class ExcelExportService
                     foreach ($almacenesConsulta as $ignored) {
                         $ref = self::indiceAColumna($c) . $filaActual;
                         $celdas[] = $this->celdaNumero($ref, 0.0, 18);
-                        $valoresAncho[$c] = number_format(0.0, 5, '.', ',');
+                        $valoresAncho[$c] = number_format(0.0, 0, '.', ',');
+                        $c++;
+
+                        $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', 17);
+                        $valoresAncho[$c] = '-';
                         $c++;
                     }
 
                     $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, 0.0, 18);
-                    $valoresAncho[$c] = number_format(0.0, 5, '.', ',');
+                    $valoresAncho[$c] = number_format(0.0, 0, '.', ',');
+                    $c++;
+
+                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', 17);
+                    $valoresAncho[$c] = '-';
                     $c++;
 
                     $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
@@ -696,25 +752,33 @@ class ExcelExportService
                         $stWrap = 16;
                         $stCenter = 17;
                         $stNum = 18;
+                        $stDec3 = 25;
                     } elseif ($esPar) {
                         $stWrap = 12;
                         $stCenter = 13;
                         $stNum = 14;
+                        $stDec3 = 24;
                     } else {
                         $stWrap = 5;
                         $stCenter = 6;
                         $stNum = 7;
+                        $stDec3 = 23;
                     }
 
                     $artCod = trim((string) ($art['art_codigo'] ?? ''));
                     $artNom = trim((string) ($art['art_nombre'] ?? ''));
                     $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
-                    $umeTexto = $umeArt !== '' ? $umeArt : '—';
+                    $umeTexto = $umeArt !== '' ? $umeArt : '-';
                     $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
+                    $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
                     $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
+                    $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
+                        ? (float) $art['costo_dolar']
+                        : null;
+                    $tieneCostoArt = ($costoArt !== null && $costoArt > 0.0);
 
                     $celdas = [];
-                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '—' ? $stWrap : $stCenter);
+                    $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoDet, $grupoDet !== '-' ? $stWrap : $stCenter);
                     $celdas[] = $this->celdaTexto("B{$filaActual}", $linCodigo, $stCenter);
                     $celdas[] = $this->celdaTexto("C{$filaActual}", $catNombre, $artEncontrado ? $stWrap : 8);
                     $celdas[] = $this->celdaTexto("D{$filaActual}", $artCod, $stCenter);
@@ -735,12 +799,33 @@ class ExcelExportService
                         $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
                         $ref = self::indiceAColumna($c) . $filaActual;
                         $celdas[] = $this->celdaNumero($ref, $valAlm, $stNum);
-                        $valoresAncho[$c] = number_format($valAlm, 5, '.', ',');
+                        $valoresAncho[$c] = number_format($valAlm, 0, '.', ',');
+                        $c++;
+
+                        $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
+                            ? (float) $costoPorAlm[$codAlm]
+                            : null;
+                        if ($valCostoAlm !== null && $valCostoAlm > 0.0) {
+                            $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valCostoAlm, $stDec3);
+                            $valoresAncho[$c] = '$' . number_format($valCostoAlm, 3, '.', ',');
+                        } else {
+                            $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
+                            $valoresAncho[$c] = '-';
+                        }
                         $c++;
                     }
 
                     $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotalArt, $stNum);
-                    $valoresAncho[$c] = number_format($stockTotalArt, 5, '.', ',');
+                    $valoresAncho[$c] = number_format($stockTotalArt, 0, '.', ',');
+                    $c++;
+
+                    if ($tieneCostoArt) {
+                        $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $costoArt, $stDec3);
+                        $valoresAncho[$c] = '$' . number_format($costoArt, 3, '.', ',');
+                    } else {
+                        $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
+                        $valoresAncho[$c] = '-';
+                    }
                     $c++;
 
                     $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $textoEstado, $estiloEstado);
@@ -875,6 +960,196 @@ class ExcelExportService
         return "<row r=\"{$numFila}\" ht=\"{$altura}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
     }
 
+    /**
+     * Construye la hoja opcional 'Artículos Pendientes' cuando existen nuevos artículos ERP
+     * pendientes de revisión en categorías monitoreadas.
+     *
+     * @param array<int, array<string, mixed>> $articulosPendientes
+     * @param string[]                         $almacenesConsulta
+     * @param array<string, string>            $almacenesNombres
+     */
+    private function construirHojaArticulosPendientes(
+        array $articulosPendientes,
+        array $almacenesConsulta,
+        array $almacenesNombres,
+        string $almNombre,
+        string $textoAlmacen,
+        string $fechaExportacion,
+        string $textoOrigen,
+        string $etiquetaFecha = '',
+        string $etiquetaOrigen = ''
+    ): string {
+        $encabezados = [
+            'Grupo',
+            'Cód. Categoría',
+            'Categoría',
+            'Código Artículo',
+            'Artículo',
+            'Unidad',
+        ];
+        $anchosMin = [1 => 20, 2 => 15, 3 => 28, 4 => 18, 5 => 36, 6 => 10];
+        $anchosMax = [1 => 30, 2 => 18, 3 => 44, 4 => 22, 5 => 52, 6 => 14];
+
+        $colIdx = 7;
+        foreach ($almacenesConsulta as $codAlm) {
+            $nomAlm = isset($almacenesNombres[$codAlm]) ? trim((string) $almacenesNombres[$codAlm]) : '';
+            $encabezados[] = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : "Stock {$codAlm}";
+            $anchosMin[$colIdx] = 16;
+            $anchosMax[$colIdx] = 24;
+            $colIdx++;
+
+            $encabezados[] = "Prom. Costo ({$codAlm})";
+            $anchosMin[$colIdx] = 17;
+            $anchosMax[$colIdx] = 22;
+            $colIdx++;
+        }
+
+        $encabezados[] = 'Stock Total';
+        $anchosMin[$colIdx] = 16;
+        $anchosMax[$colIdx] = 22;
+        $colIdx++;
+
+        $encabezados[] = 'Prom. Costo';
+        $anchosMin[$colIdx] = 16;
+        $anchosMax[$colIdx] = 20;
+        $colIdx++;
+
+        $encabezados[] = 'Fecha Detección';
+        $anchosMin[$colIdx] = 18;
+        $anchosMax[$colIdx] = 22;
+
+        $numColumnas = count($encabezados);
+        $anchos = $anchosMin;
+        foreach ($encabezados as $idx => $tituloCol) {
+            $colNum = $idx + 1;
+            $anchos[$colNum] = max($anchos[$colNum], mb_strlen($tituloCol, 'UTF-8') + 4);
+        }
+
+        $tituloBanner = 'ARTÍCULOS NUEVOS PENDIENTES DE REVISIÓN - ' . mb_strtoupper($almNombre, 'UTF-8');
+        $cabecera = $this->construirCabeceraHoja(
+            $tituloBanner,
+            $textoAlmacen,
+            $fechaExportacion,
+            $textoOrigen,
+            $encabezados,
+            30,
+            $etiquetaFecha,
+            $etiquetaOrigen
+        );
+
+        $ultimaColumna = $cabecera['ultimaColumna'];
+        $filasXml = $cabecera['filasXml'];
+        $merges = $cabecera['merges'];
+        $filaHeader = $cabecera['filaHeader'];
+        $filaActual = $cabecera['filaInicioDatos'];
+
+        foreach ($articulosPendientes as $idx => $art) {
+            $esPar = ($idx % 2 === 1);
+            $stWrap = $esPar ? 12 : 5;
+            $stCenter = $esPar ? 13 : 6;
+            $stNum = $esPar ? 14 : 7;
+            $stDec3 = $esPar ? 24 : 23;
+
+            $grupoNom = trim((string) ($art['grupo_nombre'] ?? ''));
+            $grupoTxt = $grupoNom !== '' ? $grupoNom : '-';
+            $linCod = trim((string) ($art['lin_codigo'] ?? ''));
+            $linNom = trim((string) ($art['lin_nombre'] ?? ''));
+            $artCod = trim((string) ($art['art_codigo'] ?? ''));
+            $artNom = trim((string) ($art['art_nombre'] ?? ''));
+            $ume = trim((string) ($art['unidad_medida'] ?? ''));
+            $umeTxt = $ume !== '' ? $ume : '-';
+            $fechaDet = trim((string) ($art['fecha_deteccion'] ?? '')) ?: '-';
+            $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
+            $costoPorAlm = is_array($art['costo_dolar_por_almacen'] ?? null) ? $art['costo_dolar_por_almacen'] : [];
+            $stockTotal = (float) ($art['stock_actual'] ?? 0.0);
+
+            $celdas = [];
+            $celdas[] = $this->celdaTexto("A{$filaActual}", $grupoTxt, $grupoNom !== '' ? $stWrap : $stCenter);
+            $celdas[] = $this->celdaTexto("B{$filaActual}", $linCod, $stCenter);
+            $celdas[] = $this->celdaTexto("C{$filaActual}", $linNom, $stWrap);
+            $celdas[] = $this->celdaTexto("D{$filaActual}", $artCod, $stCenter);
+            $celdas[] = $this->celdaTexto("E{$filaActual}", $artNom, $stWrap);
+            $celdas[] = $this->celdaTexto("F{$filaActual}", $umeTxt, $stCenter);
+
+            $c = 7;
+            $valoresAncho = [
+                1 => $grupoTxt,
+                2 => $linCod,
+                3 => $linNom,
+                4 => $artCod,
+                5 => $artNom,
+                6 => $umeTxt,
+            ];
+
+            foreach ($almacenesConsulta as $codAlm) {
+                $valAlm = (float) ($stockPorAlm[$codAlm] ?? 0.0);
+                $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valAlm, $stNum);
+                $valoresAncho[$c] = number_format($valAlm, 0, '.', ',');
+                $c++;
+
+                $valCostoAlm = isset($costoPorAlm[$codAlm]) && $costoPorAlm[$codAlm] !== null
+                    ? (float) $costoPorAlm[$codAlm]
+                    : null;
+                if ($valCostoAlm !== null && $valCostoAlm > 0.0) {
+                    $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $valCostoAlm, $stDec3);
+                    $valoresAncho[$c] = '$' . number_format($valCostoAlm, 3, '.', ',');
+                } else {
+                    $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
+                    $valoresAncho[$c] = '-';
+                }
+                $c++;
+            }
+
+            $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $stockTotal, $stNum);
+            $valoresAncho[$c] = number_format($stockTotal, 0, '.', ',');
+            $c++;
+
+            $costoPend = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
+                ? (float) $art['costo_dolar']
+                : null;
+            if ($costoPend !== null && $costoPend > 0.0) {
+                $celdas[] = $this->celdaNumero(self::indiceAColumna($c) . $filaActual, $costoPend, $stDec3);
+                $valoresAncho[$c] = '$' . number_format($costoPend, 3, '.', ',');
+            } else {
+                $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, '-', $stCenter);
+                $valoresAncho[$c] = '-';
+            }
+            $c++;
+
+            $celdas[] = $this->celdaTexto(self::indiceAColumna($c) . $filaActual, $fechaDet, $stCenter);
+            $valoresAncho[$c] = $fechaDet;
+
+            $alturaFila = mb_strlen($artNom, 'UTF-8') > 45 ? 30 : 21;
+            $filasXml[] = "<row r=\"{$filaActual}\" ht=\"{$alturaFila}\" customHeight=\"1\">" . implode('', $celdas) . '</row>';
+
+            foreach ($valoresAncho as $colNum => $valStr) {
+                $largo = mb_strlen($valStr, 'UTF-8') + 3;
+                if ($largo > $anchos[$colNum]) {
+                    $anchos[$colNum] = $largo;
+                }
+            }
+
+            $filaActual++;
+        }
+
+        $ultimaFila = max($filaHeader, $filaActual - 1);
+        $colsXml = [];
+        for ($c = 1; $c <= $numColumnas; $c++) {
+            $anchoFinal = max($anchosMin[$c], min($anchosMax[$c], $anchos[$c]));
+            $colsXml[] = "<col min=\"{$c}\" max=\"{$c}\" width=\"{$anchoFinal}\" customWidth=\"1\"/>";
+        }
+
+        return $this->construirSheetXml(
+            $ultimaColumna,
+            $ultimaFila,
+            $filaHeader,
+            $colsXml,
+            $filasXml,
+            $merges,
+            false
+        );
+    }
+
     private function construirSheetXml(
         string $ultimaColumna,
         int $ultimaFila,
@@ -937,9 +1212,10 @@ private function construirStylesXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<numFmts count="2">'
-            . '<numFmt numFmtId="164" formatCode="#,##0.00000"/>'
+            . '<numFmts count="3">'
+            . '<numFmt numFmtId="164" formatCode="#,##0"/>'
             . '<numFmt numFmtId="165" formatCode="#,##0"/>'
+            . '<numFmt numFmtId="166" formatCode="&quot;$&quot;#,##0.000"/>'
             . '</numFmts>'
             . '<fonts count="7">'
             . '<font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
@@ -979,7 +1255,7 @@ private function construirStylesXml(): string
             . '<cellStyleXfs count="1">'
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'
             . '</cellStyleXfs>'
-            . '<cellXfs count="23">'
+            . '<cellXfs count="26">'
             // 0: Normal texto izquierda
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
             // 1: Banner título (transparente con texto oscuro)
@@ -994,7 +1270,7 @@ private function construirStylesXml(): string
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 6: Normal texto centrado
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-            // 7: Normal numérico #,##0.00000
+            // 7: Normal numérico #,##0
             . '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 8: Badge Alerta (solo texto rojo, fondo transparente)
             . '<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
@@ -1008,7 +1284,7 @@ private function construirStylesXml(): string
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 13: Cebra texto centrado
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-            // 14: Cebra numérico #,##0.00000
+            // 14: Cebra numérico #,##0
             . '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 15: Inactivo texto izquierda
             . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>'
@@ -1016,7 +1292,7 @@ private function construirStylesXml(): string
             . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             // 17: Inactivo texto centrado
             . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-            // 18: Inactivo numérico #,##0.00000
+            // 18: Inactivo numérico #,##0
             . '<xf numFmtId="164" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 19: Fila mensaje vacío
             . '<xf numFmtId="0" fontId="6" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
@@ -1026,6 +1302,12 @@ private function construirStylesXml(): string
             . '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
             // 22: Inactivo entero #,##0 centrado
             . '<xf numFmtId="165" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 23: Normal moneda $#,##0.000 (Costo Dólar)
+            . '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+            // 24: Cebra moneda $#,##0.000 (Costo Dólar)
+            . '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+            // 25: Inactivo moneda $#,##0.000 (Costo Dólar)
+            . '<xf numFmtId="166" fontId="6" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             . '</cellXfs>'
             . '<cellStyles count="1">'
             . '<cellStyle name="Normal" xfId="0" builtinId="0"/>'

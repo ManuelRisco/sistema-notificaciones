@@ -71,7 +71,7 @@ try {
 
         // 4. Recuperar los nuevos valores.
         $artCodigo = trim($_POST['art_codigo'] ?? '');
-        $stockMinimo = trim($_POST['stock_minimo'] ?? '');
+        $stockMinimo = str_replace(',', '', trim($_POST['stock_minimo'] ?? ''));
         if (str_starts_with($stockMinimo, '.')) {
             $stockMinimo = '0' . $stockMinimo;
         }
@@ -109,10 +109,10 @@ try {
             );
         }
 
-        // 8. Validar NUMERIC(14,5).
-        if (!$stockDeshabilitadoPorGrupo && !preg_match('/^\d{1,9}(?:\.\d{1,5})?$/D', $stockMinimo)) {
+        // 8. Validar entero positivo o cero.
+        if (!$stockDeshabilitadoPorGrupo && !preg_match('/^\d{1,9}$/D', $stockMinimo)) {
             throw new RuntimeException(
-                'El stock mínimo debe ser positivo o cero, con máximo 5 decimales.'
+                'El stock mínimo debe ser un número entero positivo o cero.'
             );
         }
 
@@ -171,8 +171,52 @@ try {
         $grupoNombre = trim((string) ($registroActual['grupo_nombre'] ?? ''));
         $grupoCambio = $esPorCategoria && ($idGrupo !== $idGrupoActual);
 
+        $itemsSeleccionArticulos = [];
+        $articulosCambiaron = false;
+        if (
+            $esPorCategoria
+            && $repositorio->tieneTablaCategoriaArticulo()
+            && (string) ($_POST['articulos_seleccion_enviada'] ?? '0') === '1'
+        ) {
+            $selDec = json_decode((string) ($_POST['articulos_seleccion_json'] ?? '[]'), true);
+            if (is_array($selDec) && !empty($selDec)) {
+                foreach ($selDec as $itSel) {
+                    if (!is_array($itSel)) {
+                        continue;
+                    }
+                    $codArtSel = trim((string) ($itSel['art_codigo'] ?? ''));
+                    $estArtSel = strtoupper(trim((string) ($itSel['estado'] ?? '')));
+                    if ($codArtSel !== '' && in_array($estArtSel, ['ACTIVO', 'EXCLUIDO'], true)) {
+                        $itemsSeleccionArticulos[] = [
+                            'lin_codigo' => $artCodigo,
+                            'art_codigo' => $codArtSel,
+                            'estado' => $estArtSel,
+                        ];
+                    }
+                }
+
+                if (!empty($itemsSeleccionArticulos)) {
+                    $actualesArts = $repositorio->listarArticulosPorCategoria($empOriginal, $almOriginal, $artCodigo);
+                    $mapaActualArts = [];
+                    foreach ($actualesArts as $artDb) {
+                        $cDb = trim((string) ($artDb['art_codigo'] ?? ''));
+                        if ($cDb !== '') {
+                            $mapaActualArts[$cDb] = strtoupper(trim((string) ($artDb['estado_articulo'] ?? '')));
+                        }
+                    }
+                    foreach ($itemsSeleccionArticulos as $itNuevo) {
+                        $estPrevio = $mapaActualArts[$itNuevo['art_codigo']] ?? '';
+                        if ($estPrevio !== $itNuevo['estado']) {
+                            $articulosCambiaron = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         // 11. Comprobar si realmente existen modificaciones.
-        if (!$articuloCambio && !$stockCambio && !$disponibleCambio && !$grupoCambio) {
+        if (!$articuloCambio && !$stockCambio && !$disponibleCambio && !$grupoCambio && !$articulosCambiaron) {
 
             // No ejecutar UPDATE innecesario.
             $sinCambios = true;
@@ -199,6 +243,14 @@ try {
                     $artCodigo,
                     $almOriginal,
                     $idGrupo
+                );
+            }
+
+            if ($articulosCambiaron && !empty($itemsSeleccionArticulos)) {
+                $repositorio->guardarSeleccionArticulosCategoria(
+                    $empOriginal,
+                    $almOriginal,
+                    $itemsSeleccionArticulos
                 );
             }
 

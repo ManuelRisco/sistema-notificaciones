@@ -43,11 +43,14 @@ $filtroGrupoRaw = ($esPorCategoria && isset($_GET['grupo'])) ? trim((string)$_GE
 $filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int)$filtroGrupoRaw > 0))
     ? $filtroGrupoRaw
     : '';
+$filtroPendientes = ($esPorCategoria && isset($_GET['pendientes']) && (string) $_GET['pendientes'] === '1')
+    ? '1'
+    : '';
 $filtroCategoria = (!$esPorCategoria && isset($_GET['categoria'])) ? trim((string)$_GET['categoria']) : '';
 $filtroFamilia = (!$esPorCategoria && isset($_GET['familia'])) ? trim((string)$_GET['familia']) : '';
 $filtroTfa = (!$esPorCategoria && isset($_GET['tfa'])) ? trim((string)$_GET['tfa']) : '';
 
-$ordenValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc'];
+$ordenValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
 $orden = isset($_GET['orden']) && in_array((string)$_GET['orden'], $ordenValidos, true)
     ? (string)$_GET['orden']
     : '';
@@ -62,6 +65,11 @@ $opcionesCategoria = [];
 $opcionesFamilia = [];
 $opcionesTfa = [];
 $listaGrupos = [];
+$pendientesInfo = [
+    'total' => 0,
+    'por_categoria' => [],
+    'por_grupo' => [],
+];
 
 $totales = [
     'total' => 0,
@@ -80,6 +88,11 @@ try {
     $conexion = getSqlServerConn();
     $repositorio = new StockRepository($conexion);
 
+    // Detectar artículos nuevos en ERP al abrir el tablero principal en modo categoría
+    if ($esPorCategoria && !$esAjax && $repositorio->tieneTablaCategoriaArticulo()) {
+        $repositorio->detectarArticulosNuevosCategoria($almActivo, true);
+    }
+
     // 5. Totales generales del almacén activo
     if (!$esAjax) {
         $totales = $repositorio->obtenerTotalesConfiguracion($almActivo);
@@ -92,6 +105,7 @@ try {
         'stock' => $filtroStock,
         'correo' => $filtroCorreo,
         'grupo' => $filtroGrupo,
+        'pendientes' => $filtroPendientes,
         'categoria' => $filtroCategoria,
         'familia' => $filtroFamilia,
         'tfa' => $filtroTfa,
@@ -106,6 +120,7 @@ try {
 
     if ($esPorCategoria) {
         $listaGrupos = $repositorio->listarGrupos(getEmpresaDefecto(), $almActivo);
+        $pendientesInfo = $repositorio->contarPendientesPorEntidad($almActivo);
     }
 
     // 7. Opciones de Detalle (Categoría, Familia, Tipo familia) para los filtros (solo modo artículo)
@@ -155,6 +170,7 @@ $hayFiltrosActivos = (
     $filtroCorreo !== '' ||
     $filtroCatalogo !== '' ||
     $filtroGrupo !== '' ||
+    $filtroPendientes !== '' ||
     $filtroCategoria !== '' ||
     $filtroFamilia !== '' ||
     $filtroTfa !== '' ||
@@ -176,7 +192,7 @@ if ($esAjax) {
     }
 
     ob_start();
-    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos);
+    renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos, $pendientesInfo);
     $tbodyHtml = (string) ob_get_clean();
 
     ob_start();
@@ -197,6 +213,8 @@ if ($esAjax) {
         'pagina' => $paginaActual,
         'por_pagina' => $porPagina,
         'total_paginas' => $totalPaginas,
+        'pendientes_info' => $pendientesInfo,
+        'filtro_pendientes' => ($filtroPendientes === '1'),
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -312,6 +330,9 @@ require __DIR__ . '/includes/layout_head.php';
                 <?php endif; ?>
                 <?php if ($esPorCategoria && $filtroGrupo !== ''): ?>
                     <input type="hidden" name="grupo" value="<?= h($filtroGrupo) ?>">
+                <?php endif; ?>
+                <?php if ($esPorCategoria && $filtroPendientes !== ''): ?>
+                    <input type="hidden" name="pendientes" value="<?= h($filtroPendientes) ?>">
                 <?php endif; ?>
                 <?php if (!$esPorCategoria && $filtroCategoria !== ''): ?>
                     <input type="hidden" name="categoria" value="<?= h($filtroCategoria) ?>">
@@ -432,7 +453,7 @@ require __DIR__ . '/includes/layout_head.php';
                                 [
                                     'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'sin_grupo' ? '' : 'sin_grupo'), 'pagina' => '']),
                                     'seleccionada' => ($filtroGrupo === 'sin_grupo'),
-                                    'texto' => 'Sin grupo',
+                                    'texto' => 'No aplica',
                                 ],
                             ];
                             foreach ($listaGrupos as $grpItem) {
@@ -550,6 +571,31 @@ require __DIR__ . '/includes/layout_head.php';
                             'col-numerica'
                         );
 
+                        renderThFiltro(
+                            'Prom. Costo',
+                            'menu-filtro-costo-dolar',
+                            in_array($orden, ['costo_desc', 'costo_asc'], true),
+                            'Ordenar por Prom. Costo',
+                            [
+                                [
+                                    'href' => urlConFiltros(['orden' => '', 'pagina' => '']),
+                                    'seleccionada' => !in_array($orden, ['costo_desc', 'costo_asc'], true),
+                                    'texto' => 'Por defecto',
+                                ],
+                                [
+                                    'href' => urlConFiltros(['orden' => ($orden === 'costo_desc' ? '' : 'costo_desc'), 'pagina' => '']),
+                                    'seleccionada' => ($orden === 'costo_desc'),
+                                    'texto' => 'De mayor a menor (↓)',
+                                ],
+                                [
+                                    'href' => urlConFiltros(['orden' => ($orden === 'costo_asc' ? '' : 'costo_asc'), 'pagina' => '']),
+                                    'seleccionada' => ($orden === 'costo_asc'),
+                                    'texto' => 'De menor a mayor (↑)',
+                                ],
+                            ],
+                            'col-numerica'
+                        );
+
                         $opcionesFiltroStock = [
                             [
                                 'href' => urlConFiltros(['stock' => '', 'catalogo' => '', 'pagina' => '']),
@@ -635,7 +681,7 @@ require __DIR__ . '/includes/layout_head.php';
                     </tr>
                     </thead>
                     <tbody id="tabla-configuraciones-body">
-                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos); ?>
+                    <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos, $pendientesInfo); ?>
                     </tbody>
                 </table>
             </div>
@@ -662,6 +708,8 @@ document.addEventListener('DOMContentLoaded', function() {
         busqueda: <?= json_encode($busqueda, JSON_UNESCAPED_UNICODE) ?>,
         esPorCategoria: <?= json_encode($esPorCategoria) ?>,
         almCodigo: <?= json_encode($almActivo, JSON_UNESCAPED_UNICODE) ?>,
+        pendientesNuevos: <?= (int) ($pendientesInfo['total'] ?? 0) ?>,
+        filtroPendientes: <?= json_encode($filtroPendientes === '1') ?>,
         csrfToken: <?= json_encode(generarTokenCsrf(), JSON_UNESCAPED_UNICODE) ?>
     });
 });

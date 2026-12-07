@@ -45,6 +45,7 @@ if (isset($_GET['desglose'])) {
             }
 
             $almacenesConsulta = getAlmacenesConsulta($alm);
+            $controlActivo = $repositorio->tieneTablaCategoriaArticulo();
             $catsGrupo = $grupoObj['categorias'] ?? [];
             $codigosCats = array_values(array_filter(array_map(
                 static fn(array $c): string => trim((string) ($c['lin_codigo'] ?? '')),
@@ -57,7 +58,12 @@ if (isset($_GET['desglose'])) {
 
             $categoriasResp = [];
             $stockTotalGrupo = 0.0;
+            $costoSumaGrupo = 0.0;
+            $costoCntGrupo = 0;
             $totalArticulosGrupo = 0;
+            $totalListadosGrupo = 0;
+            $pendientesGrupo = 0;
+            $excluidosGrupo = 0;
             $unidadesGrupo = [];
 
             foreach ($catsGrupo as $cg) {
@@ -65,42 +71,94 @@ if (isset($_GET['desglose'])) {
                 $cNom = trim((string) ($cg['lin_nombre'] ?? ''));
                 $artsRaw = $mapaDesglose[$cCod] ?? [];
                 $stockCat = 0.0;
+                $costoSumaCat = 0.0;
+                $costoCntCat = 0;
                 $unidadesCat = [];
+                $unidadesCatTodos = [];
+                $activosCat = 0;
+                $pendientesCat = 0;
+                $excluidosCat = 0;
                 $artsFmt = [];
 
                 foreach ($artsRaw as $art) {
                     $umeArt = trim((string) ($art['unidad_medida'] ?? ''));
-                    if ($umeArt !== '') {
-                        $unidadesCat[$umeArt] = true;
-                        $unidadesGrupo[$umeArt] = true;
+                    $estadoArt = strtoupper(trim((string) ($art['estado_articulo'] ?? '')));
+                    $incluirEnSuma = !$controlActivo || $estadoArt === 'ACTIVO';
+
+                    if ($estadoArt === 'PENDIENTE') {
+                        $pendientesCat++;
+                        $pendientesGrupo++;
+                    } elseif ($estadoArt === 'EXCLUIDO') {
+                        $excluidosCat++;
+                        $excluidosGrupo++;
+                    } elseif ($estadoArt === 'ACTIVO') {
+                        $activosCat++;
                     }
+
+                    if ($umeArt !== '') {
+                        $unidadesCatTodos[$umeArt] = true;
+                        if ($incluirEnSuma) {
+                            $unidadesCat[$umeArt] = true;
+                            $unidadesGrupo[$umeArt] = true;
+                        }
+                    }
+
                     $stockPorAlmFmt = [];
                     foreach ($almacenesConsulta as $codAlm) {
                         $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
+                        $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
+                        $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
                         $stockPorAlmFmt[$codAlm] = [
                             'valor' => $valorAlm,
                             'formateado' => formatearStockCantidad($valorAlm, $umeArt),
+                            'costo_dolar' => $costoAlmVal,
+                            'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
+                            'costo_dolar_suma' => (float) ($art['costo_dolar_suma_por_almacen'][$codAlm] ?? 0.0),
+                            'costo_dolar_cnt' => (int) ($art['costo_dolar_cnt_por_almacen'][$codAlm] ?? 0),
                         ];
                     }
                     $stockArt = (float) ($art['stock_actual'] ?? 0.0);
-                    $stockCat += $stockArt;
+                    $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
+                        ? (float) $art['costo_dolar']
+                        : null;
+                    $sumaCostoArt = (float) ($art['costo_dolar_suma'] ?? 0.0);
+                    $cntCostoArt = (int) ($art['costo_dolar_cnt'] ?? 0);
+                    if ($incluirEnSuma) {
+                        $stockCat += $stockArt;
+                        $costoSumaCat += $sumaCostoArt;
+                        $costoCntCat += $cntCostoArt;
+                        $costoSumaGrupo += $sumaCostoArt;
+                        $costoCntGrupo += $cntCostoArt;
+                        $totalArticulosGrupo++;
+                    }
+
                     $artsFmt[] = [
                         'codigo' => (string) $art['art_codigo'],
                         'nombre' => (string) $art['art_nombre'],
                         'unidad_medida' => $umeArt,
+                        'estado_articulo' => $estadoArt,
+                        'fecha_deteccion' => $art['fecha_deteccion'] ?? null,
+                        'fecha_revision' => $art['fecha_revision'] ?? null,
                         'stock_por_almacen' => $stockPorAlmFmt,
                         'stock_actual' => $stockArt,
                         'stock_formateado' => formatearStockCantidad($stockArt, $umeArt),
+                        'costo_dolar' => $costoArt,
+                        'costo_dolar_formateado' => formatearCostoDolar($costoArt, '-'),
+                        'costo_dolar_suma' => $sumaCostoArt,
+                        'costo_dolar_cnt' => $cntCostoArt,
                     ];
                 }
 
-                $umeCat = match (count($unidadesCat)) {
+                $baseUmeCat = !empty($unidadesCat) ? $unidadesCat : $unidadesCatTodos;
+                $umeCat = match (count($baseUmeCat)) {
                     0 => '',
-                    1 => (string) array_key_first($unidadesCat),
+                    1 => (string) array_key_first($baseUmeCat),
                     default => 'MIX',
                 };
                 $stockTotalGrupo += $stockCat;
-                $totalArticulosGrupo += count($artsFmt);
+                $totalListadosGrupo += count($artsFmt);
+                $totalActivosOCat = $controlActivo ? $activosCat : count($artsFmt);
+                $costoCat = $costoCntCat > 0 ? ($costoSumaCat / $costoCntCat) : null;
 
                 $categoriasResp[] = [
                     'lin_codigo' => $cCod,
@@ -108,7 +166,13 @@ if (isset($_GET['desglose'])) {
                     'unidad_medida' => $umeCat,
                     'stock_total' => $stockCat,
                     'stock_total_formateado' => formatearStockCantidad($stockCat, $umeCat),
-                    'total_articulos' => count($artsFmt),
+                    'costo_dolar' => $costoCat,
+                    'costo_dolar_formateado' => formatearCostoDolar($costoCat, '-'),
+                    'total_articulos' => $totalActivosOCat,
+                    'total_listados' => count($artsFmt),
+                    'activos_count' => $activosCat,
+                    'pendientes_count' => $pendientesCat,
+                    'excluidos_count' => $excluidosCat,
                     'articulos' => $artsFmt,
                 ];
             }
@@ -118,6 +182,7 @@ if (isset($_GET['desglose'])) {
                 1 => (string) array_key_first($unidadesGrupo),
                 default => 'MIX',
             };
+            $costoGrupo = $costoCntGrupo > 0 ? ($costoSumaGrupo / $costoCntGrupo) : null;
 
             echo json_encode([
                 'exito' => true,
@@ -126,10 +191,16 @@ if (isset($_GET['desglose'])) {
                 'grupo_nombre' => $grupoObj['nombre'],
                 'almacenes' => $almacenesConsulta,
                 'almacenes_nombres' => getNombresAlmacenesConsulta($alm),
+                'control_articulos_activo' => $controlActivo,
                 'unidad_medida' => $umeGrupo,
                 'stock_total' => $stockTotalGrupo,
                 'stock_total_formateado' => formatearStockCantidad($stockTotalGrupo, $umeGrupo),
+                'costo_dolar' => $costoGrupo,
+                'costo_dolar_formateado' => formatearCostoDolar($costoGrupo, '-'),
                 'total_articulos' => $totalArticulosGrupo,
+                'total_articulos_listados' => $totalListadosGrupo,
+                'pendientes_count' => $pendientesGrupo,
+                'excluidos_count' => $excluidosGrupo,
                 'categorias' => $categoriasResp,
             ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
@@ -174,18 +245,49 @@ if (isset($_GET['desglose'])) {
         }
 
         $almacenesConsulta = getAlmacenesConsulta($alm);
+        $estaConfigurada = $repositorio->obtenerDisponibleConfiguracion($emp, $alm, $codigoCat) !== null;
+        $controlActivo = $estaConfigurada && $repositorio->tieneTablaCategoriaArticulo();
+
         $stockTotal = 0.0;
+        $costoSumaCat = 0.0;
+        $costoCntCat = 0;
         $unidadesDistintas = [];
+        $unidadesTodos = [];
+        $activosCount = 0;
+        $pendientesCount = 0;
+        $excluidosCount = 0;
+
         foreach ($articulos as $art) {
-            $stockTotal += (float) ($art['stock_actual'] ?? 0.0);
+            $estadoArt = strtoupper(trim((string) ($art['estado_articulo'] ?? '')));
+            $incluirEnSuma = !$controlActivo || $estadoArt === 'ACTIVO';
+
+            if ($estadoArt === 'PENDIENTE') {
+                $pendientesCount++;
+            } elseif ($estadoArt === 'EXCLUIDO') {
+                $excluidosCount++;
+            } elseif ($estadoArt === 'ACTIVO') {
+                $activosCount++;
+            }
+
             $u = trim((string) ($art['unidad_medida'] ?? ''));
             if ($u !== '') {
-                $unidadesDistintas[$u] = true;
+                $unidadesTodos[$u] = true;
+                if ($incluirEnSuma) {
+                    $unidadesDistintas[$u] = true;
+                }
+            }
+
+            if ($incluirEnSuma) {
+                $stockTotal += (float) ($art['stock_actual'] ?? 0.0);
+                $costoSumaCat += (float) ($art['costo_dolar_suma'] ?? 0.0);
+                $costoCntCat += (int) ($art['costo_dolar_cnt'] ?? 0);
             }
         }
-        $unidadCat = match (count($unidadesDistintas)) {
+        $costoCat = $costoCntCat > 0 ? ($costoSumaCat / $costoCntCat) : null;
+        $baseUnidades = !empty($unidadesDistintas) ? $unidadesDistintas : $unidadesTodos;
+        $unidadCat = match (count($baseUnidades)) {
             0 => '',
-            1 => (string) array_key_first($unidadesDistintas),
+            1 => (string) array_key_first($baseUnidades),
             default => 'MIX',
         };
 
@@ -195,22 +297,38 @@ if (isset($_GET['desglose'])) {
             $stockPorAlmFmt = [];
             foreach ($almacenesConsulta as $codAlm) {
                 $valorAlm = (float) ($art['stock_por_almacen'][$codAlm] ?? 0.0);
+                $costoAlmRaw = $art['costo_dolar_por_almacen'][$codAlm] ?? null;
+                $costoAlmVal = ($costoAlmRaw !== null) ? (float) $costoAlmRaw : null;
                 $stockPorAlmFmt[$codAlm] = [
                     'valor' => $valorAlm,
                     'formateado' => formatearStockCantidad($valorAlm, $umeArt),
+                    'costo_dolar' => $costoAlmVal,
+                    'costo_dolar_formateado' => formatearCostoDolar($costoAlmVal, '-'),
+                    'costo_dolar_suma' => (float) ($art['costo_dolar_suma_por_almacen'][$codAlm] ?? 0.0),
+                    'costo_dolar_cnt' => (int) ($art['costo_dolar_cnt_por_almacen'][$codAlm] ?? 0),
                 ];
             }
 
             $stockArt = (float) ($art['stock_actual'] ?? 0.0);
+            $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null
+                ? (float) $art['costo_dolar']
+                : null;
             $articulosFormateados[] = [
                 'codigo' => (string) $art['art_codigo'],
                 'nombre' => (string) $art['art_nombre'],
                 'unidad_medida' => $umeArt,
                 'fam_nombre' => (string) ($art['fam_nombre'] ?? ''),
                 'tfa_nombre' => (string) ($art['tfa_nombre'] ?? ''),
+                'estado_articulo' => strtoupper(trim((string) ($art['estado_articulo'] ?? ''))),
+                'fecha_deteccion' => $art['fecha_deteccion'] ?? null,
+                'fecha_revision' => $art['fecha_revision'] ?? null,
                 'stock_por_almacen' => $stockPorAlmFmt,
                 'stock_actual' => $stockArt,
                 'stock_formateado' => formatearStockCantidad($stockArt, $umeArt),
+                'costo_dolar' => $costoArt,
+                'costo_dolar_formateado' => formatearCostoDolar($costoArt, '-'),
+                'costo_dolar_suma' => (float) ($art['costo_dolar_suma'] ?? 0.0),
+                'costo_dolar_cnt' => (int) ($art['costo_dolar_cnt'] ?? 0),
             ];
         }
 
@@ -220,10 +338,17 @@ if (isset($_GET['desglose'])) {
             'lin_nombre' => $linNombre,
             'almacenes' => $almacenesConsulta,
             'almacenes_nombres' => getNombresAlmacenesConsulta($alm),
+            'tabla_articulos_disponible' => $repositorio->tieneTablaCategoriaArticulo(),
+            'control_articulos_activo' => $controlActivo,
             'unidad_medida' => $unidadCat,
             'stock_total' => $stockTotal,
             'stock_total_formateado' => formatearStockCantidad($stockTotal, $unidadCat),
-            'total_articulos' => count($articulosFormateados),
+            'costo_dolar' => $costoCat,
+            'costo_dolar_formateado' => formatearCostoDolar($costoCat, '-'),
+            'total_articulos' => $controlActivo ? $activosCount : count($articulosFormateados),
+            'total_articulos_listados' => count($articulosFormateados),
+            'pendientes_count' => $pendientesCount,
+            'excluidos_count' => $excluidosCount,
             'articulos' => $articulosFormateados,
         ], JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {

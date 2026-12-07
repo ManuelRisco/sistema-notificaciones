@@ -56,8 +56,8 @@ function renderInfoArticulo(data, opciones = {}) {
   const stockTexto =
     data.stock_actual_formateado ||
     (data.stock_actual !== null && data.stock_actual !== undefined
-      ? `${data.stock_actual} ${data.unidad_medida || ""}`
-      : "0.000");
+      ? formatearNumeroDesglose(data.stock_actual, data.unidad_medida || "")
+      : "0");
   const cantArticulos = Number(data.cant_articulos) || 0;
   const sufijoCant = esPorCategoria
     ? ` (${cantArticulos} ${cantArticulos === 1 ? "artículo" : "artículos"})`
@@ -159,12 +159,21 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
  * @param {string} almCodigo Código del almacén
  * @param {string} almNombre Nombre descriptivo del almacén
  */
-function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCategoria = false) {
+function mostrarModalCatalogo(
+  almCodigo,
+  almNombre,
+  almEtiqueta = "",
+  esPorCategoria = false,
+) {
   if (typeof Swal === "undefined") return;
 
   const etiquetaMostrar = (almEtiqueta || almCodigo || "").trim();
-  const prefijoAlmacen = etiquetaMostrar.includes(",") ? "Almacenes" : "Almacén";
-  const tituloCatalogo = esPorCategoria ? "Catálogo de Categorías" : "Catálogo de Artículos";
+  const prefijoAlmacen = etiquetaMostrar.includes(",")
+    ? "Almacenes"
+    : "Almacén";
+  const tituloCatalogo = esPorCategoria
+    ? "Catálogo de Categorías"
+    : "Catálogo de Artículos";
   const subtituloCatalogo = esPorCategoria
     ? "Buscar categoría por código o nombre"
     : "Buscar artículo por código o nombre";
@@ -258,27 +267,38 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
       const buscador = document.getElementById("swal-buscador-catalogo");
       const btnSoloStock = document.getElementById("swal-btn-solo-stock");
       const lista = document.getElementById("swal-lista-catalogo");
-      const paginacionContenedor = document.getElementById("swal-paginacion-catalogo");
+      const paginacionContenedor = document.getElementById(
+        "swal-paginacion-catalogo",
+      );
       const selectorOrden = document.getElementById("swal-orden-stock");
-      const btnVolverDesglose = document.getElementById("swal-cat-desglose-volver");
-      const desgloseTituloEl = document.getElementById("swal-cat-desglose-titulo");
-      const desgloseAccionEl = document.getElementById("swal-cat-desglose-accion");
+      const btnVolverDesglose = document.getElementById(
+        "swal-cat-desglose-volver",
+      );
+      const desgloseTituloEl = document.getElementById(
+        "swal-cat-desglose-titulo",
+      );
+      const desgloseAccionEl = document.getElementById(
+        "swal-cat-desglose-accion",
+      );
       controladorDesglose = esPorCategoria
-        ? crearControladorDesgloseCategoria("swal-cat-desglose", { usarCache: true })
+        ? crearControladorDesgloseCategoria("swal-cat-desglose", {
+            usarCache: true,
+          })
         : null;
 
       function renderizarTabla(items) {
         itemsPaginaActual = Array.isArray(items) ? items : [];
 
         if (itemsPaginaActual.length === 0) {
-          const tieneFiltros = soloConStock || (buscador && buscador.value.trim() !== "");
+          const tieneFiltros =
+            soloConStock || (buscador && buscador.value.trim() !== "");
           const mensajeVacio = esPorCategoria
-            ? (tieneFiltros
-                ? "No se encontraron categorías que coincidan con los filtros aplicados."
-                : "No hay categorías pendientes de configurar en este almacén.")
-            : (tieneFiltros
-                ? "No se encontraron artículos que coincidan con los filtros aplicados."
-                : "No hay artículos pendientes de configurar en este almacén.");
+            ? tieneFiltros
+              ? "No se encontraron categorías que coincidan con los filtros aplicados."
+              : "No hay categorías pendientes de configurar en este almacén."
+            : tieneFiltros
+              ? "No se encontraron artículos que coincidan con los filtros aplicados."
+              : "No hay artículos pendientes de configurar en este almacén.";
           lista.innerHTML = `<div class="catalogo-vacio">${mensajeVacio}</div>`;
           return;
         }
@@ -320,13 +340,13 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
             art.codigo === codigoActualEnFormulario;
           const cantArt = Number(art.cant_articulos) || 0;
           const celdaIntermedia = esPorCategoria
-            ? (cantArt > 0
-                ? `<button type="button" class="btn btn-desglose js-ver-desglose-catalogo" data-codigo="${escapeHtml(art.codigo)}" data-nombre="${escapeHtml(art.nombre)}" title="Ver los ${cantArt} ${cantArt === 1 ? "artículo" : "artículos"} incluidos en esta categoría">Ver artículos (${cantArt})</button>`
-                : '<span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>')
+            ? cantArt > 0
+              ? `<button type="button" class="btn btn-desglose js-ver-desglose-catalogo" data-codigo="${escapeHtml(art.codigo)}" data-nombre="${escapeHtml(art.nombre)}" title="Ver los ${cantArt} ${cantArt === 1 ? "artículo" : "artículos"} incluidos en esta categoría">Ver artículos (${cantArt})</button>`
+              : '<span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>'
             : `<div class="catalogo-meta">
-                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Categoría:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.categoria || "—")}</strong></div>
-                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Familia:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.fam_nombre || "—")}</strong></div>
-                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Tipo fam:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.tfa_nombre || "—")}</strong></div>
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Categoría:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.categoria || "-")}</strong></div>
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Familia:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.fam_nombre || "-")}</strong></div>
+                   <div class="catalogo-meta-fila"><span class="catalogo-meta-clave">Tipo fam:</span> <strong class="catalogo-meta-valor">${escapeHtml(art.tfa_nombre || "-")}</strong></div>
                </div>`;
           const claseCeldaIntermedia = esPorCategoria
             ? "catalogo-celda-articulos"
@@ -396,7 +416,14 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
       }
 
       function abrirVistaDesglose(linCodigo, linNombre) {
-        if (!esPorCategoria || !vistaCatalogo || !vistaDesglose || !linCodigo || !controladorDesglose) return;
+        if (
+          !esPorCategoria ||
+          !vistaCatalogo ||
+          !vistaDesglose ||
+          !linCodigo ||
+          !controladorDesglose
+        )
+          return;
 
         vistaCatalogo.style.display = "none";
         vistaDesglose.style.display = "";
@@ -411,7 +438,8 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
           document.getElementById("art_codigo")?.value || ""
         ).trim();
         const esEnUso =
-          codigoActualEnFormulario !== "" && linCodigo === codigoActualEnFormulario;
+          codigoActualEnFormulario !== "" &&
+          linCodigo === codigoActualEnFormulario;
 
         if (desgloseAccionEl) {
           desgloseAccionEl.innerHTML = esEnUso
@@ -463,7 +491,10 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
 
             renderizarTabla(res.articulos);
 
-            if (paginacionContenedor && typeof construirHtmlPaginacion === "function") {
+            if (
+              paginacionContenedor &&
+              typeof construirHtmlPaginacion === "function"
+            ) {
               paginacionContenedor.innerHTML = construirHtmlPaginacion({
                 pagina: paginaActual,
                 totalPaginas: Number(res.total_paginas) || 1,
@@ -493,7 +524,9 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
       }
 
       lista.addEventListener("click", function (e) {
-        const thSort = e.target.closest ? e.target.closest("#th-sort-stock-modal") : null;
+        const thSort = e.target.closest
+          ? e.target.closest("#th-sort-stock-modal")
+          : null;
         if (thSort) {
           if (ordenStock === "defecto") {
             ordenStock = "desc";
@@ -508,7 +541,9 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
           return;
         }
 
-        const btnDesglose = e.target.closest ? e.target.closest(".js-ver-desglose-catalogo") : null;
+        const btnDesglose = e.target.closest
+          ? e.target.closest(".js-ver-desglose-catalogo")
+          : null;
         if (btnDesglose) {
           const codCat = btnDesglose.getAttribute("data-codigo") || "";
           const nomCat = btnDesglose.getAttribute("data-nombre") || "";
@@ -516,7 +551,9 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
           return;
         }
 
-        const btnElegir = e.target.closest ? e.target.closest(".btn-elegir-art") : null;
+        const btnElegir = e.target.closest
+          ? e.target.closest(".btn-elegir-art")
+          : null;
         if (btnElegir) {
           seleccionarElementoCatalogo(btnElegir.getAttribute("data-codigo"));
         }
@@ -528,16 +565,22 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
 
       if (desgloseAccionEl) {
         desgloseAccionEl.addEventListener("click", function (e) {
-          const btnElegirCat = e.target.closest ? e.target.closest("#swal-cat-desglose-elegir") : null;
+          const btnElegirCat = e.target.closest
+            ? e.target.closest("#swal-cat-desglose-elegir")
+            : null;
           if (btnElegirCat) {
-            seleccionarElementoCatalogo(btnElegirCat.getAttribute("data-codigo"));
+            seleccionarElementoCatalogo(
+              btnElegirCat.getAttribute("data-codigo"),
+            );
           }
         });
       }
 
       if (paginacionContenedor) {
         paginacionContenedor.addEventListener("click", function (e) {
-          const btn = e.target.closest ? e.target.closest(".js-paginacion-btn[data-pagina]") : null;
+          const btn = e.target.closest
+            ? e.target.closest(".js-paginacion-btn[data-pagina]")
+            : null;
           if (!btn || btn.disabled) return;
           paginaActual = Number(btn.dataset.pagina) || 1;
           cargarCatalogo({ scrollArriba: true });
@@ -556,8 +599,13 @@ function mostrarModalCatalogo(almCodigo, almNombre, almEtiqueta = "", esPorCateg
         btnSoloStock.addEventListener("click", function () {
           soloConStock = !soloConStock;
           btnSoloStock.classList.toggle("activo", soloConStock);
-          btnSoloStock.setAttribute("aria-pressed", soloConStock ? "true" : "false");
-          btnSoloStock.textContent = soloConStock ? "✓ Solo con stock" : "Solo con stock";
+          btnSoloStock.setAttribute(
+            "aria-pressed",
+            soloConStock ? "true" : "false",
+          );
+          btnSoloStock.textContent = soloConStock
+            ? "✓ Solo con stock"
+            : "Solo con stock";
           paginaActual = 1;
           cargarCatalogo({ scrollArriba: true });
         });
@@ -643,6 +691,261 @@ function iniciarFormularioArticulo(config) {
   let debounceTimer = null;
   let currentArtData = null;
 
+  function crearSelectorArticulosFormulario() {
+    const bloqueEl = document.getElementById("bloque-articulos-categoria");
+    const listaEl = document.getElementById("lista-articulos-cat-form");
+    const resumenEl = document.getElementById("form-articulos-resumen");
+    const filtroEl = document.getElementById("filtro-articulos-cat-form");
+    const btnTodosEl = document.getElementById("btn-form-arts-todos");
+    const btnNingunoEl = document.getElementById("btn-form-arts-ninguno");
+    const hiddenEnviada = document.getElementById(
+      "articulos_seleccion_enviada",
+    );
+    const hiddenJson = document.getElementById("articulos_seleccion_json");
+
+    if (!esPorCategoria || !bloqueEl || !listaEl) {
+      return null;
+    }
+
+    let articulosLista = [];
+    let linActual = "";
+    let controlExistente = false;
+    let unidadCategoria = "";
+    let seleccionMapa = new Map();
+    let abortCtrl = null;
+
+    function sincronizarCamposOcultos() {
+      if (!hiddenEnviada || !hiddenJson) return;
+      if (!linActual || articulosLista.length === 0) {
+        hiddenEnviada.value = "0";
+        hiddenJson.value = "[]";
+        return;
+      }
+      const payload = articulosLista.map((a) => ({
+        lin_codigo: linActual,
+        art_codigo: String(a.codigo || ""),
+        estado: seleccionMapa.get(String(a.codigo || ""))
+          ? "ACTIVO"
+          : "EXCLUIDO",
+      }));
+      hiddenEnviada.value = "1";
+      hiddenJson.value = JSON.stringify(payload);
+    }
+
+    function renderizar() {
+      const q = filtroEl
+        ? String(filtroEl.value || "")
+            .trim()
+            .toLowerCase()
+        : "";
+      let marcados = 0;
+      let stockSel = 0;
+      const umesSel = new Set();
+      const umesTodas = new Set();
+
+      articulosLista.forEach((a) => {
+        const u = String(a.unidad_medida || "");
+        if (u) umesTodas.add(u);
+        if (seleccionMapa.get(String(a.codigo || ""))) {
+          marcados++;
+          stockSel += Number(a.stock_actual) || 0;
+          if (u) umesSel.add(u);
+        }
+      });
+
+      const umeMostrar =
+        umesSel.size === 1
+          ? Array.from(umesSel)[0]
+          : umesSel.size === 0 && umesTodas.size === 1
+            ? Array.from(umesTodas)[0]
+            : unidadCategoria !== "MIX"
+              ? unidadCategoria
+              : "";
+
+      if (resumenEl) {
+        const stockFmt = formatearStockOCero(stockSel, "", umeMostrar);
+        resumenEl.innerHTML = `Contando <strong>${marcados}</strong> de ${articulosLista.length} · Stock seleccionado: <strong>${escapeHtml(stockFmt)}</strong>`;
+      }
+
+      const filtrados = articulosLista.filter((a) => {
+        if (!q) return true;
+        return (
+          String(a.codigo || "")
+            .toLowerCase()
+            .includes(q) ||
+          String(a.nombre || "")
+            .toLowerCase()
+            .includes(q)
+        );
+      });
+
+      if (filtrados.length === 0) {
+        listaEl.innerHTML =
+          '<div class="form-articulos-vacio">No hay artículos que coincidan con el filtro.</div>';
+      } else {
+        listaEl.innerHTML = filtrados
+          .map((a) => {
+            const cod = String(a.codigo || "");
+            const checked = Boolean(seleccionMapa.get(cod));
+            const est = String(a.estado_articulo || "").toUpperCase();
+            let badgeHtml = "";
+            if (controlExistente) {
+              if (est === "PENDIENTE") {
+                badgeHtml =
+                  '<span class="badge-art-estado badge-art-pendiente">Pendiente</span>';
+              } else if (est === "EXCLUIDO") {
+                badgeHtml =
+                  '<span class="badge-art-estado badge-art-excluido">Excluido</span>';
+              } else {
+                badgeHtml =
+                  '<span class="badge-art-estado badge-art-activo">Activo</span>';
+              }
+            }
+            const stockTxt = formatearStockOCero(
+              Number(a.stock_actual) || 0,
+              a.stock_formateado || "",
+              a.unidad_medida || "",
+            );
+            return `
+              <label class="form-articulos-item${checked ? "" : " form-articulos-item-off"}">
+                <input type="checkbox" class="chk-art-contar js-form-chk-art" data-art="${escapeHtml(cod)}" ${checked ? "checked" : ""}>
+                <span class="form-articulos-cod">${escapeHtml(cod)}</span>
+                <span class="form-articulos-nom">${escapeHtml(a.nombre || "")}</span>
+                ${badgeHtml}
+                <span class="form-articulos-stock">${escapeHtml(stockTxt)}</span>
+              </label>
+            `;
+          })
+          .join("");
+      }
+
+      sincronizarCamposOcultos();
+    }
+
+    function limpiar() {
+      if (abortCtrl) {
+        abortCtrl.abort();
+        abortCtrl = null;
+      }
+      articulosLista = [];
+      linActual = "";
+      seleccionMapa = new Map();
+      bloqueEl.style.display = "none";
+      listaEl.innerHTML = "";
+      if (resumenEl) resumenEl.innerHTML = "";
+      if (filtroEl) filtroEl.value = "";
+      sincronizarCamposOcultos();
+    }
+
+    function cargar(linCodigo) {
+      const cod = String(linCodigo || "").trim();
+      if (!cod) {
+        limpiar();
+        return;
+      }
+      if (abortCtrl) abortCtrl.abort();
+      abortCtrl = new AbortController();
+
+      linActual = cod;
+      bloqueEl.style.display = "block";
+      if (resumenEl)
+        resumenEl.textContent = "Cargando artículos de la categoría...";
+      listaEl.innerHTML = '<div class="form-articulos-vacio">Cargando...</div>';
+
+      const params = new URLSearchParams({
+        desglose: "1",
+        alm: almCodigo,
+        codigo: cod,
+      });
+
+      fetch(`consultar_articulo.php?${params.toString()}`, {
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        signal: abortCtrl.signal,
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data || !data.exito || !data.tabla_articulos_disponible) {
+            limpiar();
+            return;
+          }
+
+          articulosLista = Array.isArray(data.articulos) ? data.articulos : [];
+          controlExistente = Boolean(data.control_articulos_activo);
+          unidadCategoria = String(data.unidad_medida || "");
+
+          if (articulosLista.length === 0) {
+            limpiar();
+            return;
+          }
+
+          seleccionMapa = new Map();
+          articulosLista.forEach((a) => {
+            const c = String(a.codigo || "");
+            if (!c) return;
+            if (controlExistente) {
+              seleccionMapa.set(
+                c,
+                String(a.estado_articulo || "").toUpperCase() === "ACTIVO",
+              );
+            } else {
+              seleccionMapa.set(c, true);
+            }
+          });
+
+          if (filtroEl) filtroEl.value = "";
+          renderizar();
+        })
+        .catch((err) => {
+          if (err && err.name === "AbortError") return;
+          limpiar();
+        });
+    }
+
+    listaEl.addEventListener("change", function (ev) {
+      const chk = ev.target.closest
+        ? ev.target.closest(".js-form-chk-art")
+        : null;
+      if (!chk) return;
+      const c = String(chk.dataset.art || "");
+      if (c) {
+        seleccionMapa.set(c, Boolean(chk.checked));
+        renderizar();
+      }
+    });
+
+    if (filtroEl) {
+      filtroEl.addEventListener("input", renderizar);
+      filtroEl.addEventListener("search", renderizar);
+    }
+
+    if (btnTodosEl) {
+      btnTodosEl.addEventListener("click", function () {
+        articulosLista.forEach((a) => {
+          const c = String(a.codigo || "");
+          if (c) seleccionMapa.set(c, true);
+        });
+        renderizar();
+      });
+    }
+
+    if (btnNingunoEl) {
+      btnNingunoEl.addEventListener("click", function () {
+        articulosLista.forEach((a) => {
+          const c = String(a.codigo || "");
+          if (c) seleccionMapa.set(c, false);
+        });
+        renderizar();
+      });
+    }
+
+    return { cargar, limpiar };
+  }
+
+  const selectorArticulosForm = crearSelectorArticulosFormulario();
+
   if (artInput && modo === "crear") {
     artInput.addEventListener("input", function () {
       clearTimeout(debounceTimer);
@@ -653,6 +956,13 @@ function iniciarFormularioArticulo(config) {
           esPorCategoria,
           onData: (d) => {
             currentArtData = d;
+            if (selectorArticulosForm) {
+              if (d && d.encontrado && d.art_codigo) {
+                selectorArticulosForm.cargar(d.art_codigo);
+              } else {
+                selectorArticulosForm.limpiar();
+              }
+            }
           },
         });
       }, 300);
@@ -665,16 +975,31 @@ function iniciarFormularioArticulo(config) {
         esPorCategoria,
         onData: (d) => {
           currentArtData = d;
+          if (selectorArticulosForm) {
+            if (d && d.encontrado && d.art_codigo) {
+              selectorArticulosForm.cargar(d.art_codigo);
+            } else {
+              selectorArticulosForm.limpiar();
+            }
+          }
         },
       });
     }
+  } else if (modo === "editar" && selectorArticulosForm && artOriginal) {
+    selectorArticulosForm.cargar(artOriginal);
+  }
+
+  // Formateo automático con separador de miles en Stock mínimo (crear y editar)
+  const selectGrupo = document.getElementById("id_grupo");
+  const inputStockMin = document.getElementById("stock_minimo");
+  const avisoGrupo = document.getElementById("aviso-stock-grupo");
+
+  if (inputStockMin && typeof vincularInputEnteroConComas === "function") {
+    vincularInputEnteroConComas(inputStockMin);
   }
 
   // Sincronización compartida: si se elige un grupo en crear.php o editar.php,
   // deshabilitar el campo Stock mínimo porque lo controla el grupo.
-  const selectGrupo = document.getElementById("id_grupo");
-  const inputStockMin = document.getElementById("stock_minimo");
-  const avisoGrupo = document.getElementById("aviso-stock-grupo");
   if (selectGrupo && inputStockMin) {
     let stockIndividualPrevio = inputStockMin.value;
 
@@ -685,17 +1010,24 @@ function iniciarFormularioArticulo(config) {
           stockIndividualPrevio = inputStockMin.value;
         }
         const opt = selectGrupo.options[selectGrupo.selectedIndex];
-        inputStockMin.value =
+        const rawGrpStock =
           opt && opt.dataset.stockMinimo
             ? opt.dataset.stockMinimo
-            : stockIndividualPrevio || "0.00000";
+            : stockIndividualPrevio || "0";
+        inputStockMin.value =
+          typeof formatearEnteroComas === "function"
+            ? formatearEnteroComas(rawGrpStock)
+            : rawGrpStock;
         inputStockMin.disabled = true;
         inputStockMin.required = false;
         if (avisoGrupo) avisoGrupo.style.display = "block";
       } else {
         inputStockMin.disabled = false;
         inputStockMin.required = true;
-        inputStockMin.value = stockIndividualPrevio;
+        inputStockMin.value =
+          typeof formatearEnteroComas === "function"
+            ? formatearEnteroComas(stockIndividualPrevio)
+            : stockIndividualPrevio;
         if (avisoGrupo) avisoGrupo.style.display = "none";
       }
     }
@@ -804,12 +1136,12 @@ function iniciarFormularioArticulo(config) {
         const dispSelect = document.getElementById("disponible");
         const seraActivo = dispSelect ? dispSelect.value === "1" : true;
         const accionTexto = seraActivo
-          ? (esPorCategoria
-              ? "reactivarla como <strong>activa</strong>"
-              : "reactivarlo como <strong>activo</strong>")
-          : (esPorCategoria
-              ? "actualizarla manteniéndola como <strong>inactiva</strong>"
-              : "actualizarlo manteniéndolo como <strong>inactivo</strong>");
+          ? esPorCategoria
+            ? "reactivarla como <strong>activa</strong>"
+            : "reactivarlo como <strong>activo</strong>"
+          : esPorCategoria
+            ? "actualizarla manteniéndola como <strong>inactiva</strong>"
+            : "actualizarlo manteniéndolo como <strong>inactivo</strong>";
 
         Swal.fire({
           title: seraActivo

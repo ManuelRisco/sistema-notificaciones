@@ -191,11 +191,14 @@ try {
     $filtroGrupo = (in_array($filtroGrupoRaw, ['sin_grupo', 'solo_grupos'], true) || ($filtroGrupoRaw !== '' && ctype_digit($filtroGrupoRaw) && (int) $filtroGrupoRaw > 0))
         ? $filtroGrupoRaw
         : '';
+    $filtroPendientes = (isset($_POST['pendientes']) && (string) $_POST['pendientes'] === '1')
+        ? '1'
+        : '';
     $filtroCategoria = isset($_POST['categoria']) ? trim((string) $_POST['categoria']) : '';
     $filtroFamilia = isset($_POST['familia']) ? trim((string) $_POST['familia']) : '';
     $filtroTfa = isset($_POST['tfa']) ? trim((string) $_POST['tfa']) : '';
 
-    $ordenesValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc'];
+    $ordenesValidos = ['stock_desc', 'stock_asc', 'minimo_desc', 'minimo_asc', 'costo_desc', 'costo_asc'];
     $orden = isset($_POST['orden']) && in_array((string) $_POST['orden'], $ordenesValidos, true)
         ? (string) $_POST['orden']
         : '';
@@ -208,6 +211,7 @@ try {
         'stock' => $filtroStock,
         'correo' => $filtroCorreo,
         'grupo' => $filtroGrupo,
+        'pendientes' => $filtroPendientes,
         'categoria' => $filtroCategoria,
         'familia' => $filtroFamilia,
         'tfa' => $filtroTfa,
@@ -268,10 +272,15 @@ try {
             $desglosePorCategoria = $repositorio->listarArticulosPorCategorias(
                 getEmpresaDefecto(),
                 $almacenAExportar,
-                $codigosCategorias
+                $codigosCategorias,
+                true
             );
         }
     }
+
+    $articulosPendientes = ($esPorCategoria && $repositorio->tieneTablaCategoriaArticulo())
+        ? $repositorio->listarArticulosPendientesPorAlmacen($almacenAExportar, false)
+        : [];
 
     // 7. Generar el archivo Excel (.xlsx) con fecha/hora de exportación
     $momentoExportacion = new DateTimeImmutable();
@@ -288,6 +297,7 @@ try {
         'almacenes_nombres' => getNombresAlmacenesConsulta($almacenAExportar),
         'modo_monitoreo' => getModoMonitoreoAlmacen($almacenAExportar),
         'desglose_por_categoria' => $desglosePorCategoria,
+        'articulos_pendientes' => $articulosPendientes,
         'base_datos' => $nombreBD,
         'usuario' => $usuarioEtiqueta,
         'fecha_exportacion' => $fechaExportacion,

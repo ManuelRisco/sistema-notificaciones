@@ -19,9 +19,9 @@ function assetUrl(string $rutaRelativa): string
 }
 
 /**
- * Formatea una cantidad de stock con decimales y unidad de medida (ej.: "1,250.000 KG").
+ * Formatea una cantidad de stock como entero exacto con separador de miles y unidad (ej.: "1,250 KG").
  */
-function formatearStockCantidad(?float $stock, string $unidadMedida, int $decimales = 3): string
+function formatearStockCantidad(?float $stock, string $unidadMedida, int $decimales = 0): string
 {
     $unidad = trim($unidadMedida);
     $numero = $stock !== null
@@ -32,28 +32,34 @@ function formatearStockCantidad(?float $stock, string $unidadMedida, int $decima
 }
 
 /**
- * Normaliza un valor numérico DECIMAL/NUMERIC(14,5) a formato 'entero.cincoDecimales',
- * corrigiendo cadenas sin cero inicial devueltas por SQL Server (ej.: '.00000' -> '0.00000').
+ * Formatea un costo unitario en dólares con 3 decimales (ej.: "$1.475"), o devuelve el marcador vacío.
+ */
+function formatearCostoDolar(?float $costo, string $vacio = '—'): string
+{
+    if ($costo === null || $costo <= 0.0) {
+        return $vacio;
+    }
+
+    return '$' . number_format($costo, 3, '.', ',');
+}
+
+/**
+ * Normaliza un valor de stock a formato entero exacto sin decimales (ej.: '36.00000' -> '36').
  */
 function normalizarStock(mixed $valor): string
 {
     $valor = trim((string) $valor);
     if ($valor === '') {
-        return '0.00000';
+        return '0';
+    }
+
+    if (is_numeric($valor)) {
+        return (string) max(0, (int) round((float) $valor));
     }
 
     $partes = explode('.', $valor, 2);
-
     $entero = ltrim($partes[0], '0');
-    if ($entero === '') {
-        $entero = '0';
-    }
-
-    $decimal = $partes[1] ?? '';
-    $decimal = str_pad($decimal, 5, '0');
-    $decimal = substr($decimal, 0, 5);
-
-    return $entero . '.' . $decimal;
+    return $entero === '' ? '0' : $entero;
 }
 
 /**

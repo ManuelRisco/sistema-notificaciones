@@ -121,7 +121,9 @@ if (!function_exists('formatearSalidaAlmacen')) {
     string $fechaHora,
     string $dbNombre = '',
     array $desglosePorCategoria = [],
-    array $almacenesConsulta = []
+    array $almacenesConsulta = [],
+    array $articulosNuevos = [],
+    array $estadoNuevos = []
 ): string {
     $total = count($articulos);
     $articulosEnAlerta = array_filter(
@@ -134,6 +136,7 @@ if (!function_exists('formatearSalidaAlmacen')) {
     $correosEnviados = count(array_filter($articulos, fn($a) => !empty($a['correo_enviado'])));
     $fallidos = count(array_filter($articulos, fn($a) => !empty($a['error_correo'])));
     $erroresBanderas = count(array_filter($articulos, fn($a) => !empty($a['error_actualizacion_bandera'])));
+    $cantNuevosPendientes = count($articulosNuevos);
 
     $prefijoModo = $modoSimulacion ? '[SIMULACION] ' : '';
     $nombreAlmacen = function_exists('getNombreAlmacen')
@@ -152,7 +155,8 @@ if (!function_exists('formatearSalidaAlmacen')) {
         $articulosPendientes > 0
         || $correosEnviados > 0
         || $fallidos > 0
-        || $erroresBanderas > 0;
+        || $erroresBanderas > 0
+        || $cantNuevosPendientes > 0;
 
     if (!$requiereDetalle && !$mostrarDetalleCompleto) {
         if ($total === 0) {
@@ -179,6 +183,9 @@ if (!function_exists('formatearSalidaAlmacen')) {
     $lineas[] = "Modo: " . ($modoSimulacion ? "SIMULACION" : "PRODUCCION");
     $lineas[] = "{$itemPluralCap} procesados: {$total}";
     $lineas[] = "Alertas activas: {$cantidadAlertasActivas}";
+    if ($esPorCategoria || $cantNuevosPendientes > 0) {
+        $lineas[] = "Articulos nuevos detectados (pendientes): {$cantNuevosPendientes}";
+    }
     $lineas[] = "{$itemPluralCap} que requerian notificacion: {$articulosPendientes}";
     $lineas[] = "Correos enviados: {$correosEnviados}";
     $lineas[] = "Correos fallidos: {$fallidos}";
@@ -214,8 +221,8 @@ if (!function_exists('formatearSalidaAlmacen')) {
             }
 
             $lineas[] = "Almacen: " . $articulo['alm_codigo'] . " - " . $nombreAlmacen;
-            $lineas[] = ($esGrupoItem ? "Stock actual del grupo: " : "Stock actual: ") . $articulo['stock_actual'] . ($umeItem !== '' ? " {$umeItem}" : '');
-            $lineas[] = "Stock minimo: " . $articulo['stock_minimo'] . ($umeItem !== '' ? " {$umeItem}" : '');
+            $lineas[] = ($esGrupoItem ? "Stock actual del grupo: " : "Stock actual: ") . number_format((float) $articulo['stock_actual'], 0, '.', ',') . ($umeItem !== '' ? " {$umeItem}" : '');
+            $lineas[] = "Stock minimo: " . number_format((float) $articulo['stock_minimo'], 0, '.', ',') . ($umeItem !== '' ? " {$umeItem}" : '');
             $lineas[] = "Estado: " . $articulo['estado'];
 
             if ($errorCorreo !== null) {
@@ -243,7 +250,7 @@ if (!function_exists('formatearSalidaAlmacen')) {
                         "  * Categoria [%s] %s | Stock: %s%s | Articulos: %d",
                         $cCod,
                         $cNom,
-                        number_format($cStock, 3, '.', ','),
+                        number_format($cStock, 0, '.', ','),
                         $cUme !== '' ? " {$cUme}" : '',
                         $cCant
                     );
@@ -261,7 +268,7 @@ if (!function_exists('formatearSalidaAlmacen')) {
                             if (!empty($almacenesConsulta) && is_array($artCat['stock_por_almacen'] ?? null)) {
                                 foreach ($almacenesConsulta as $codAlmDet) {
                                     $vAlm = (float) ($artCat['stock_por_almacen'][$codAlmDet] ?? 0.0);
-                                    $stockAlmPartes[] = "{$codAlmDet}: " . number_format($vAlm, 3, '.', ',');
+                                    $stockAlmPartes[] = "{$codAlmDet}: " . number_format($vAlm, 0, '.', ',');
                                 }
                             }
                             $sufijoAlms = !empty($stockAlmPartes) ? ' | ' . implode(', ', $stockAlmPartes) : '';
@@ -270,7 +277,7 @@ if (!function_exists('formatearSalidaAlmacen')) {
                                 $aCod,
                                 $aNom,
                                 $sufijoAlms,
-                                number_format($aTotal, 3, '.', ','),
+                                number_format($aTotal, 0, '.', ','),
                                 $aUme !== '' ? " {$aUme}" : ''
                             );
                         }
@@ -280,6 +287,57 @@ if (!function_exists('formatearSalidaAlmacen')) {
 
             $lineas[] = "----------------------------------------";
         }
+    }
+
+    if ($cantNuevosPendientes > 0) {
+        $lineas[] = "";
+        $lineas[] = "========================================";
+        $lineas[] = " ARTICULOS NUEVOS DETECTADOS (PENDIENTES DE REVISION): {$cantNuevosPendientes}";
+        if ($modoSimulacion) {
+            $lineas[] = " Estado notificacion nuevos: SIMULACION (NO PERSISTIDO NI ENVIADO)";
+        } elseif (!empty($estadoNuevos['error'])) {
+            $lineas[] = " Estado notificacion nuevos: ERROR - " . $estadoNuevos['error'];
+        } elseif (!empty($estadoNuevos['enviado'])) {
+            $lineas[] = " Estado notificacion nuevos: NOTIFICADO (" . (int) ($estadoNuevos['notificados'] ?? $cantNuevosPendientes) . ")";
+        } else {
+            $lineas[] = " Estado notificacion nuevos: PENDIENTE DE REVISION";
+        }
+        $lineas[] = " Nota: No suman al stock de la categoria/grupo hasta su aprobacion en web.";
+        $lineas[] = "----------------------------------------";
+
+        foreach ($articulosNuevos as $artNuevo) {
+            $gNom = trim((string) ($artNuevo['grupo_nombre'] ?? ''));
+            $lCod = trim((string) ($artNuevo['lin_codigo'] ?? ''));
+            $lNom = trim((string) ($artNuevo['lin_nombre'] ?? ''));
+            $aCod = trim((string) ($artNuevo['art_codigo'] ?? ''));
+            $aNom = trim((string) ($artNuevo['art_nombre'] ?? ''));
+            $aUme = trim((string) ($artNuevo['unidad_medida'] ?? ''));
+            $aTot = (float) ($artNuevo['stock_actual'] ?? 0.0);
+            $fDet = trim((string) ($artNuevo['fecha_deteccion'] ?? ''));
+
+            $stockAlmPartes = [];
+            if (!empty($almacenesConsulta) && is_array($artNuevo['stock_por_almacen'] ?? null)) {
+                foreach ($almacenesConsulta as $codAlmDet) {
+                    $vAlm = (float) ($artNuevo['stock_por_almacen'][$codAlmDet] ?? 0.0);
+                    $stockAlmPartes[] = "{$codAlmDet}: " . number_format($vAlm, 0, '.', ',');
+                }
+            }
+            $sufijoAlms = !empty($stockAlmPartes) ? ' | ' . implode(', ', $stockAlmPartes) : '';
+
+            $lineas[] = sprintf(
+                "  * [%s] %s | Grupo: %s | Cat: %s (%s)%s | Total: %s%s%s",
+                $aCod,
+                $aNom,
+                $gNom !== '' ? $gNom : '-',
+                $lNom,
+                $lCod,
+                $sufijoAlms,
+                number_format($aTot, 0, '.', ','),
+                $aUme !== '' ? " {$aUme}" : '',
+                $fDet !== '' ? " | Detectado: {$fDet}" : ''
+            );
+        }
+        $lineas[] = "========================================";
     }
 
     return implode(PHP_EOL, $lineas);
@@ -330,6 +388,18 @@ try {
         }
     }
 
+    $nuevosPorAlmacen = is_array($resultado['articulos_nuevos_por_almacen'] ?? null)
+        ? $resultado['articulos_nuevos_por_almacen']
+        : [];
+    $estadoNuevosPorAlmacen = is_array($resultado['estado_nuevos_por_almacen'] ?? null)
+        ? $resultado['estado_nuevos_por_almacen']
+        : [];
+    foreach (array_keys($nuevosPorAlmacen) as $almNuevoKey) {
+        if (!isset($porAlmacen[$almNuevoKey])) {
+            $porAlmacen[$almNuevoKey] = [];
+        }
+    }
+
     $dbActual = function_exists('getDatabaseName') ? getDatabaseName() : 'DEFAULT';
     $salidasFormateadas = [];
 
@@ -363,13 +433,21 @@ try {
                     $desgloseLog = $repository->listarArticulosPorCategorias(
                         $empConsulta,
                         $almCodigo,
-                        array_values($codigosCatsLog)
+                        array_values($codigosCatsLog),
+                        true
                     );
                 } catch (Throwable) {
                     $desgloseLog = [];
                 }
             }
         }
+
+        $articulosNuevosAlm = is_array($nuevosPorAlmacen[$almCodigo] ?? null)
+            ? $nuevosPorAlmacen[$almCodigo]
+            : [];
+        $estadoNuevosAlm = is_array($estadoNuevosPorAlmacen[$almCodigo] ?? null)
+            ? $estadoNuevosPorAlmacen[$almCodigo]
+            : [];
 
         $textoAlmacen = formatearSalidaAlmacen(
             $almCodigo,
@@ -379,7 +457,9 @@ try {
             $fechaHora,
             $dbActual,
             $desgloseLog,
-            $almacenesConsultaLog
+            $almacenesConsultaLog,
+            $articulosNuevosAlm,
+            $estadoNuevosAlm
         );
 
         // Guardar en el log correspondiente a esta base de datos y almacén:
@@ -399,6 +479,8 @@ try {
             'correos_enviados' => (int) ($resultado['correos_enviados'] ?? 0),
             'correos_fallidos' => (int) ($resultado['correos_fallidos'] ?? 0),
             'errores_actualizacion_banderas' => (int) ($resultado['errores_actualizacion_banderas'] ?? 0),
+            'articulos_nuevos_pendientes' => (int) ($resultado['articulos_nuevos_pendientes'] ?? 0),
+            'articulos_nuevos_notificados' => (int) ($resultado['articulos_nuevos_notificados'] ?? 0),
         ], JSON_UNESCAPED_UNICODE) . PHP_EOL;
     } else {
         echo implode(PHP_EOL, $salidasFormateadas) . PHP_EOL;

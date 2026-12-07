@@ -99,11 +99,26 @@ function limpiarParametrosEstadoUrl() {
  */
 function mostrarResultadoRevisionStock(data) {
   const estadoCorreo = data.estado_correo || "ninguno";
+  const nuevosPendientes = Number(data.articulos_nuevos_pendientes) || 0;
+
+  let bannerNuevosHtml = "";
+  if (nuevosPendientes > 0) {
+    const textoPendientes =
+      nuevosPendientes === 1
+        ? "Se detectó 1 artículo nuevo en categorías."
+        : `Se detectaron ${nuevosPendientes} artículos nuevos en categorías.`;
+    bannerNuevosHtml = `
+      <div class="swal-correo-banner swal-correo-banner--pendientes" style="margin-top:10px;">
+          <span>${escapeHtml(textoPendientes)}</span>
+      </div>
+    `;
+  }
 
   if (estadoCorreo !== "enviado" && estadoCorreo !== "error") {
     Swal.fire({
-      icon: "success",
+      icon: nuevosPendientes > 0 ? "info" : "success",
       title: "¡Stock revisado correctamente!",
+      html: bannerNuevosHtml !== "" ? bannerNuevosHtml : undefined,
       confirmButtonColor: COLOR_BTN_PRIMARIO,
       confirmButtonText: "Aceptar",
     }).then(() => {
@@ -135,6 +150,7 @@ function mostrarResultadoRevisionStock(data) {
                 <span class="swal-correo-banner-icono">${svgIcono}</span>
                 <span>${escapeHtml(mensajeBanner)}</span>
             </div>
+            ${bannerNuevosHtml}
         `,
     confirmButtonColor: COLOR_BTN_PRIMARIO,
     confirmButtonText: "Aceptar",
@@ -157,6 +173,300 @@ function iniciarIndex(config = {}) {
   const esPorCategoria = Boolean(config.esPorCategoria);
   const almCodigoActivo = config.almCodigo ? String(config.almCodigo) : "";
   const csrfTokenIndex = config.csrfToken ? String(config.csrfToken) : "";
+
+  function actualizarIndicadoresPendientes(pendientesInfo) {
+    if (
+      !esPorCategoria ||
+      !pendientesInfo ||
+      typeof pendientesInfo !== "object"
+    ) {
+      return;
+    }
+    const total =
+      Number(pendientesInfo.total !== undefined ? pendientesInfo.total : 0) ||
+      0;
+
+    const bannerEl = document.getElementById("banner-pendientes-articulos");
+    const bannerTituloEl = document.getElementById("banner-pendientes-titulo");
+    if (bannerEl) {
+      bannerEl.style.display = total > 0 ? "" : "none";
+    }
+    if (bannerTituloEl) {
+      bannerTituloEl.textContent =
+        total === 1
+          ? "Hay 1 artículo nuevo pendiente de revisión"
+          : `Hay ${total} artículos nuevos pendientes de revisión`;
+    }
+
+    const resSepEl = document.getElementById("resumen-sep-pendientes");
+    const resGrupoEl = document.getElementById("resumen-grupo-pendientes");
+    const resCountEl = document.getElementById("resumen-pendientes-count");
+    if (resSepEl) resSepEl.style.display = total > 0 ? "" : "none";
+    if (resGrupoEl) resGrupoEl.style.display = total > 0 ? "" : "none";
+    if (resCountEl) resCountEl.textContent = String(total);
+  }
+
+  async function enviarPeticionEstadoArticulos(formData) {
+    const res = await fetch("gestionar_articulos_categoria.php", {
+      method: "POST",
+      body: formData,
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    });
+    const data = await res.json();
+    if (!res.ok || !data || !data.exito) {
+      throw new Error(
+        (data && data.error) || "No se pudo actualizar el estado del artículo.",
+      );
+    }
+    return data;
+  }
+
+  function confirmarYCambiarEstadoArticulo(opts) {
+    if (typeof Swal === "undefined") return;
+    const linCodigo = String(opts.linCodigo || "").trim();
+    const artCodigo = String(opts.artCodigo || "").trim();
+    const artNombre = String(opts.artNombre || "").trim();
+    const nuevoEstado = String(opts.nuevoEstado || "")
+      .trim()
+      .toUpperCase();
+    const estadoActual = String(opts.estadoActual || "")
+      .trim()
+      .toUpperCase();
+    const almDestino = String(opts.almCodigo || almCodigoActivo || "").trim();
+    const alReabrir =
+      typeof opts.alReabrir === "function" ? opts.alReabrir : null;
+
+    if (!linCodigo || !artCodigo || !nuevoEstado) return;
+
+    const esAprobacion = nuevoEstado === "ACTIVO";
+    const titulo = esAprobacion
+      ? estadoActual === "EXCLUIDO"
+        ? "¿Volver a incluir artículo?"
+        : "¿Aprobar artículo nuevo?"
+      : "¿Excluir artículo del cálculo?";
+    const texto = esAprobacion
+      ? `El artículo ${artCodigo}${artNombre ? " (" + artNombre + ")" : ""} pasará a ACTIVO y comenzará a sumarse al stock consolidado. Verifica si corresponde ajustar el stock mínimo.`
+      : `El artículo ${artCodigo}${artNombre ? " (" + artNombre + ")" : ""} quedará EXCLUIDO y no se sumará al stock consolidado de la categoría/grupo.`;
+
+    Swal.fire({
+      title: titulo,
+      text: texto,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: esAprobacion ? "#259256" : "#d97706",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: esAprobacion
+        ? estadoActual === "EXCLUIDO"
+          ? "Sí, incluir"
+          : "Sí, aprobar"
+        : "Sí, excluir",
+      cancelButtonText: "Cancelar",
+      reverseButtons: true,
+      focusCancel: true,
+    }).then(async (res) => {
+      if (!res.isConfirmed) {
+        if (alReabrir) alReabrir(null);
+        return;
+      }
+
+      Swal.fire({
+        title: "Actualizando estado...",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+      });
+
+      try {
+        const fd = new FormData();
+        fd.append("csrf_token", csrfTokenIndex);
+        fd.append("accion", "cambiar_estado");
+        fd.append("almacen", almDestino);
+        fd.append("lin_codigo", linCodigo);
+        fd.append("art_codigo", artCodigo);
+        fd.append("estado", nuevoEstado);
+
+        const data = await enviarPeticionEstadoArticulos(fd);
+        if (data.conteos) {
+          actualizarIndicadoresPendientes(data.conteos);
+        }
+        cargarTablaIndex();
+        if (alReabrir) {
+          alReabrir(data);
+        } else {
+          Swal.fire({
+            icon: "success",
+            title: "Estado actualizado",
+            text: data.mensaje || "El estado del artículo fue actualizado.",
+            timer: 2000,
+            showConfirmButton: false,
+          });
+        }
+      } catch (err) {
+        Swal.fire({
+          icon: "error",
+          title: "Error al actualizar",
+          text: (err && err.message) || "No se pudo actualizar el artículo.",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
+        }).then(() => {
+          if (alReabrir) alReabrir(null);
+        });
+      }
+    });
+  }
+
+  function confirmarYAprobarLote(opts) {
+    if (typeof Swal === "undefined") return;
+    const articulos = Array.isArray(opts.articulos) ? opts.articulos : [];
+    const almDestino = String(opts.almCodigo || almCodigoActivo || "").trim();
+    const alReabrir =
+      typeof opts.alReabrir === "function" ? opts.alReabrir : null;
+
+    if (articulos.length === 0) return;
+
+    const titulo =
+      opts.titulo || `¿Aprobar ${articulos.length} artículo(s) pendiente(s)?`;
+    const texto = `Los ${articulos.length} artículos pendientes pasarán a estado ACTIVO y se sumarán al stock consolidado. Recuerda verificar si debes ajustar el stock mínimo configurado.`;
+
+    Swal.fire({
+      title: titulo,
+      text: texto,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: "#259256",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: `Sí, aprobar (${articulos.length})`,
+      cancelButtonText: "Cancelar",
+      reverseButtons: true,
+      focusCancel: true,
+    }).then(async (res) => {
+      if (!res.isConfirmed) {
+        if (alReabrir) alReabrir(null);
+        return;
+      }
+
+      Swal.fire({
+        title: "Aprobando artículos...",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+      });
+
+      try {
+        const fd = new FormData();
+        fd.append("csrf_token", csrfTokenIndex);
+        fd.append("accion", "cambiar_estado_lote");
+        fd.append("almacen", almDestino);
+        fd.append("estado", "ACTIVO");
+        fd.append("articulos", JSON.stringify(articulos));
+
+        const data = await enviarPeticionEstadoArticulos(fd);
+        if (data.conteos) {
+          actualizarIndicadoresPendientes(data.conteos);
+        }
+        cargarTablaIndex();
+        if (alReabrir) {
+          alReabrir(data);
+        } else {
+          Swal.fire({
+            icon: "success",
+            title: "Artículos aprobados",
+            text: data.mensaje || "Se aprobaron los artículos pendientes.",
+            timer: 2000,
+            showConfirmButton: false,
+          });
+        }
+      } catch (err) {
+        Swal.fire({
+          icon: "error",
+          title: "Error al aprobar",
+          text: (err && err.message) || "No se pudieron aprobar los artículos.",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
+        }).then(() => {
+          if (alReabrir) alReabrir(null);
+        });
+      }
+    });
+  }
+
+  function confirmarYGuardarSeleccionArticulos(opts) {
+    if (typeof Swal === "undefined") return;
+    const seleccion = Array.isArray(opts.seleccion) ? opts.seleccion : [];
+    const almDestino = String(opts.almCodigo || almCodigoActivo || "").trim();
+    const alReabrir =
+      typeof opts.alReabrir === "function" ? opts.alReabrir : null;
+
+    if (seleccion.length === 0) return;
+
+    const cantActivos = seleccion.filter(
+      (it) => String(it.estado || "").toUpperCase() === "ACTIVO",
+    ).length;
+    const cantExcluidos = seleccion.length - cantActivos;
+
+    const titulo = opts.titulo || "¿Guardar selección de artículos?";
+    const texto = `Se contarán ${cantActivos} ${cantActivos === 1 ? "artículo" : "artículos"} (ACTIVO) y quedarán excluidos ${cantExcluidos} ${cantExcluidos === 1 ? "artículo" : "artículos"} (EXCLUIDO) del cálculo de stock mínimo.`;
+
+    Swal.fire({
+      title: titulo,
+      text: texto,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: "#16a34a",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: "Sí, guardar selección",
+      cancelButtonText: "Cancelar",
+      reverseButtons: true,
+      focusCancel: true,
+    }).then(async (res) => {
+      if (!res.isConfirmed) {
+        if (alReabrir) alReabrir(null);
+        return;
+      }
+
+      Swal.fire({
+        title: "Guardando selección...",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+      });
+
+      try {
+        const fd = new FormData();
+        fd.append("csrf_token", csrfTokenIndex);
+        fd.append("accion", "guardar_seleccion");
+        fd.append("almacen", almDestino);
+        fd.append("seleccion", JSON.stringify(seleccion));
+
+        const data = await enviarPeticionEstadoArticulos(fd);
+        if (data.conteos) {
+          actualizarIndicadoresPendientes(data.conteos);
+        }
+        cargarTablaIndex();
+        if (alReabrir) {
+          alReabrir(data);
+        } else {
+          Swal.fire({
+            icon: "success",
+            title: "Selección guardada",
+            text: data.mensaje || "La selección de artículos fue guardada.",
+            timer: 2000,
+            showConfirmButton: false,
+          });
+        }
+      } catch (err) {
+        Swal.fire({
+          icon: "error",
+          title: "Error al guardar selección",
+          text: (err && err.message) || "No se pudo guardar la selección.",
+          confirmButtonColor: COLOR_BTN_PRIMARIO,
+        }).then(() => {
+          if (alReabrir) alReabrir(null);
+        });
+      }
+    });
+  }
 
   // 1. Mostrar modales para mensajes de sesión o URL (sin alertas estáticas en HTML)
   if (config.mensajeAdvertencia) {
@@ -322,9 +632,9 @@ function iniciarIndex(config = {}) {
     ) {
       detalleArticulo += `
                 <div class="swal-articulo-detalle">
-                    <div class="swal-articulo-detalle-fila"><span>Categoría:</span> <strong>${escapeHtml(categoria || "—")}</strong></div>
-                    <div class="swal-articulo-detalle-fila"><span>Familia:</span> <strong>${escapeHtml(famNombre || "—")}</strong></div>
-                    <div class="swal-articulo-detalle-fila"><span>Tipo familia:</span> <strong>${escapeHtml(tfaNombre || "—")}</strong></div>
+                    <div class="swal-articulo-detalle-fila"><span>Categoría:</span> <strong>${escapeHtml(categoria || "-")}</strong></div>
+                    <div class="swal-articulo-detalle-fila"><span>Familia:</span> <strong>${escapeHtml(famNombre || "-")}</strong></div>
+                    <div class="swal-articulo-detalle-fila"><span>Tipo familia:</span> <strong>${escapeHtml(tfaNombre || "-")}</strong></div>
                 </div>
             `;
     }
@@ -579,6 +889,10 @@ function iniciarIndex(config = {}) {
             : "none";
         }
 
+        if (data.pendientes_info) {
+          actualizarIndicadoresPendientes(data.pendientes_info);
+        }
+
         sincronizarEnlacesFiltros(q, porPaginaActual);
 
         if (opciones.scrollTabla && tablaContenedor) {
@@ -707,6 +1021,7 @@ function iniciarIndex(config = {}) {
       "correo",
       "catalogo",
       "grupo",
+      "pendientes",
       "categoria",
       "familia",
       "tfa",
@@ -941,7 +1256,7 @@ function iniciarIndex(config = {}) {
     Swal.fire({
       title: tituloModal,
       html: `<div class="desglose-modal">${construirHtmlPanelDesglose("swal-desglose", "Cargando artículos de la categoría...")}</div>`,
-      width: "min(1160px, 96vw)",
+      width: "min(1380px, 96vw)",
       customClass: { popup: "swal-catalogo-ancho" },
       showConfirmButton: false,
       showCloseButton: true,
@@ -952,7 +1267,9 @@ function iniciarIndex(config = {}) {
         }
       },
       didOpen: () => {
-        controlador = crearControladorDesgloseCategoria("swal-desglose");
+        controlador = crearControladorDesgloseCategoria("swal-desglose", {
+          soloActivos: true,
+        });
         controlador.cargar(linCodigo, almacenParam || almCodigoActivo || "");
       },
     });
@@ -1022,7 +1339,7 @@ function iniciarIndex(config = {}) {
 
           const nombreInit = grupo ? String(grupo.nombre || "").trim() : "";
           const stockMinInit = grupo
-            ? String(grupo.stock_minimo || "0.00000").trim()
+            ? String(grupo.stock_minimo || "0").trim()
             : "";
           const dispInit = grupo ? Number(grupo.disponible) : 1;
           const catsIniciales = categorias
@@ -1032,7 +1349,9 @@ function iniciarIndex(config = {}) {
 
           const normalizarNumeroComparacion = (val) => {
             const n = Number(String(val ?? "").trim());
-            return Number.isFinite(n) ? n.toFixed(5) : String(val ?? "").trim();
+            return Number.isFinite(n)
+              ? String(Math.round(n))
+              : String(val ?? "").trim();
           };
 
           let listaCatsHtml = "";
@@ -1062,7 +1381,7 @@ function iniciarIndex(config = {}) {
                                 <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(cat.lin_codigo)}" data-stock="${stockNum}" data-unidad="${escapeHtml(cat.unidad_medida || "")}" ${checked ? "checked" : ""}>
                                 <span class="modal-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span>
                                 <span class="modal-grupo-cat-nom">${escapeHtml(cat.lin_nombre)} ${badgeEstado}</span>
-                                <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(cat.lin_codigo)}" data-nombre="${escapeHtml(cat.lin_nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Ver los artículos de esta categoría">Ver artículos</button>
+                                <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(cat.lin_codigo)}" data-nombre="${escapeHtml(cat.lin_nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Elegir qué artículos contar en esta categoría">Seleccionar artículos</button>
                                 <span class="modal-grupo-cat-stock">${escapeHtml(stockTxt)}</span>
                             </label>
                         `;
@@ -1079,6 +1398,7 @@ function iniciarIndex(config = {}) {
           let catUltimaBusqueda = "";
           let catItemsPagina = [];
           let controladorDesgloseCat = null;
+          const seleccionesPendientesGrupo = new Map();
 
           Swal.fire({
             title: esEdicion
@@ -1095,7 +1415,7 @@ function iniciarIndex(config = {}) {
                             <div class="modal-grupo-fila-2">
                                 <div class="modal-grupo-campo">
                                     <label for="swal-grp-minimo">Stock mínimo del grupo</label>
-                                    <input type="number" id="swal-grp-minimo" min="0" max="999999999.99999" step="0.00001" value="${escapeHtml(stockMinInit)}" placeholder="0.00000">
+                                    <input type="text" inputmode="numeric" id="swal-grp-minimo" maxlength="11" autocomplete="off" value="${escapeHtml(typeof formatearEnteroComas === "function" ? formatearEnteroComas(stockMinInit) : stockMinInit)}" placeholder="0">
                                 </div>
                                 <div class="modal-grupo-campo">
                                     <label for="swal-grp-disponible">Estado</label>
@@ -1229,9 +1549,126 @@ function iniciarIndex(config = {}) {
               const catLista = document.getElementById("swal-grp-cat-lista");
               const catPag = document.getElementById("swal-grp-cat-paginacion");
 
+              function actualizarStockFilaCategoriaEnGrupo(
+                linCod,
+                stockValor,
+                unidadStr,
+              ) {
+                if (!lista) return;
+                const chkCat = lista.querySelector(
+                  `.js-chk-cat-grupo[value="${CSS.escape(linCod)}"]`,
+                );
+                if (!chkCat) return;
+                chkCat.dataset.stock = String(stockValor);
+                if (unidadStr) chkCat.dataset.unidad = unidadStr;
+                const filaLabel = chkCat.closest(".modal-grupo-cat-item");
+                const stockSpan = filaLabel
+                  ? filaLabel.querySelector(".modal-grupo-cat-stock")
+                  : null;
+                if (stockSpan) {
+                  stockSpan.textContent = formatearStockOCero(
+                    stockValor,
+                    "",
+                    unidadStr || chkCat.dataset.unidad || "",
+                  );
+                }
+                actualizarContador();
+              }
+
               controladorDesgloseCat = crearControladorDesgloseCategoria(
                 "swal-grp-cat-desglose",
-                { usarCache: true },
+                {
+                  usarCache: false,
+                  permitirGestionEstado: () => origenDesglose === "form",
+                  permitirSinControlPersistido: true,
+                  obtenerSeleccionInicial: (linCod) =>
+                    seleccionesPendientesGrupo.get(linCod) || null,
+                  alGuardarSeleccion: async (seleccion, datosDesg) => {
+                    if (!Array.isArray(seleccion) || seleccion.length === 0) {
+                      return;
+                    }
+                    const linCod = String(
+                      (datosDesg && datosDesg.lin_codigo) ||
+                        (seleccion[0] && seleccion[0].lin_codigo) ||
+                        "",
+                    ).trim();
+                    const mapaArts = new Map();
+                    ((datosDesg && datosDesg.articulos) || []).forEach((a) => {
+                      mapaArts.set(String(a.codigo || ""), a);
+                    });
+
+                    let nuevoStockCat = 0;
+                    const umesSel = new Set();
+                    const mapaBool = new Map();
+                    seleccion.forEach((it) => {
+                      const esActivo =
+                        String(it.estado || "").toUpperCase() === "ACTIVO";
+                      mapaBool.set(String(it.art_codigo || ""), esActivo);
+                      if (esActivo) {
+                        const objA = mapaArts.get(String(it.art_codigo || ""));
+                        if (objA) {
+                          nuevoStockCat += Number(objA.stock_actual) || 0;
+                          if (objA.unidad_medida)
+                            umesSel.add(String(objA.unidad_medida));
+                        }
+                      }
+                    });
+                    const umeCat =
+                      umesSel.size === 1
+                        ? Array.from(umesSel)[0]
+                        : datosDesg &&
+                            datosDesg.unidad_medida &&
+                            datosDesg.unidad_medida !== "MIX"
+                          ? String(datosDesg.unidad_medida)
+                          : "";
+
+                    if (datosDesg && datosDesg.control_articulos_activo) {
+                      if (desgloseAccionEl) {
+                        desgloseAccionEl.innerHTML =
+                          '<span class="badge badge-inactivo badge-sm">Guardando...</span>';
+                      }
+                      try {
+                        const fd = new FormData();
+                        fd.append("csrf_token", csrfTokenIndex);
+                        fd.append("accion", "guardar_seleccion");
+                        fd.append("almacen", almCodigoActivo);
+                        fd.append("seleccion", JSON.stringify(seleccion));
+
+                        const resp = await enviarPeticionEstadoArticulos(fd);
+                        seleccionesPendientesGrupo.delete(linCod);
+                        actualizarStockFilaCategoriaEnGrupo(
+                          linCod,
+                          nuevoStockCat,
+                          umeCat,
+                        );
+                        if (resp.conteos) {
+                          actualizarIndicadoresPendientes(resp.conteos);
+                        }
+                        cargarTablaIndex();
+                        controladorDesgloseCat.recargar();
+                        if (desgloseAccionEl) {
+                          desgloseAccionEl.innerHTML =
+                            '<span class="badge badge-activo badge-sm">✓ Selección guardada</span>';
+                        }
+                      } catch (err) {
+                        if (desgloseAccionEl) {
+                          desgloseAccionEl.innerHTML = `<span class="badge badge-alerta badge-sm">${escapeHtml((err && err.message) || "Error al guardar")}</span>`;
+                        }
+                      }
+                    } else {
+                      seleccionesPendientesGrupo.set(linCod, mapaBool);
+                      actualizarStockFilaCategoriaEnGrupo(
+                        linCod,
+                        nuevoStockCat,
+                        umeCat,
+                      );
+                      if (desgloseAccionEl) {
+                        desgloseAccionEl.innerHTML =
+                          '<span class="badge badge-activo badge-sm">✓ Se guardará con el grupo</span>';
+                      }
+                    }
+                  },
+                },
               );
 
               function actualizarContador() {
@@ -1301,7 +1738,7 @@ function iniciarIndex(config = {}) {
                                         <input type="checkbox" class="js-chk-cat-grupo" value="${escapeHtml(catObj.codigo)}" data-stock="${stockNum}" data-unidad="${escapeHtml(ume)}" checked>
                                         <span class="modal-grupo-cat-cod">${escapeHtml(catObj.codigo)}</span>
                                         <span class="modal-grupo-cat-nom">${escapeHtml(catObj.nombre)} <span class="badge-cat-nueva">Catálogo</span></span>
-                                        <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(catObj.codigo)}" data-nombre="${escapeHtml(catObj.nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Ver los artículos de esta categoría">Ver artículos</button>
+                                        <button type="button" class="btn btn-desglose js-grp-ver-arts-lista" data-codigo="${escapeHtml(catObj.codigo)}" data-nombre="${escapeHtml(catObj.nombre)}" style="height:26px;padding:0 9px;font-size:11.5px;flex-shrink:0;" title="Elegir qué artículos contar en esta categoría">Seleccionar artículos</button>
                                         <span class="modal-grupo-cat-stock">${escapeHtml(stockTxt)}</span>
                                     </label>
                                 `;
@@ -1656,15 +2093,26 @@ function iniciarIndex(config = {}) {
                 });
               }
 
+              const inpMinGrp = document.getElementById("swal-grp-minimo");
+              if (
+                inpMinGrp &&
+                typeof vincularInputEnteroConComas === "function"
+              ) {
+                vincularInputEnteroConComas(inpMinGrp);
+              }
               if (inpNom) inpNom.focus();
             },
             preConfirm: () => {
               const nombre = (
                 document.getElementById("swal-grp-nombre")?.value || ""
               ).trim();
-              const minimo = (
+              const minimoRaw = (
                 document.getElementById("swal-grp-minimo")?.value || ""
               ).trim();
+              const minimo =
+                typeof limpiarEnteroComas === "function"
+                  ? limpiarEnteroComas(minimoRaw)
+                  : minimoRaw.replace(/,/g, "");
               const disponible =
                 document.getElementById("swal-grp-disponible")?.value || "1";
               const seleccionadas = Array.from(
@@ -1683,14 +2131,31 @@ function iniciarIndex(config = {}) {
                 );
                 return false;
               }
-              if (minimo === "" || !/^\d{1,9}(?:\.\d{1,5})?$/.test(minimo)) {
+              if (minimo === "" || !/^\d{1,9}$/.test(minimo)) {
                 Swal.showValidationMessage(
-                  "Ingresa un stock mínimo válido (positivo o cero, máximo 5 decimales).",
+                  "Ingresa un stock mínimo válido (entero positivo o cero).",
                 );
                 return false;
               }
 
-              return { nombre, minimo, disponible, categorias: seleccionadas };
+              return {
+                nombre,
+                minimo,
+                disponible,
+                categorias: seleccionadas,
+                seleccionesPendientes: Array.from(
+                  seleccionesPendientesGrupo.entries(),
+                ).flatMap(([linCod, mapaBool]) => {
+                  if (!seleccionadas.includes(linCod)) return [];
+                  return Array.from(mapaBool.entries()).map(
+                    ([artCod, act]) => ({
+                      lin_codigo: linCod,
+                      art_codigo: artCod,
+                      estado: act ? "ACTIVO" : "EXCLUIDO",
+                    }),
+                  );
+                }),
+              };
             },
           }).then((res) => {
             if (!res.isConfirmed || !res.value) return;
@@ -1711,11 +2176,16 @@ function iniciarIndex(config = {}) {
                 catsNuevasOrdenadas.length === catsIniciales.length &&
                 catsNuevasOrdenadas.every((cod, i) => cod === catsIniciales[i]);
 
+              const haySeleccionesPendientes =
+                Array.isArray(datos.seleccionesPendientes) &&
+                datos.seleccionesPendientes.length > 0;
+
               if (
                 mismoNombre &&
                 mismoMinimo &&
                 mismoEstado &&
-                mismasCategorias
+                mismasCategorias &&
+                !haySeleccionesPendientes
               ) {
                 Swal.fire({
                   icon: "info",
@@ -1735,9 +2205,13 @@ function iniciarIndex(config = {}) {
             const tituloConfirm = esEdicion
               ? "¿Guardar cambios del grupo?"
               : "¿Crear nuevo grupo?";
+            const minimoFmtConfirm =
+              typeof formatearEnteroComas === "function"
+                ? formatearEnteroComas(datos.minimo)
+                : datos.minimo;
             const htmlConfirm = esEdicion
-              ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(datos.minimo)}</strong> · ${etiquetaCats}</small>`
-              : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(datos.minimo)}</strong> · ${etiquetaCats}</small>`;
+              ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`
+              : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`;
 
             Swal.fire({
               title: tituloConfirm,
@@ -1771,6 +2245,15 @@ function iniciarIndex(config = {}) {
               fd.append("stock_minimo", datos.minimo);
               fd.append("disponible", datos.disponible);
               datos.categorias.forEach((cod) => fd.append("categorias[]", cod));
+              if (
+                Array.isArray(datos.seleccionesPendientes) &&
+                datos.seleccionesPendientes.length > 0
+              ) {
+                fd.append(
+                  "selecciones_articulos",
+                  JSON.stringify(datos.seleccionesPendientes),
+                );
+              }
 
               fetch("gestionar_grupos.php", {
                 method: "POST",
@@ -1830,7 +2313,7 @@ function iniciarIndex(config = {}) {
       Swal.fire({
         title: `Grupo: ${escapeHtml(grupoNombre || "#" + idGrupo)}`,
         html: '<div style="padding:24px;text-align:center;color:var(--color-texto-muted);">Cargando categorías y artículos del grupo...</div>',
-        width: "min(1160px, 96vw)",
+        width: "min(1380px, 96vw)",
         customClass: { popup: "swal-catalogo-ancho" },
         showConfirmButton: false,
         showCloseButton: true,
@@ -1853,17 +2336,25 @@ function iniciarIndex(config = {}) {
               const categorias = Array.isArray(data.categorias)
                 ? data.categorias
                 : [];
+              const controlActivo = Boolean(data.control_articulos_activo);
+
+              const txtCostoGrupo = formatearCostoDolar(
+                data.costo_dolar,
+                data.costo_dolar_formateado || "",
+              );
 
               let html = `
-                                <div class="desglose-grupo-resumen">
-                                    <span><strong>${categorias.length}</strong> ${categorias.length === 1 ? "categoría" : "categorías"}</span>
-                                    <span>·</span>
-                                    <span><strong>${Number(data.total_articulos) || 0}</strong> ${Number(data.total_articulos) === 1 ? "artículo" : "artículos"}</span>
-                                    <span>·</span>
-                                    <span>Stock consolidado: <strong>${escapeHtml(data.stock_total_formateado || "0.000")}</strong></span>
-                                </div>
-                                <div class="desglose-grupo-scroll">
-                            `;
+                <div class="desglose-grupo-resumen">
+                    <span><strong>${categorias.length}</strong> ${categorias.length === 1 ? "categoría" : "categorías"}</span>
+                    <span>·</span>
+                    <span><strong>${Number(data.total_articulos) || 0}</strong> ${Number(data.total_articulos) === 1 ? "artículo" : "artículos"}</span>
+                    <span>·</span>
+                    <span>Stock consolidado: <strong>${escapeHtml(data.stock_total_formateado || "0")}</strong></span>
+                    <span>·</span>
+                    <span>Prom. Costo: <strong>${escapeHtml(txtCostoGrupo)}</strong></span>
+                </div>
+                <div class="desglose-grupo-scroll">
+              `;
 
               if (categorias.length === 0) {
                 html +=
@@ -1872,18 +2363,46 @@ function iniciarIndex(config = {}) {
                 const thAlms = almacenes
                   .map((codAlm) => {
                     const nomAlm = almNombres[codAlm] || "";
-                    return `<th class="col-numerica">${escapeHtml(nomAlm ? `${nomAlm} (${codAlm})` : codAlm)}</th>`;
+                    return (
+                      `<th class="col-numerica">${escapeHtml(nomAlm ? `${nomAlm} (${codAlm})` : codAlm)}</th>` +
+                      `<th class="col-numerica" title="Prom. Costo ${escapeHtml(nomAlm || codAlm)} (${escapeHtml(codAlm)})">Prom. Costo (${escapeHtml(codAlm)})</th>`
+                    );
                   })
                   .join("");
+                const colspanVacioGrp = 4 + almacenes.length * 2;
 
                 categorias.forEach((cat) => {
-                  const arts = Array.isArray(cat.articulos)
+                  const artsRaw = Array.isArray(cat.articulos)
                     ? cat.articulos
                     : [];
+                  const arts = controlActivo
+                    ? artsRaw.filter(
+                        (a) =>
+                          String(a.estado_articulo || "").toUpperCase() ===
+                          "ACTIVO",
+                      )
+                    : artsRaw;
                   let rowsHtml = "";
+                  let tfootCatHtml = "";
                   if (arts.length === 0) {
-                    rowsHtml = `<tr><td colspan="${3 + almacenes.length}" class="tabla-vacia">Sin artículos con movimientos registrados.</td></tr>`;
+                    rowsHtml = `<tr><td colspan="${colspanVacioGrp}" class="tabla-vacia">Sin artículos activos seleccionados en esta categoría.</td></tr>`;
                   } else {
+                    const totStockAlm = {};
+                    const totCostoSumaAlm = {};
+                    const totCostoCntAlm = {};
+                    almacenes.forEach((codAlm) => {
+                      totStockAlm[codAlm] = 0;
+                      totCostoSumaAlm[codAlm] = 0;
+                      totCostoCntAlm[codAlm] = 0;
+                    });
+                    let totStockCat = 0;
+                    let totCostoSumaCat = 0;
+                    let totCostoCntCat = 0;
+                    const uCat =
+                      cat.unidad_medida && cat.unidad_medida !== "MIX"
+                        ? cat.unidad_medida
+                        : "";
+
                     rowsHtml = arts
                       .map((a) => {
                         const tdsAlm = almacenes
@@ -1892,8 +2411,17 @@ function iniciarIndex(config = {}) {
                               a.stock_por_almacen[codAlm]) || {
                               valor: 0,
                               formateado: "",
+                              costo_dolar: null,
+                              costo_dolar_formateado: "",
+                              costo_dolar_suma: 0,
+                              costo_dolar_cnt: 0,
                             };
                             const valAlm = Number(stObj.valor) || 0;
+                            totStockAlm[codAlm] += valAlm;
+                            totCostoSumaAlm[codAlm] +=
+                              Number(stObj.costo_dolar_suma) || 0;
+                            totCostoCntAlm[codAlm] +=
+                              Number(stObj.costo_dolar_cnt) || 0;
                             const txtAlm = formatearStockOCero(
                               valAlm,
                               stObj.formateado || "",
@@ -1903,10 +2431,22 @@ function iniciarIndex(config = {}) {
                               Math.abs(valAlm) < 0.000001
                                 ? " desglose-valor-cero"
                                 : "";
-                            return `<td class="col-numerica${clsCero}">${escapeHtml(txtAlm)}</td>`;
+                            const txtCostoAlm = formatearCostoDolar(
+                              stObj.costo_dolar,
+                              stObj.costo_dolar_formateado || "",
+                            );
+                            const clsCeroCostoAlm =
+                              txtCostoAlm === "-" ? " desglose-valor-cero" : "";
+                            return (
+                              `<td class="col-numerica${clsCero}">${escapeHtml(txtAlm)}</td>` +
+                              `<td class="col-numerica${clsCeroCostoAlm}">${escapeHtml(txtCostoAlm)}</td>`
+                            );
                           })
                           .join("");
                         const valTot = Number(a.stock_actual) || 0;
+                        totStockCat += valTot;
+                        totCostoSumaCat += Number(a.costo_dolar_suma) || 0;
+                        totCostoCntCat += Number(a.costo_dolar_cnt) || 0;
                         const txtTot = formatearStockOCero(
                           valTot,
                           a.stock_formateado || "",
@@ -1916,39 +2456,86 @@ function iniciarIndex(config = {}) {
                           Math.abs(valTot) < 0.000001
                             ? " desglose-valor-cero"
                             : "";
+                        const txtCostoArt = formatearCostoDolar(
+                          a.costo_dolar,
+                          a.costo_dolar_formateado || "",
+                        );
+                        const clsCeroCostoArt =
+                          txtCostoArt === "-" ? " desglose-valor-cero" : "";
+
                         return `
-                                                <tr>
-                                                    <td style="font-family:Consolas,monospace;font-weight:600;">${escapeHtml(a.codigo)}</td>
-                                                    <td style="white-space:normal;text-align:left;">${escapeHtml(a.nombre)}</td>
-                                                    ${tdsAlm}
-                                                    <td class="col-numerica${clsCeroTot}"><strong>${escapeHtml(txtTot)}</strong></td>
-                                                </tr>
-                                            `;
+                          <tr>
+                              <td class="catalogo-celda-codigo">${escapeHtml(a.codigo)}</td>
+                              <td class="catalogo-celda-nombre">${escapeHtml(a.nombre)}</td>
+                              ${tdsAlm}
+                              <td class="col-numerica${clsCeroTot}"><strong>${escapeHtml(txtTot)}</strong></td>
+                              <td class="col-numerica${clsCeroCostoArt}">${escapeHtml(txtCostoArt)}</td>
+                          </tr>
+                        `;
                       })
                       .join("");
+
+                    const tdsFootAlm = almacenes
+                      .map((codAlm) => {
+                        const promAlm =
+                          totCostoCntAlm[codAlm] > 0
+                            ? totCostoSumaAlm[codAlm] / totCostoCntAlm[codAlm]
+                            : null;
+                        return (
+                          `<td class="col-numerica">${escapeHtml(formatearStockOCero(totStockAlm[codAlm], "", uCat))}</td>` +
+                          `<td class="col-numerica">${escapeHtml(formatearCostoDolar(promAlm))}</td>`
+                        );
+                      })
+                      .join("");
+                    const promCatFoot =
+                      totCostoCntCat > 0
+                        ? totCostoSumaCat / totCostoCntCat
+                        : null;
+                    const etiqTotCat =
+                      arts.length === 1
+                        ? "1 artículo"
+                        : `${arts.length} artículos`;
+
+                    tfootCatHtml = `
+                      <tfoot>
+                        <tr class="desglose-footer-total">
+                          <td colspan="2">TOTAL (${escapeHtml(etiqTotCat)})</td>
+                          ${tdsFootAlm}
+                          <td class="col-numerica">${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</td>
+                          <td class="col-numerica">${escapeHtml(formatearCostoDolar(promCatFoot))}</td>
+                        </tr>
+                      </tfoot>
+                    `;
                   }
 
+                  const txtCostoCat = formatearCostoDolar(
+                    cat.costo_dolar,
+                    cat.costo_dolar_formateado || "",
+                  );
+
                   html += `
-                                        <div class="desglose-grupo-bloque">
-                                            <div class="desglose-grupo-cat-titulo">
-                                                <span><strong>${escapeHtml(cat.lin_codigo)}</strong> — ${escapeHtml(cat.lin_nombre)}</span>
-                                                <span class="desglose-grupo-cat-total">Stock categoría: <strong>${escapeHtml(cat.stock_total_formateado || "0.000")}</strong> (${cat.total_articulos} art.)</span>
-                                            </div>
-                                            <div class="desglose-grupo-tabla-wrap">
-                                                <table class="catalogo-tabla">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Código</th>
-                                                            <th>Artículo</th>
-                                                            ${thAlms}
-                                                            <th class="col-numerica">Stock Total</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>${rowsHtml}</tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    `;
+                    <div class="desglose-grupo-bloque">
+                        <div class="desglose-grupo-cat-titulo">
+                            <span><strong>${escapeHtml(cat.lin_codigo)}</strong> - ${escapeHtml(cat.lin_nombre)}</span>
+                            <span class="desglose-grupo-cat-total">Stock categoría: <strong>${escapeHtml(cat.stock_total_formateado || "0")}</strong> (${arts.length} art.) · Prom. Costo: <strong>${escapeHtml(txtCostoCat)}</strong></span>
+                        </div>
+                        <div class="desglose-grupo-tabla-wrap">
+                            <table class="catalogo-tabla desglose-tabla">
+                                <thead>
+                                    <tr>
+                                        <th class="catalogo-th-codigo">Código</th>
+                                        <th class="catalogo-th-nombre">Artículo</th>
+                                        ${thAlms}
+                                        <th class="col-numerica">Stock Total</th>
+                                        <th class="col-numerica">Prom. Costo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                                ${tfootCatHtml}
+                            </table>
+                        </div>
+                    </div>
+                  `;
                 });
               }
 
@@ -1966,6 +2553,300 @@ function iniciarIndex(config = {}) {
       });
     }
 
+    function abrirModalPendientes() {
+      if (typeof Swal === "undefined") return;
+
+      Swal.fire({
+        title: "Artículos nuevos pendientes de revisión",
+        html: '<div class="catalogo-cargando">Buscando artículos nuevos detectados en categorías...</div>',
+        width: "min(1380px, 96vw)",
+        customClass: { popup: "swal-catalogo-ancho" },
+        showConfirmButton: false,
+        showCloseButton: true,
+        didOpen: () => {
+          const url = `gestionar_articulos_categoria.php?accion=listar_pendientes&alm=${encodeURIComponent(almCodigoActivo)}`;
+          fetch(url, {
+            headers: {
+              Accept: "application/json",
+              "X-Requested-With": "XMLHttpRequest",
+            },
+          })
+            .then(async (r) => {
+              const data = await r.json();
+              if (!r.ok || !data || !data.exito) {
+                throw new Error(
+                  (data && data.error) ||
+                    "No se pudieron consultar los artículos pendientes.",
+                );
+              }
+              return data;
+            })
+            .then((data) => {
+              if (data.conteos) {
+                actualizarIndicadoresPendientes(data.conteos);
+              }
+
+              const cont = Swal.getHtmlContainer();
+              if (!cont) return;
+
+              const arts = Array.isArray(data.articulos) ? data.articulos : [];
+              if (arts.length === 0) {
+                cont.innerHTML =
+                  '<div class="catalogo-vacio">No hay artículos nuevos pendientes de revisión en este momento.</div>';
+                return;
+              }
+
+              const almacenes = Array.isArray(data.almacenes)
+                ? data.almacenes
+                : [];
+              const almNombres = data.almacenes_nombres || {};
+              const seleccionPend = new Map();
+              arts.forEach((a) => {
+                seleccionPend.set(`${a.lin_codigo}|${a.art_codigo}`, false);
+              });
+
+              const thAlms = almacenes
+                .map((codAlm) => {
+                  const nomAlm = String(almNombres[codAlm] || "").trim();
+                  const thStock = !nomAlm
+                    ? `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`
+                    : `<th class="desglose-col-num desglose-th-almacen"><span class="desglose-th-alm-nombre">${escapeHtml(nomAlm)}</span><span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span></th>`;
+                  const thCosto = `<th class="desglose-col-num desglose-th-almacen" title="Prom. Costo (${escapeHtml(codAlm)})"><span class="desglose-th-alm-nombre">Prom. Costo</span><span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span></th>`;
+                  return thStock + thCosto;
+                })
+                .join("");
+
+              function renderizarTablaPendientes() {
+                let cantAprobar = 0;
+                seleccionPend.forEach((v) => {
+                  if (v) cantAprobar++;
+                });
+                const cantExcluir = arts.length - cantAprobar;
+                const todosMarcados =
+                  arts.length > 0 && cantAprobar === arts.length;
+
+                const filasHtml = arts
+                  .map((a) => {
+                    const clave = `${a.lin_codigo}|${a.art_codigo}`;
+                    const marcado = Boolean(seleccionPend.get(clave));
+                    const grupoTxt = a.grupo_nombre
+                      ? `<span class="badge-grupo-nombre">${escapeHtml(a.grupo_nombre)}</span>`
+                      : '<span class="badge badge-sin-datos">-</span>';
+                    const catTxt = a.lin_nombre
+                      ? `${a.lin_nombre} (${a.lin_codigo})`
+                      : a.lin_codigo;
+
+                    const tdsAlm = almacenes
+                      .map((codAlm) => {
+                        const infoAlm =
+                          a.stock_por_almacen && a.stock_por_almacen[codAlm];
+                        const val = infoAlm ? Number(infoAlm.valor) || 0 : 0;
+                        const txt = formatearStockOCero(
+                          val,
+                          infoAlm && infoAlm.formateado
+                            ? infoAlm.formateado
+                            : "",
+                          a.unidad_medida || "",
+                        );
+                        const clsCero =
+                          Math.abs(val) < 0.000001
+                            ? " desglose-valor-cero"
+                            : "";
+                        const txtCostoAlm = formatearCostoDolar(
+                          infoAlm ? infoAlm.costo_dolar : null,
+                          infoAlm && infoAlm.costo_dolar_formateado
+                            ? infoAlm.costo_dolar_formateado
+                            : "",
+                        );
+                        const clsCostoAlm =
+                          txtCostoAlm === "-" ? " desglose-valor-cero" : "";
+                        return (
+                          `<td class="desglose-col-num${clsCero}">${escapeHtml(txt)}</td>` +
+                          `<td class="desglose-col-num${clsCostoAlm}">${escapeHtml(txtCostoAlm)}</td>`
+                        );
+                      })
+                      .join("");
+
+                    const valTot = Number(a.stock_actual) || 0;
+                    const txtTot = formatearStockOCero(
+                      valTot,
+                      a.stock_formateado || "",
+                      a.unidad_medida || "",
+                    );
+                    const clsTot =
+                      Math.abs(valTot) < 0.000001 ? " desglose-valor-cero" : "";
+                    const txtCostoPend = formatearCostoDolar(
+                      a.costo_dolar,
+                      a.costo_dolar_formateado || "",
+                    );
+                    const clsCostoPend =
+                      txtCostoPend === "-" ? " desglose-valor-cero" : "";
+
+                    return `
+                      <tr class="fila-catalogo-modal fila-art-pendiente${marcado ? "" : " fila-art-no-contado"}">
+                        <td class="desglose-col-check">
+                          <input type="checkbox" class="chk-art-contar js-chk-pend-art" data-lin="${escapeHtml(a.lin_codigo || "")}" data-art="${escapeHtml(a.art_codigo || "")}" ${marcado ? "checked" : ""}>
+                        </td>
+                        <td>${grupoTxt}</td>
+                        <td>${escapeHtml(catTxt)}</td>
+                        <td class="catalogo-celda-codigo">${escapeHtml(a.art_codigo)}</td>
+                        <td class="catalogo-celda-nombre">${escapeHtml(a.art_nombre)}</td>
+                        ${tdsAlm}
+                        <td class="desglose-col-num desglose-col-total${clsTot}">${escapeHtml(txtTot)}</td>
+                        <td class="desglose-col-num${clsCostoPend}">${escapeHtml(txtCostoPend)}</td>
+                        <td style="white-space:nowrap;font-size:12px;">${escapeHtml(a.fecha_deteccion || "-")}</td>
+                      </tr>
+                    `;
+                  })
+                  .join("");
+
+                cont.innerHTML = `
+                  <div class="desglose-modal">
+                    <div class="desglose-seleccion-barra">
+                      <div class="desglose-seleccion-info">
+                        <span>Marca los que deseas contar:</span>
+                        <strong>${cantAprobar}</strong> a aprobar · <strong>${cantExcluir}</strong> a excluir
+                      </div>
+                      <div class="desglose-seleccion-acciones">
+                        <button type="button" class="btn-art-estado btn-art-aprobar-todos js-pend-guardar-seleccion">
+                          Aplicar selección
+                        </button>
+                      </div>
+                    </div>
+                    <div class="catalogo-lista">
+                      <table class="catalogo-tabla desglose-tabla">
+                        <thead>
+                          <tr>
+                            <th class="desglose-col-check" title="Marcar o desmarcar todos">
+                              <input type="checkbox" class="chk-art-contar js-chk-pend-todos" ${todosMarcados ? "checked" : ""}>
+                            </th>
+                            <th>Grupo</th>
+                            <th>Categoría</th>
+                            <th class="catalogo-th-codigo">Código</th>
+                            <th class="catalogo-th-nombre">Artículo</th>
+                            ${thAlms}
+                            <th class="desglose-col-num">Stock Total</th>
+                            <th class="desglose-col-num">Prom. Costo</th>
+                            <th>Detectado</th>
+                          </tr>
+                        </thead>
+                        <tbody>${filasHtml}</tbody>
+                      </table>
+                    </div>
+                  </div>
+                `;
+              }
+
+              renderizarTablaPendientes();
+
+              const manejarPostCambioPendientes = (resp) => {
+                if (resp && resp.conteos && Number(resp.conteos.total) === 0) {
+                  Swal.fire({
+                    icon: "success",
+                    title: "¡Todo revisado!",
+                    text:
+                      resp.mensaje ||
+                      "No quedan artículos pendientes de revisión.",
+                    timer: 2200,
+                    showConfirmButton: false,
+                  });
+                  return;
+                }
+                abrirModalPendientes();
+              };
+
+              cont.addEventListener("change", function (ev) {
+                const chk = ev.target.closest
+                  ? ev.target.closest(".js-chk-pend-art")
+                  : null;
+                if (chk) {
+                  const clave = `${chk.dataset.lin || ""}|${chk.dataset.art || ""}`;
+                  seleccionPend.set(clave, Boolean(chk.checked));
+                  renderizarTablaPendientes();
+                  return;
+                }
+
+                const chkTodos = ev.target.closest
+                  ? ev.target.closest(".js-chk-pend-todos")
+                  : null;
+                if (chkTodos) {
+                  const marcar = Boolean(chkTodos.checked);
+                  seleccionPend.forEach((_v, k) =>
+                    seleccionPend.set(k, marcar),
+                  );
+                  renderizarTablaPendientes();
+                }
+              });
+
+              cont.addEventListener("click", function (ev) {
+                const btnTodos = ev.target.closest
+                  ? ev.target.closest(".js-pend-sel-todos")
+                  : null;
+                if (btnTodos) {
+                  ev.preventDefault();
+                  seleccionPend.forEach((_v, k) => seleccionPend.set(k, true));
+                  renderizarTablaPendientes();
+                  return;
+                }
+
+                const btnNinguno = ev.target.closest
+                  ? ev.target.closest(".js-pend-sel-ninguno")
+                  : null;
+                if (btnNinguno) {
+                  ev.preventDefault();
+                  seleccionPend.forEach((_v, k) => seleccionPend.set(k, false));
+                  renderizarTablaPendientes();
+                  return;
+                }
+
+                const btnGuardar = ev.target.closest
+                  ? ev.target.closest(".js-pend-guardar-seleccion")
+                  : null;
+                if (btnGuardar) {
+                  ev.preventDefault();
+                  const seleccionPayload = arts.map((a) => {
+                    const clave = `${a.lin_codigo}|${a.art_codigo}`;
+                    return {
+                      lin_codigo: String(a.lin_codigo || ""),
+                      art_codigo: String(a.art_codigo || ""),
+                      estado: seleccionPend.get(clave) ? "ACTIVO" : "EXCLUIDO",
+                    };
+                  });
+                  confirmarYGuardarSeleccionArticulos({
+                    seleccion: seleccionPayload,
+                    titulo: "¿Aplicar selección a los artículos pendientes?",
+                    almCodigo: almCodigoActivo,
+                    alReabrir: manejarPostCambioPendientes,
+                  });
+                }
+              });
+            })
+            .catch((err) => {
+              const cont = Swal.getHtmlContainer();
+              if (cont) {
+                cont.innerHTML = `<div class="catalogo-error">${escapeHtml((err && err.message) || "Error al consultar artículos pendientes.")}</div>`;
+              }
+            });
+        },
+      });
+    }
+
+    const btnRevisarPendientes = document.getElementById(
+      "btn-revisar-pendientes",
+    );
+    if (btnRevisarPendientes) {
+      btnRevisarPendientes.addEventListener("click", abrirModalPendientes);
+    }
+
+    const resumenPendientesEl = document.getElementById(
+      "resumen-grupo-pendientes",
+    );
+    if (resumenPendientesEl) {
+      resumenPendientesEl.style.cursor = "pointer";
+      resumenPendientesEl.title = "Revisar artículos nuevos pendientes";
+      resumenPendientesEl.addEventListener("click", abrirModalPendientes);
+    }
+
     const btnCrearGrupoHeader = document.getElementById("btn-crear-grupo");
     if (btnCrearGrupoHeader) {
       btnCrearGrupoHeader.addEventListener("click", () =>
@@ -1974,6 +2855,14 @@ function iniciarIndex(config = {}) {
     }
 
     document.addEventListener("click", function (e) {
+      const btnPendFila = e.target.closest
+        ? e.target.closest(".js-revisar-pendientes-fila")
+        : null;
+      if (btnPendFila) {
+        abrirModalPendientes();
+        return;
+      }
+
       const btnEditGrp = e.target.closest
         ? e.target.closest(".js-editar-grupo")
         : null;

@@ -160,6 +160,13 @@ try {
             'correo_estado_mensaje' => '',
         ];
 
+    $articulosNuevosPendientes = ($datosProceso !== null && !$enCurso)
+        ? (int) ($datosProceso['articulos_nuevos_pendientes'] ?? 0)
+        : 0;
+    $articulosNuevosNotificados = ($datosProceso !== null && !$enCurso)
+        ? (int) ($datosProceso['articulos_nuevos_notificados'] ?? 0)
+        : 0;
+
     // Detectar si la solicitud proviene de AJAX / Fetch
     $esAjax = esSolicitudAjax();
 
@@ -168,6 +175,8 @@ try {
         $respuestaAjax = array_merge([
             'exito' => true,
             'en_curso' => $enCurso,
+            'articulos_nuevos_pendientes' => $articulosNuevosPendientes,
+            'articulos_nuevos_notificados' => $articulosNuevosNotificados,
         ], $estadoCorreo);
         if ($enCurso) {
             $respuestaAjax['mensaje'] = 'Ya existe una revisión de stock en ejecución en este momento.';
@@ -180,6 +189,10 @@ try {
         @session_start();
     }
 
+    $sufijoNuevosHtml = $articulosNuevosPendientes > 0
+        ? '<br>Se detectaron ' . $articulosNuevosPendientes . ' artículo(s) nuevo(s) pendientes de revisión.'
+        : '';
+
     if ($enCurso) {
         $_SESSION['flash_ejecucion'] = 'Ya hay una revisión de alertas ejecutándose en segundo plano.';
         $_SESSION['flash_ejecucion_tipo'] = 'info';
@@ -188,18 +201,18 @@ try {
             $estadoCorreo['correo_estado_mensaje'],
             ENT_QUOTES | ENT_SUBSTITUTE,
             'UTF-8'
-        );
+        ) . $sufijoNuevosHtml;
         $_SESSION['flash_ejecucion_tipo'] = 'warning';
     } elseif ($estadoCorreo['estado_correo'] === 'enviado') {
         $_SESSION['flash_ejecucion'] = 'Stock revisado correctamente.<br>' . htmlspecialchars(
             $estadoCorreo['correo_estado_mensaje'],
             ENT_QUOTES | ENT_SUBSTITUTE,
             'UTF-8'
-        );
+        ) . $sufijoNuevosHtml;
         $_SESSION['flash_ejecucion_tipo'] = 'success';
     } else {
-        $_SESSION['flash_ejecucion'] = 'Stock revisado correctamente.';
-        $_SESSION['flash_ejecucion_tipo'] = 'success';
+        $_SESSION['flash_ejecucion'] = 'Stock revisado correctamente.' . $sufijoNuevosHtml;
+        $_SESSION['flash_ejecucion_tipo'] = $articulosNuevosPendientes > 0 ? 'warning' : 'success';
     }
     header('Location: index.php?ok=ejecutado');
     exit;

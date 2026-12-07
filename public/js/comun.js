@@ -1,100 +1,118 @@
 // Utilidades compartidas por todas las páginas (diseño unificado negro/blanco).
 
-const COLOR_BTN_PRIMARIO = '#111318';
-const COLOR_BTN_CANCELAR = '#64748b';
+const COLOR_BTN_PRIMARIO = "#111318";
+const COLOR_BTN_CANCELAR = "#64748b";
 
 // Sincronizar modo oscuro antes de renderizar para evitar parpadeos
 (function () {
-    try {
-        const modo = localStorage.getItem('dark_mode');
-        if (modo === 'true') {
-            document.documentElement.classList.add('dark-mode');
-        } else if (modo === 'false') {
-            document.documentElement.classList.remove('dark-mode');
-        }
-    } catch (_) {}
+  try {
+    const modo = localStorage.getItem("dark_mode");
+    if (modo === "true") {
+      document.documentElement.classList.add("dark-mode");
+    } else if (modo === "false") {
+      document.documentElement.classList.remove("dark-mode");
+    }
+  } catch (_) {}
 })();
 
 // Alternar modo oscuro / claro compartido globalmente en todas las páginas
 function toggleDarkMode(e) {
-    if (e) e.preventDefault();
-    const html = document.documentElement;
-    const esOscuro = html.classList.toggle('dark-mode');
-    const valor = esOscuro ? 'true' : 'false';
+  if (e) e.preventDefault();
+  const html = document.documentElement;
+  const esOscuro = html.classList.toggle("dark-mode");
+  const valor = esOscuro ? "true" : "false";
 
-    document.cookie = "dark_mode=; path=" + window.location.pathname + "; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
-    const subpath = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'));
-    if (subpath) {
-        document.cookie = "dark_mode=; path=" + subpath + "; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
-        document.cookie = "dark_mode=; path=" + subpath + "/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
-    }
+  document.cookie =
+    "dark_mode=; path=" +
+    window.location.pathname +
+    "; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+  const subpath = window.location.pathname.substring(
+    0,
+    window.location.pathname.lastIndexOf("/"),
+  );
+  if (subpath) {
+    document.cookie =
+      "dark_mode=; path=" +
+      subpath +
+      "; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+    document.cookie =
+      "dark_mode=; path=" +
+      subpath +
+      "/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+  }
 
-    document.cookie = `dark_mode=${valor}; path=/; max-age=2592000; SameSite=Lax`;
-    try {
-        localStorage.setItem('dark_mode', valor);
-    } catch (_) {}
+  document.cookie = `dark_mode=${valor}; path=/; max-age=2592000; SameSite=Lax`;
+  try {
+    localStorage.setItem("dark_mode", valor);
+  } catch (_) {}
 }
 
 // Escapa texto para insertarlo de forma segura en HTML
 function escapeHtml(texto) {
-    const div = document.createElement('div');
-    div.textContent = texto || '';
-    return div.innerHTML;
+  const div = document.createElement("div");
+  div.textContent = texto || "";
+  return div.innerHTML;
 }
 
 // Aviso con un único botón "Entendido" (color unificado)
 function swalEntendido(icon, title, html) {
-    return Swal.fire({
-        icon: icon,
-        title: title,
-        html: html,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        confirmButtonText: 'Entendido'
-    });
+  return Swal.fire({
+    icon: icon,
+    title: title,
+    html: html,
+    confirmButtonColor: COLOR_BTN_PRIMARIO,
+    confirmButtonText: "Entendido",
+  });
 }
 
 // Helper reutilizable para peticiones AJAX que devuelven JSON
 function fetchJson(url, opciones = {}) {
-    const headers = Object.assign(
-        { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        opciones.headers || {}
-    );
-    return fetch(url, Object.assign({}, opciones, { headers }))
-        .then((r) => r.json().then((data) => ({ ok: r.ok, status: r.status, data })).catch(() => ({
-            ok: false,
-            status: r.status,
-            data: { exito: false, error: 'Respuesta inválida del servidor.' }
-        })));
+  const headers = Object.assign(
+    { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+    opciones.headers || {},
+  );
+  return fetch(url, Object.assign({}, opciones, { headers })).then((r) =>
+    r
+      .json()
+      .then((data) => ({ ok: r.ok, status: r.status, data }))
+      .catch(() => ({
+        ok: false,
+        status: r.status,
+        data: { exito: false, error: "Respuesta inválida del servidor." },
+      })),
+  );
 }
 
 // Helper reutilizable para confirmaciones estándar con botones unificados
 function swalConfirmar(opts) {
-    return Swal.fire({
-        title: opts.title || '¿Estás seguro?',
-        html: opts.html || undefined,
-        text: opts.text || undefined,
-        icon: opts.icon || 'question',
-        showCancelButton: true,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        cancelButtonColor: COLOR_BTN_CANCELAR,
-        confirmButtonText: opts.confirmText || 'Confirmar',
-        cancelButtonText: opts.cancelText || 'Cancelar',
-        reverseButtons: true,
-        focusCancel: true
-    });
+  return Swal.fire({
+    title: opts.title || "¿Estás seguro?",
+    html: opts.html || undefined,
+    text: opts.text || undefined,
+    icon: opts.icon || "question",
+    showCancelButton: true,
+    confirmButtonColor: COLOR_BTN_PRIMARIO,
+    cancelButtonColor: COLOR_BTN_CANCELAR,
+    confirmButtonText: opts.confirmText || "Confirmar",
+    cancelButtonText: opts.cancelText || "Cancelar",
+    reverseButtons: true,
+    focusCancel: true,
+  });
 }
 
 // Modal de progreso mientras se guarda un formulario (requiere SweetAlert2)
 function mostrarGuardando(titulo, detalle) {
-    Swal.fire({
-        title: titulo,
-        html: detalle + '<br><small style="color: #64748b;">Por favor espera un momento...</small>',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => {
-            Swal.showLoading();
-        }
-    });
+  Swal.fire({
+    title: titulo,
+    html:
+      detalle +
+      '<br><small style="color: #64748b;">Por favor espera un momento...</small>',
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    didOpen: () => {
+      Swal.showLoading();
+    },
+  });
 }
 
 /**
@@ -105,26 +123,26 @@ function mostrarGuardando(titulo, detalle) {
  * @returns {Array<number|string>}
  */
 function calcularPaginasVisibles(actual, total) {
-    if (total <= 7) {
-        return Array.from({ length: total }, (_, idx) => idx + 1);
-    }
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
 
-    const paginas = [1];
-    const inicio = Math.max(2, actual - 1);
-    const fin = Math.min(total - 1, actual + 1);
+  const paginas = [1];
+  const inicio = Math.max(2, actual - 1);
+  const fin = Math.min(total - 1, actual + 1);
 
-    if (inicio > 2) {
-        paginas.push('...');
-    }
-    for (let p = inicio; p <= fin; p++) {
-        paginas.push(p);
-    }
-    if (fin < total - 1) {
-        paginas.push('...');
-    }
+  if (inicio > 2) {
+    paginas.push("...");
+  }
+  for (let p = inicio; p <= fin; p++) {
+    paginas.push(p);
+  }
+  if (fin < total - 1) {
+    paginas.push("...");
+  }
 
-    paginas.push(total);
-    return paginas;
+  paginas.push(total);
+  return paginas;
 }
 
 /**
@@ -141,54 +159,59 @@ function calcularPaginasVisibles(actual, total) {
  * @returns {string}
  */
 function construirHtmlPaginacion(opts) {
-    const pagina = Math.max(1, Number(opts.pagina) || 1);
-    const totalPaginas = Math.max(1, Number(opts.totalPaginas) || 1);
-    const total = Math.max(0, Number(opts.total) || 0);
-    const porPagina = Math.max(1, Number(opts.porPagina) || 10);
-    const etiqueta = opts.etiquetaItem || 'registros';
-    const sufijo = opts.sufijoExtra ? ` <span class="paginacion-sufijo">${escapeHtml(opts.sufijoExtra)}</span>` : '';
-    const opciones = Array.isArray(opts.opcionesTamano) ? opts.opcionesTamano : [10, 15, 25, 50];
+  const pagina = Math.max(1, Number(opts.pagina) || 1);
+  const totalPaginas = Math.max(1, Number(opts.totalPaginas) || 1);
+  const total = Math.max(0, Number(opts.total) || 0);
+  const porPagina = Math.max(1, Number(opts.porPagina) || 10);
+  const etiqueta = opts.etiquetaItem || "registros";
+  const sufijo = opts.sufijoExtra
+    ? ` <span class="paginacion-sufijo">${escapeHtml(opts.sufijoExtra)}</span>`
+    : "";
+  const opciones = Array.isArray(opts.opcionesTamano)
+    ? opts.opcionesTamano
+    : [10, 15, 25, 50];
 
-    const inicio = total === 0 ? 0 : ((pagina - 1) * porPagina) + 1;
-    const fin = total === 0 ? 0 : Math.min(total, pagina * porPagina);
+  const inicio = total === 0 ? 0 : (pagina - 1) * porPagina + 1;
+  const fin = total === 0 ? 0 : Math.min(total, pagina * porPagina);
 
-    const resumenHtml = total === 0
-        ? `0 ${escapeHtml(etiqueta)}${sufijo}`
-        : `Mostrando <strong>${inicio}–${fin}</strong> de <strong>${total}</strong> ${escapeHtml(etiqueta)}${sufijo}`;
+  const resumenHtml =
+    total === 0
+      ? `0 ${escapeHtml(etiqueta)}${sufijo}`
+      : `Mostrando <strong>${inicio}–${fin}</strong> de <strong>${total}</strong> ${escapeHtml(etiqueta)}${sufijo}`;
 
-    const selectHtml = `
+  const selectHtml = `
         <label class="paginacion-tamano">
             <span>Por pág.:</span>
             <select class="paginacion-select js-paginacion-tamano" aria-label="Registros por página">
-                ${opciones.map(n => `<option value="${n}" ${n === porPagina ? 'selected' : ''}>${n}</option>`).join('')}
+                ${opciones.map((n) => `<option value="${n}" ${n === porPagina ? "selected" : ""}>${n}</option>`).join("")}
             </select>
         </label>
     `;
 
-    const secuencia = calcularPaginasVisibles(pagina, totalPaginas);
-    let botonesHtml = `
-        <button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${pagina - 1}" ${pagina <= 1 ? 'disabled' : ''} aria-label="Página anterior">
+  const secuencia = calcularPaginasVisibles(pagina, totalPaginas);
+  let botonesHtml = `
+        <button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${pagina - 1}" ${pagina <= 1 ? "disabled" : ""} aria-label="Página anterior">
             ‹ Anterior
         </button>
     `;
 
-    secuencia.forEach(item => {
-        if (item === '...') {
-            botonesHtml += '<span class="paginacion-ellipsis">…</span>';
-        } else if (item === pagina) {
-            botonesHtml += `<button type="button" class="paginacion-btn activo" data-pagina="${item}" aria-current="page">${item}</button>`;
-        } else {
-            botonesHtml += `<button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${item}">${item}</button>`;
-        }
-    });
+  secuencia.forEach((item) => {
+    if (item === "...") {
+      botonesHtml += '<span class="paginacion-ellipsis">…</span>';
+    } else if (item === pagina) {
+      botonesHtml += `<button type="button" class="paginacion-btn activo" data-pagina="${item}" aria-current="page">${item}</button>`;
+    } else {
+      botonesHtml += `<button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${item}">${item}</button>`;
+    }
+  });
 
-    botonesHtml += `
-        <button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? 'disabled' : ''} aria-label="Página siguiente">
+  botonesHtml += `
+        <button type="button" class="paginacion-btn js-paginacion-btn" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? "disabled" : ""} aria-label="Página siguiente">
             Siguiente ›
         </button>
     `;
 
-    return `
+  return `
         <div class="paginacion-contenedor paginacion-modal">
             <div class="paginacion-info">
                 <span>${resumenHtml}</span>
@@ -206,13 +229,91 @@ function construirHtmlPaginacion(opts) {
  * @param {string} [unidad]
  * @returns {string}
  */
-function formatearNumeroDesglose(valor, unidad = '') {
-    const num = Number(valor) || 0;
-    const fmt = num.toLocaleString('en-US', {
-        minimumFractionDigits: 3,
-        maximumFractionDigits: 3
-    });
-    return unidad ? `${fmt} ${unidad}` : fmt;
+function formatearNumeroDesglose(valor, unidad = "") {
+  const num = Math.round(Number(valor) || 0);
+  const fmt = num.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+  return unidad ? `${fmt} ${unidad}` : fmt;
+}
+
+/**
+ * Elimina comas y caracteres no numéricos dejando solo dígitos enteros (máx. 9 dígitos).
+ *
+ * @param {string|number|null|undefined} valor
+ * @returns {string}
+ */
+function limpiarEnteroComas(valor) {
+  const soloDigitos = String(valor ?? "")
+    .replace(/\D+/g, "")
+    .slice(0, 9);
+  if (soloDigitos === "") return "";
+  return soloDigitos.replace(/^0+(?=\d)/, "");
+}
+
+/**
+ * Formatea un entero con separador de miles (ej. '22000' -> '22,000').
+ *
+ * @param {string|number|null|undefined} valor
+ * @returns {string}
+ */
+function formatearEnteroComas(valor) {
+  const limpio = limpiarEnteroComas(valor);
+  if (limpio === "") return "";
+  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/**
+ * Vincula un input de texto numérico para formatear automáticamente con comas
+ * mientras el usuario escribe, preservando la posición del cursor.
+ *
+ * @param {HTMLInputElement|null} inputEl
+ */
+function vincularInputEnteroConComas(inputEl) {
+  if (!inputEl || inputEl.dataset.comasBound === "1") return;
+  inputEl.dataset.comasBound = "1";
+
+  function aplicarFormato(preservarCursor) {
+    const valorOriginal = String(inputEl.value || "");
+    const cursorAntes =
+      typeof inputEl.selectionStart === "number"
+        ? inputEl.selectionStart
+        : valorOriginal.length;
+
+    const digitosAntesCursor = valorOriginal
+      .slice(0, cursorAntes)
+      .replace(/\D+/g, "").length;
+
+    const formateado = formatearEnteroComas(valorOriginal);
+    if (formateado !== valorOriginal) {
+      inputEl.value = formateado;
+    }
+
+    if (preservarCursor && document.activeElement === inputEl) {
+      let digitosVistos = 0;
+      let nuevaPos = formateado.length;
+      for (let i = 0; i < formateado.length; i++) {
+        if (digitosVistos === digitosAntesCursor) {
+          nuevaPos = i;
+          break;
+        }
+        if (/\d/.test(formateado[i])) {
+          digitosVistos++;
+        }
+      }
+      if (digitosAntesCursor === 0) nuevaPos = 0;
+      try {
+        inputEl.setSelectionRange(nuevaPos, nuevaPos);
+      } catch (_e) {
+        // ignorar si el input no soporta selección
+      }
+    }
+  }
+
+  aplicarFormato(false);
+  inputEl.addEventListener("input", () => aplicarFormato(true));
+  inputEl.addEventListener("blur", () => aplicarFormato(false));
 }
 
 /**
@@ -224,15 +325,42 @@ function formatearNumeroDesglose(valor, unidad = '') {
  * @param {string} [unidad]
  * @returns {string}
  */
-function formatearStockOCero(valor, textoFormateado = '', unidad = '') {
-    const num = Number(valor) || 0;
-    if (Math.abs(num) < 0.000001) {
-        return '-';
-    }
-    if (textoFormateado) {
-        return textoFormateado;
-    }
-    return formatearNumeroDesglose(num, unidad);
+function formatearStockOCero(valor, textoFormateado = "", unidad = "") {
+  const num = Number(valor) || 0;
+  if (Math.abs(num) < 0.000001) {
+    return "-";
+  }
+  if (textoFormateado) {
+    return textoFormateado;
+  }
+  return formatearNumeroDesglose(num, unidad);
+}
+
+/**
+ * Formatea el costo unitario en dólares con 3 decimales (ej. '$1.475') o '-' si no existe.
+ *
+ * @param {number|string|null|undefined} valor
+ * @param {string} [textoFormateado]
+ * @returns {string}
+ */
+function formatearCostoDolar(valor, textoFormateado = "") {
+  if (valor === null || valor === undefined || valor === "") {
+    return "-";
+  }
+  const num = Number(valor);
+  if (!Number.isFinite(num) || num <= 0) {
+    return "-";
+  }
+  if (textoFormateado && textoFormateado !== "-" && textoFormateado !== "—") {
+    return textoFormateado;
+  }
+  return (
+    "$" +
+    num.toLocaleString("en-US", {
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 3,
+    })
+  );
 }
 
 /**
@@ -243,9 +371,9 @@ function formatearStockOCero(valor, textoFormateado = '', unidad = '') {
  * @returns {string}
  */
 function obtenerNombreAlmacenDesglose(codAlm, mapaNombres = {}) {
-    if (!mapaNombres || typeof mapaNombres !== 'object') return '';
-    const nombre = mapaNombres[codAlm];
-    return typeof nombre === 'string' ? nombre.trim() : '';
+  if (!mapaNombres || typeof mapaNombres !== "object") return "";
+  const nombre = mapaNombres[codAlm];
+  return typeof nombre === "string" ? nombre.trim() : "";
 }
 
 /**
@@ -257,117 +385,502 @@ function obtenerNombreAlmacenDesglose(codAlm, mapaNombres = {}) {
  * @param {Object} [opciones]
  * @param {string} [opciones.filtroTexto]
  * @param {boolean} [opciones.soloConStock]
+ * @param {string} [opciones.linCodigo]
+ * @param {boolean} [opciones.permitirGestionEstado]
+ * @param {Map<string, boolean>} [opciones.seleccionMapa]
+ * @param {function(): void} [opciones.alCambiarSeleccion]
+ * @param {function(Array): void} [opciones.alGuardarSeleccion]
  */
-function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opciones = {}) {
-    if (!contenedorLista || !datosDesglose) return;
+function renderizarTablaDesgloseArticulos(
+  contenedorLista,
+  datosDesglose,
+  opciones = {},
+) {
+  if (!contenedorLista || !datosDesglose) return;
 
-    const almacenesLista = Array.isArray(datosDesglose.almacenes) ? datosDesglose.almacenes : [];
-    const mapaNombres = (datosDesglose.almacenes_nombres && typeof datosDesglose.almacenes_nombres === 'object')
-        ? datosDesglose.almacenes_nombres
-        : {};
-    const articulosTodos = Array.isArray(datosDesglose.articulos) ? datosDesglose.articulos : [];
-    const soloConStock = Boolean(opciones.soloConStock);
-    const termino = String(opciones.filtroTexto || '').trim().toLowerCase();
+  const almacenesLista = Array.isArray(datosDesglose.almacenes)
+    ? datosDesglose.almacenes
+    : [];
+  const mapaNombres =
+    datosDesglose.almacenes_nombres &&
+    typeof datosDesglose.almacenes_nombres === "object"
+      ? datosDesglose.almacenes_nombres
+      : {};
+  const articulosTodos = Array.isArray(datosDesglose.articulos)
+    ? datosDesglose.articulos
+    : [];
+  const soloConStock = Boolean(opciones.soloConStock);
+  const termino = String(opciones.filtroTexto || "")
+    .trim()
+    .toLowerCase();
+  const controlActivo = Boolean(datosDesglose.control_articulos_activo);
+  const tablaDisponible = Boolean(datosDesglose.tabla_articulos_disponible);
+  const gestionSolicitada =
+    typeof opciones.permitirGestionEstado === "function"
+      ? Boolean(opciones.permitirGestionEstado())
+      : Boolean(opciones.permitirGestionEstado);
+  const permitirGestion =
+    gestionSolicitada &&
+    (controlActivo ||
+      (Boolean(opciones.permitirSinControlPersistido) && tablaDisponible));
+  const soloActivos =
+    Boolean(opciones.soloActivos) && controlActivo && !permitirGestion;
+  const mostrarColumnaEstado = controlActivo && !soloActivos;
+  const articulosBase = soloActivos
+    ? articulosTodos.filter(
+        (art) => String(art.estado_articulo || "").toUpperCase() === "ACTIVO",
+      )
+    : articulosTodos;
+  const linCodigoTabla = String(
+    opciones.linCodigo || datosDesglose.lin_codigo || "",
+  ).trim();
+  const seleccionMapa =
+    opciones.seleccionMapa instanceof Map ? opciones.seleccionMapa : null;
 
-    const filtrados = articulosTodos.filter((art) => {
-        if (soloConStock && (Number(art.stock_actual) || 0) <= 0) {
-            return false;
+  function estaArticuloMarcado(art) {
+    const cod = String(art.codigo || "");
+    if (seleccionMapa && seleccionMapa.has(cod)) {
+      return Boolean(seleccionMapa.get(cod));
+    }
+    return (
+      !controlActivo ||
+      String(art.estado_articulo || "").toUpperCase() === "ACTIVO"
+    );
+  }
+
+  if (permitirGestion) {
+    contenedorLista.__datosDesglose = datosDesglose;
+    contenedorLista.__linCodigo = linCodigoTabla;
+    contenedorLista.__seleccionMapa = seleccionMapa;
+    contenedorLista.__alCambiarSeleccion =
+      typeof opciones.alCambiarSeleccion === "function"
+        ? opciones.alCambiarSeleccion
+        : null;
+    contenedorLista.__alGuardarSeleccion =
+      typeof opciones.alGuardarSeleccion === "function"
+        ? opciones.alGuardarSeleccion
+        : null;
+
+    if (contenedorLista.dataset.estadoBound !== "1") {
+      contenedorLista.dataset.estadoBound = "1";
+
+      contenedorLista.addEventListener("change", function (ev) {
+        const mapa = contenedorLista.__seleccionMapa;
+        if (!(mapa instanceof Map)) return;
+
+        const chkUno = ev.target.closest(".js-chk-art-contar");
+        if (chkUno) {
+          const cod = String(chkUno.dataset.art || "");
+          if (cod) {
+            mapa.set(cod, Boolean(chkUno.checked));
+            if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+              contenedorLista.__alCambiarSeleccion();
+            }
+          }
+          return;
         }
-        if (termino !== '') {
-            const cod = String(art.codigo || '').toLowerCase();
-            const nom = String(art.nombre || '').toLowerCase();
-            return cod.includes(termino) || nom.includes(termino);
-        }
-        return true;
-    });
 
-    if (filtrados.length === 0) {
-        const msg = (soloConStock || termino !== '')
-            ? 'No se encontraron artículos que coincidan con el filtro aplicado.'
-            : 'No hay artículos con movimientos registrados en esta categoría.';
-        contenedorLista.innerHTML = `<div class="catalogo-vacio">${msg}</div>`;
-        return;
+        const chkTodos = ev.target.closest(".js-chk-art-todos");
+        if (chkTodos) {
+          const marcar = Boolean(chkTodos.checked);
+          contenedorLista
+            .querySelectorAll(".js-chk-art-contar")
+            .forEach((el) => {
+              const cod = String(el.dataset.art || "");
+              if (cod) mapa.set(cod, marcar);
+            });
+          if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+            contenedorLista.__alCambiarSeleccion();
+          }
+        }
+      });
+
+      contenedorLista.addEventListener("click", function (ev) {
+        const mapa = contenedorLista.__seleccionMapa;
+        const datos = contenedorLista.__datosDesglose;
+        const listaAll =
+          datos && Array.isArray(datos.articulos) ? datos.articulos : [];
+
+        const btnSelTodos = ev.target.closest(".js-sel-todos-desglose");
+        if (btnSelTodos && mapa instanceof Map) {
+          ev.preventDefault();
+          listaAll.forEach((a) => {
+            const c = String(a.codigo || "");
+            if (c) mapa.set(c, true);
+          });
+          if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+            contenedorLista.__alCambiarSeleccion();
+          }
+          return;
+        }
+
+        const btnSelNinguno = ev.target.closest(".js-sel-ninguno-desglose");
+        if (btnSelNinguno && mapa instanceof Map) {
+          ev.preventDefault();
+          listaAll.forEach((a) => {
+            const c = String(a.codigo || "");
+            if (c) mapa.set(c, false);
+          });
+          if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+            contenedorLista.__alCambiarSeleccion();
+          }
+          return;
+        }
+
+        const btnGuardar = ev.target.closest(".js-guardar-seleccion-desglose");
+        if (
+          btnGuardar &&
+          typeof contenedorLista.__alGuardarSeleccion === "function"
+        ) {
+          ev.preventDefault();
+          const linCod = contenedorLista.__linCodigo || "";
+          const ctrlDatos = Boolean(datos && datos.control_articulos_activo);
+          const seleccion = listaAll.map((a) => {
+            const c = String(a.codigo || "");
+            const marcado =
+              mapa instanceof Map && mapa.has(c)
+                ? Boolean(mapa.get(c))
+                : !ctrlDatos ||
+                  String(a.estado_articulo || "").toUpperCase() === "ACTIVO";
+            return {
+              lin_codigo: linCod,
+              art_codigo: c,
+              estado: marcado ? "ACTIVO" : "EXCLUIDO",
+            };
+          });
+          contenedorLista.__alGuardarSeleccion(seleccion, datos);
+        }
+      });
+    }
+  } else {
+    contenedorLista.__alCambiarSeleccion = null;
+    contenedorLista.__alGuardarSeleccion = null;
+  }
+
+  const pendientesEnTabla = controlActivo
+    ? articulosTodos.filter(
+        (art) =>
+          String(art.estado_articulo || "").toUpperCase() === "PENDIENTE",
+      )
+    : [];
+
+  const filtrados = articulosBase.filter((art) => {
+    if (soloConStock && (Number(art.stock_actual) || 0) <= 0) {
+      return false;
+    }
+    if (termino !== "") {
+      const cod = String(art.codigo || "").toLowerCase();
+      const nom = String(art.nombre || "").toLowerCase();
+      return cod.includes(termino) || nom.includes(termino);
+    }
+    return true;
+  });
+
+  if (filtrados.length === 0) {
+    const msg =
+      soloConStock || termino !== ""
+        ? "No se encontraron artículos que coincidan con el filtro aplicado."
+        : soloActivos
+          ? "No hay artículos activos seleccionados en esta categoría."
+          : "No hay artículos registrados en esta categoría.";
+    contenedorLista.innerHTML = `<div class="catalogo-vacio">${msg}</div>`;
+    return;
+  }
+
+  // Resumen global de selección sobre TODOS los artículos de la categoría (aunque haya filtro de texto)
+  let totalMarcadosGlobal = 0;
+  let stockMarcadoGlobal = 0;
+  let hayCambiosPendientesGuardar = false;
+  const unidadesGlobalMarcadas = new Set();
+  const unidadesGlobalTodas = new Set();
+
+  articulosTodos.forEach((art) => {
+    const u = String(art.unidad_medida || "");
+    if (u) unidadesGlobalTodas.add(u);
+    const origActivo =
+      String(art.estado_articulo || "").toUpperCase() === "ACTIVO";
+    const marcado = permitirGestion
+      ? estaArticuloMarcado(art)
+      : !controlActivo || origActivo;
+    if (marcado) {
+      totalMarcadosGlobal++;
+      stockMarcadoGlobal += Number(art.stock_actual) || 0;
+      if (u) unidadesGlobalMarcadas.add(u);
+    }
+    if (
+      permitirGestion &&
+      (marcado !== origActivo ||
+        String(art.estado_articulo || "").toUpperCase() === "PENDIENTE")
+    ) {
+      hayCambiosPendientesGuardar = true;
+    }
+  });
+
+  const totalesPorAlm = {};
+  const costoSumaPorAlm = {};
+  const costoCntPorAlm = {};
+  almacenesLista.forEach((a) => {
+    totalesPorAlm[a] = 0;
+    costoSumaPorAlm[a] = 0;
+    costoCntPorAlm[a] = 0;
+  });
+  let sumaTotalVisible = 0;
+  let sumaCostoVisible = 0;
+  let cntCostoVisible = 0;
+  let contadosVisibles = 0;
+  const unidadesSet = new Set();
+  const unidadesTodos = new Set();
+
+  let filasHtml = "";
+  filtrados.forEach((art) => {
+    const ume = String(art.unidad_medida || "");
+    const estadoArt = String(art.estado_articulo || "").toUpperCase();
+    const estaMarcado = permitirGestion
+      ? estaArticuloMarcado(art)
+      : !controlActivo || estadoArt === "ACTIVO";
+
+    if (ume) {
+      unidadesTodos.add(ume);
+      if (estaMarcado) {
+        unidadesSet.add(ume);
+      }
     }
 
-    const totalesPorAlm = {};
-    almacenesLista.forEach((a) => {
-        totalesPorAlm[a] = 0;
+    const stockTotalArt = Number(art.stock_actual) || 0;
+    if (estaMarcado) {
+      sumaTotalVisible += stockTotalArt;
+      sumaCostoVisible += Number(art.costo_dolar_suma) || 0;
+      cntCostoVisible += Number(art.costo_dolar_cnt) || 0;
+      contadosVisibles++;
+    }
+
+    let celdasAlmHtml = "";
+    almacenesLista.forEach((codAlm) => {
+      const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
+      const valAlm = infoAlm ? Number(infoAlm.valor) || 0 : 0;
+      const txtAlm = formatearStockOCero(
+        valAlm,
+        infoAlm && infoAlm.formateado ? infoAlm.formateado : "",
+        ume,
+      );
+      const valCostoAlm = infoAlm ? infoAlm.costo_dolar : null;
+      const txtCostoAlm = formatearCostoDolar(
+        valCostoAlm,
+        infoAlm && infoAlm.costo_dolar_formateado
+          ? infoAlm.costo_dolar_formateado
+          : "",
+      );
+      if (estaMarcado) {
+        totalesPorAlm[codAlm] += valAlm;
+        costoSumaPorAlm[codAlm] += infoAlm
+          ? Number(infoAlm.costo_dolar_suma) || 0
+          : 0;
+        costoCntPorAlm[codAlm] += infoAlm
+          ? Number(infoAlm.costo_dolar_cnt) || 0
+          : 0;
+      }
+      const claseCero =
+        Math.abs(valAlm) < 0.000001 ? " desglose-valor-cero" : "";
+      const claseCeroCosto = txtCostoAlm === "-" ? " desglose-valor-cero" : "";
+      celdasAlmHtml += `<td class="desglose-col-num${claseCero}">${escapeHtml(txtAlm)}</td>`;
+      celdasAlmHtml += `<td class="desglose-col-num${claseCeroCosto}">${escapeHtml(txtCostoAlm)}</td>`;
     });
-    let sumaTotalVisible = 0;
-    const unidadesSet = new Set();
 
-    let filasHtml = '';
-    filtrados.forEach((art) => {
-        const ume = String(art.unidad_medida || '');
-        if (ume) unidadesSet.add(ume);
+    const txtTotalArt = formatearStockOCero(
+      stockTotalArt,
+      art.stock_formateado || "",
+      ume,
+    );
+    const claseCeroTot =
+      Math.abs(stockTotalArt) < 0.000001 ? " desglose-valor-cero" : "";
+    const valCostoArt = art.costo_dolar;
+    const txtCostoArt = formatearCostoDolar(
+      valCostoArt,
+      art.costo_dolar_formateado || "",
+    );
+    const claseCeroCostoArt = txtCostoArt === "-" ? " desglose-valor-cero" : "";
 
-        const stockTotalArt = Number(art.stock_actual) || 0;
-        sumaTotalVisible += stockTotalArt;
+    let celdaCheckHtml = "";
+    let celdaEstadoHtml = "";
+    let claseFilaEstado = "";
 
-        let celdasAlmHtml = '';
-        almacenesLista.forEach((codAlm) => {
-            const infoAlm = art.stock_por_almacen && art.stock_por_almacen[codAlm];
-            const valAlm = infoAlm ? (Number(infoAlm.valor) || 0) : 0;
-            const txtAlm = formatearStockOCero(valAlm, infoAlm && infoAlm.formateado ? infoAlm.formateado : '', ume);
-            totalesPorAlm[codAlm] += valAlm;
-            const claseCero = Math.abs(valAlm) < 0.000001 ? ' desglose-valor-cero' : '';
-            celdasAlmHtml += `<td class="desglose-col-num${claseCero}">${escapeHtml(txtAlm)}</td>`;
-        });
+    if (permitirGestion) {
+      celdaCheckHtml = `
+                <td class="desglose-col-check">
+                    <input
+                        type="checkbox"
+                        class="chk-art-contar js-chk-art-contar"
+                        data-art="${escapeHtml(art.codigo || "")}"
+                        ${estaMarcado ? "checked" : ""}
+                        aria-label="Contar artículo ${escapeHtml(art.codigo || "")}"
+                    >
+                </td>
+            `;
+    }
 
-        const txtTotalArt = formatearStockOCero(stockTotalArt, art.stock_formateado || '', ume);
-        const claseCeroTot = Math.abs(stockTotalArt) < 0.000001 ? ' desglose-valor-cero' : '';
+    if (mostrarColumnaEstado) {
+      if (estadoArt === "PENDIENTE") {
+        claseFilaEstado = estaMarcado
+          ? " fila-art-pendiente"
+          : " fila-art-pendiente fila-art-no-contado";
+        celdaEstadoHtml =
+          '<td class="desglose-col-estado"><span class="badge-art-estado badge-art-pendiente">Pendiente</span></td>';
+      } else if (estadoArt === "EXCLUIDO") {
+        claseFilaEstado = estaMarcado ? "" : " fila-art-excluido";
+        celdaEstadoHtml =
+          '<td class="desglose-col-estado"><span class="badge-art-estado badge-art-excluido">Excluido</span></td>';
+      } else {
+        claseFilaEstado = estaMarcado ? "" : " fila-art-excluido";
+        celdaEstadoHtml =
+          '<td class="desglose-col-estado"><span class="badge-art-estado badge-art-activo">Activo</span></td>';
+      }
+    }
 
-        filasHtml += `
-            <tr class="fila-catalogo-modal">
+    filasHtml += `
+            <tr class="fila-catalogo-modal${claseFilaEstado}">
+                ${celdaCheckHtml}
                 <td class="catalogo-celda-codigo">${escapeHtml(art.codigo)}</td>
                 <td class="catalogo-celda-nombre">${escapeHtml(art.nombre)}</td>
                 ${celdasAlmHtml}
                 <td class="desglose-col-num desglose-col-total${claseCeroTot}">${escapeHtml(txtTotalArt)}</td>
+                <td class="desglose-col-num${claseCeroCostoArt}">${escapeHtml(txtCostoArt)}</td>
+                ${celdaEstadoHtml}
             </tr>
         `;
-    });
+  });
 
-    const unidadFooter = unidadesSet.size === 1
-        ? Array.from(unidadesSet)[0]
-        : (datosDesglose.unidad_medida && datosDesglose.unidad_medida !== 'MIX' ? datosDesglose.unidad_medida : '');
+  const unidadFooter =
+    unidadesSet.size === 1
+      ? Array.from(unidadesSet)[0]
+      : unidadesSet.size === 0 && unidadesTodos.size === 1
+        ? Array.from(unidadesTodos)[0]
+        : datosDesglose.unidad_medida && datosDesglose.unidad_medida !== "MIX"
+          ? datosDesglose.unidad_medida
+          : "";
 
-    const thAlmacenesHtml = almacenesLista
-        .map((codAlm) => {
-            const nombreAlm = obtenerNombreAlmacenDesglose(codAlm, mapaNombres);
-            if (!nombreAlm) {
-                return `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`;
-            }
-            return `<th class="desglose-col-num desglose-th-almacen" title="Stock ${escapeHtml(nombreAlm)} (${escapeHtml(codAlm)})">`
-                + `<span class="desglose-th-alm-nombre">${escapeHtml(nombreAlm)}</span>`
-                + `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>`
-                + `</th>`;
-        })
-        .join('');
+  const unidadGlobal =
+    unidadesGlobalMarcadas.size === 1
+      ? Array.from(unidadesGlobalMarcadas)[0]
+      : unidadesGlobalMarcadas.size === 0 && unidadesGlobalTodas.size === 1
+        ? Array.from(unidadesGlobalTodas)[0]
+        : datosDesglose.unidad_medida && datosDesglose.unidad_medida !== "MIX"
+          ? datosDesglose.unidad_medida
+          : "";
 
-    const tdTotalesAlmHtml = almacenesLista
-        .map((codAlm) => `<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totalesPorAlm[codAlm], '', unidadFooter))}</td>`)
-        .join('');
+  const thAlmacenesHtml = almacenesLista
+    .map((codAlm) => {
+      const nombreAlm = obtenerNombreAlmacenDesglose(codAlm, mapaNombres);
+      const thStock = !nombreAlm
+        ? `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`
+        : `<th class="desglose-col-num desglose-th-almacen" title="Stock ${escapeHtml(nombreAlm)} (${escapeHtml(codAlm)})">` +
+          `<span class="desglose-th-alm-nombre">${escapeHtml(nombreAlm)}</span>` +
+          `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
+          `</th>`;
+      const thCosto =
+        `<th class="desglose-col-num desglose-th-almacen" title="Prom. Costo ${escapeHtml(nombreAlm || codAlm)} (${escapeHtml(codAlm)})">` +
+        `<span class="desglose-th-alm-nombre">Prom. Costo</span>` +
+        `<span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span>` +
+        `</th>`;
+      return thStock + thCosto;
+    })
+    .join("");
 
-    const etiquetaTotalVisibles = filtrados.length === 1
-        ? '1 artículo'
-        : `${filtrados.length} artículos`;
+  const tdTotalesAlmHtml = almacenesLista
+    .map((codAlm) => {
+      const promCostoAlm =
+        costoCntPorAlm[codAlm] > 0
+          ? costoSumaPorAlm[codAlm] / costoCntPorAlm[codAlm]
+          : null;
+      return (
+        `<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totalesPorAlm[codAlm], "", unidadFooter))}</td>` +
+        `<td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promCostoAlm))}</td>`
+      );
+    })
+    .join("");
 
-    contenedorLista.innerHTML = `
+  let etiquetaTotalVisibles;
+  if (controlActivo && !soloActivos) {
+    etiquetaTotalVisibles =
+      contadosVisibles === 1 ? "1 contado" : `${contadosVisibles} contados`;
+  } else {
+    etiquetaTotalVisibles =
+      filtrados.length === 1 ? "1 artículo" : `${filtrados.length} artículos`;
+  }
+
+  const todosVisiblesMarcados =
+    permitirGestion &&
+    filtrados.length > 0 &&
+    contadosVisibles === filtrados.length;
+  const thCheckHtml = permitirGestion
+    ? `<th class="desglose-col-check" title="Seleccionar o desmarcar todos los visibles"><input type="checkbox" class="chk-art-contar js-chk-art-todos" ${todosVisiblesMarcados ? "checked" : ""} aria-label="Seleccionar todos los artículos visibles"></th>`
+    : "";
+  const thEstadoHtml = mostrarColumnaEstado
+    ? '<th class="desglose-col-estado">Estado</th>'
+    : "";
+  const colspanInicioFooter = permitirGestion ? 3 : 2;
+  const tdExtraFooter = mostrarColumnaEstado ? "<td></td>" : "";
+
+  let barraSeleccionHtml = "";
+  if (permitirGestion && linCodigoTabla !== "") {
+    const cantP = pendientesEnTabla.length;
+    const badgePend =
+      cantP > 0
+        ? `<span class="badge-art-estado badge-art-pendiente">${cantP} ${cantP === 1 ? "pendiente" : "pendientes"}</span>`
+        : "";
+    const stockSelTxt = formatearStockOCero(
+      stockMarcadoGlobal,
+      "",
+      unidadGlobal,
+    );
+    const claseBtnGuardar = hayCambiosPendientesGuardar
+      ? "btn-art-aprobar-todos btn-guardar-resaltado"
+      : "btn-art-aprobar-todos";
+
+    barraSeleccionHtml = `
+            <div class="desglose-seleccion-barra">
+                <div class="desglose-seleccion-info">
+                    <span>Contando <strong>${totalMarcadosGlobal}</strong> de ${articulosTodos.length}</span>
+                    <span>·</span>
+                    <span>Stock seleccionado: <strong>${escapeHtml(stockSelTxt)}</strong></span>
+                    ${badgePend}
+                </div>
+                <div class="desglose-seleccion-acciones">
+                    <button type="button" class="btn-art-estado btn-art-excluir js-sel-todos-desglose">Todos</button>
+                    <button type="button" class="btn-art-estado btn-art-excluir js-sel-ninguno-desglose">Ninguno</button>
+                    <button type="button" class="btn-art-estado ${claseBtnGuardar} js-guardar-seleccion-desglose">
+                        Guardar selección
+                    </button>
+                </div>
+            </div>
+        `;
+  }
+
+  const promCostoVisible =
+    cntCostoVisible > 0 ? sumaCostoVisible / cntCostoVisible : null;
+  const txtCostoFooter = formatearCostoDolar(promCostoVisible);
+
+  contenedorLista.innerHTML = `
+        ${barraSeleccionHtml}
         <table class="catalogo-tabla desglose-tabla">
             <thead>
                 <tr>
+                    ${thCheckHtml}
                     <th class="catalogo-th-codigo">Código</th>
-                    <th>Artículo</th>
+                    <th class="catalogo-th-nombre">Artículo</th>
                     ${thAlmacenesHtml}
                     <th class="desglose-col-num">Stock Total</th>
+                    <th class="desglose-col-num">Prom. Costo</th>
+                    ${thEstadoHtml}
                 </tr>
             </thead>
             <tbody>${filasHtml}</tbody>
             <tfoot>
                 <tr class="desglose-footer-total">
-                    <td colspan="2">TOTAL (${escapeHtml(etiquetaTotalVisibles)})</td>
+                    <td colspan="${colspanInicioFooter}">TOTAL (${escapeHtml(etiquetaTotalVisibles)})</td>
                     ${tdTotalesAlmHtml}
-                    <td class="desglose-col-num">${escapeHtml(formatearStockOCero(sumaTotalVisible, '', unidadFooter))}</td>
+                    <td class="desglose-col-num">${escapeHtml(formatearStockOCero(sumaTotalVisible, "", unidadFooter))}</td>
+                    <td class="desglose-col-num">${escapeHtml(txtCostoFooter)}</td>
+                    ${tdExtraFooter}
                 </tr>
             </tfoot>
         </table>
@@ -381,13 +894,13 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
  * @param {string} [textoInicial] Texto opcional inicial dentro del contenedor de tabla
  * @returns {string}
  */
-function construirHtmlPanelDesglose(prefijoId, textoInicial = '') {
-    const prefijo = escapeHtml(prefijoId);
-    const contenidoInicial = textoInicial
-        ? `<div class="catalogo-cargando">${escapeHtml(textoInicial)}</div>`
-        : '';
+function construirHtmlPanelDesglose(prefijoId, textoInicial = "") {
+  const prefijo = escapeHtml(prefijoId);
+  const contenidoInicial = textoInicial
+    ? `<div class="catalogo-cargando">${escapeHtml(textoInicial)}</div>`
+    : "";
 
-    return `
+  return `
         <div class="catalogo-controles">
             <input type="search" id="${prefijo}-buscador" class="swal2-input catalogo-buscador" placeholder="Buscar artículo por código o nombre..." autocomplete="off">
             <button type="button" id="${prefijo}-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false" title="Mostrar únicamente artículos con stock físico mayor a cero">
@@ -408,128 +921,199 @@ function construirHtmlPanelDesglose(prefijoId, textoInicial = '') {
  * @returns {{ cargar: function(string, string): void, cancelar: function(): void }}
  */
 function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
-    const buscadorEl = document.getElementById(`${prefijoId}-buscador`);
-    const btnSoloStockEl = document.getElementById(`${prefijoId}-solo-stock`);
-    const listaEl = document.getElementById(`${prefijoId}-lista`);
-    const cache = opciones.usarCache ? new Map() : null;
+  const buscadorEl = document.getElementById(`${prefijoId}-buscador`);
+  const btnSoloStockEl = document.getElementById(`${prefijoId}-solo-stock`);
+  const listaEl = document.getElementById(`${prefijoId}-lista`);
+  const cache = opciones.usarCache ? new Map() : null;
 
-    let datosActuales = null;
-    let soloConStock = false;
-    let abortController = null;
+  let datosActuales = null;
+  let soloConStock = false;
+  let abortController = null;
+  let ultimoCodigo = "";
+  let ultimoAlmacen = "";
+  let seleccionMapa = new Map();
 
-    function renderizar() {
-        if (!datosActuales || !listaEl) return;
-        renderizarTablaDesgloseArticulos(listaEl, datosActuales, {
-            filtroTexto: buscadorEl ? buscadorEl.value : '',
-            soloConStock
-        });
+  function inicializarSeleccion(data) {
+    seleccionMapa = new Map();
+    const arts = data && Array.isArray(data.articulos) ? data.articulos : [];
+    const linCod = String(
+      (data && data.lin_codigo) || ultimoCodigo || "",
+    ).trim();
+    const previa =
+      typeof opciones.obtenerSeleccionInicial === "function"
+        ? opciones.obtenerSeleccionInicial(linCod, data)
+        : null;
+    const ctrlAct = Boolean(data && data.control_articulos_activo);
+
+    arts.forEach((art) => {
+      const cod = String(art.codigo || "");
+      if (!cod) return;
+      if (previa instanceof Map && previa.has(cod)) {
+        seleccionMapa.set(cod, Boolean(previa.get(cod)));
+      } else if (ctrlAct) {
+        seleccionMapa.set(
+          cod,
+          String(art.estado_articulo || "").toUpperCase() === "ACTIVO",
+        );
+      } else {
+        seleccionMapa.set(cod, true);
+      }
+    });
+  }
+
+  function renderizar() {
+    if (!datosActuales || !listaEl) return;
+    renderizarTablaDesgloseArticulos(listaEl, datosActuales, {
+      filtroTexto: buscadorEl ? buscadorEl.value : "",
+      soloConStock,
+      linCodigo: datosActuales.lin_codigo || ultimoCodigo,
+      soloActivos: Boolean(opciones.soloActivos),
+      permitirGestionEstado: opciones.permitirGestionEstado,
+      permitirSinControlPersistido: Boolean(
+        opciones.permitirSinControlPersistido,
+      ),
+      seleccionMapa,
+      alCambiarSeleccion: renderizar,
+      alGuardarSeleccion: opciones.alGuardarSeleccion,
+    });
+    if (typeof opciones.alRenderizar === "function") {
+      opciones.alRenderizar(datosActuales);
     }
+  }
 
-    function reiniciarControles() {
-        datosActuales = null;
-        soloConStock = false;
-        if (buscadorEl) {
-            buscadorEl.value = '';
-        }
-        if (btnSoloStockEl) {
-            btnSoloStockEl.classList.remove('activo');
-            btnSoloStockEl.setAttribute('aria-pressed', 'false');
-            btnSoloStockEl.textContent = 'Solo con stock';
-        }
-    }
-
+  function reiniciarControles() {
+    datosActuales = null;
+    soloConStock = false;
+    seleccionMapa = new Map();
     if (buscadorEl) {
-        buscadorEl.addEventListener('input', renderizar);
-        buscadorEl.addEventListener('search', renderizar);
+      buscadorEl.value = "";
     }
-
     if (btnSoloStockEl) {
-        btnSoloStockEl.addEventListener('click', function() {
-            soloConStock = !soloConStock;
-            btnSoloStockEl.classList.toggle('activo', soloConStock);
-            btnSoloStockEl.setAttribute('aria-pressed', soloConStock ? 'true' : 'false');
-            btnSoloStockEl.textContent = soloConStock ? '✓ Solo con stock' : 'Solo con stock';
-            renderizar();
-        });
+      btnSoloStockEl.classList.remove("activo");
+      btnSoloStockEl.setAttribute("aria-pressed", "false");
+      btnSoloStockEl.textContent = "Solo con stock";
+    }
+  }
+
+  if (buscadorEl) {
+    buscadorEl.addEventListener("input", renderizar);
+    buscadorEl.addEventListener("search", renderizar);
+  }
+
+  if (btnSoloStockEl) {
+    btnSoloStockEl.addEventListener("click", function () {
+      soloConStock = !soloConStock;
+      btnSoloStockEl.classList.toggle("activo", soloConStock);
+      btnSoloStockEl.setAttribute(
+        "aria-pressed",
+        soloConStock ? "true" : "false",
+      );
+      btnSoloStockEl.textContent = soloConStock
+        ? "✓ Solo con stock"
+        : "Solo con stock";
+      renderizar();
+    });
+  }
+
+  function cancelar() {
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+  }
+
+  function cargar(linCodigo, almCodigo, forzarRecarga = false) {
+    const codigo = String(linCodigo || "").trim();
+    if (!codigo) return;
+
+    ultimoCodigo = codigo;
+    ultimoAlmacen = String(almCodigo || "");
+
+    cancelar();
+    if (!forzarRecarga) {
+      reiniciarControles();
+    } else {
+      datosActuales = null;
     }
 
-    function cancelar() {
-        if (abortController) {
-            abortController.abort();
-            abortController = null;
-        }
+    if (!forzarRecarga && cache && cache.has(codigo)) {
+      datosActuales = cache.get(codigo);
+      inicializarSeleccion(datosActuales);
+      renderizar();
+      if (buscadorEl) {
+        setTimeout(() => buscadorEl.focus(), 60);
+      }
+      return;
     }
 
-    function cargar(linCodigo, almCodigo) {
-        const codigo = String(linCodigo || '').trim();
-        if (!codigo) return;
+    if (listaEl) {
+      listaEl.innerHTML =
+        '<div class="catalogo-cargando">Cargando artículos de la categoría...</div>';
+    }
 
-        cancelar();
-        reiniciarControles();
+    const controller = new AbortController();
+    abortController = controller;
 
-        if (cache && cache.has(codigo)) {
-            datosActuales = cache.get(codigo);
-            renderizar();
-            if (buscadorEl) {
-                setTimeout(() => buscadorEl.focus(), 60);
-            }
-            return;
+    const params = new URLSearchParams({
+      desglose: "1",
+      alm: String(almCodigo || ""),
+      codigo,
+    });
+
+    fetch(`consultar_articulo.php?${params.toString()}`, {
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !data || !data.exito) {
+          throw new Error(
+            (data && data.error) ||
+              "No se pudo cargar el desglose de artículos.",
+          );
         }
-
+        return data;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (abortController === controller) {
+          abortController = null;
+        }
+        if (cache) {
+          cache.set(codigo, data);
+        }
+        datosActuales = data;
+        inicializarSeleccion(data);
+        renderizar();
+        if (buscadorEl) {
+          setTimeout(() => buscadorEl.focus(), 60);
+        }
+      })
+      .catch((err) => {
+        if (err && err.name === "AbortError") return;
+        if (abortController === controller) {
+          abortController = null;
+        }
         if (listaEl) {
-            listaEl.innerHTML = '<div class="catalogo-cargando">Cargando artículos de la categoría...</div>';
+          listaEl.innerHTML = `<div class="catalogo-error">Error: ${escapeHtml((err && err.message) || "No se pudo cargar el desglose.")}</div>`;
         }
+      });
+  }
 
-        const controller = new AbortController();
-        abortController = controller;
-
-        const params = new URLSearchParams({
-            desglose: '1',
-            alm: String(almCodigo || ''),
-            codigo
-        });
-
-        fetch(`consultar_articulo.php?${params.toString()}`, {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            signal: controller.signal
-        })
-        .then(async (res) => {
-            const data = await res.json();
-            if (!res.ok || !data || !data.exito) {
-                throw new Error((data && data.error) || 'No se pudo cargar el desglose de artículos.');
-            }
-            return data;
-        })
-        .then((data) => {
-            if (controller.signal.aborted) return;
-            if (abortController === controller) {
-                abortController = null;
-            }
-            if (cache) {
-                cache.set(codigo, data);
-            }
-            datosActuales = data;
-            renderizar();
-            if (buscadorEl) {
-                setTimeout(() => buscadorEl.focus(), 60);
-            }
-        })
-        .catch((err) => {
-            if (err && err.name === 'AbortError') return;
-            if (abortController === controller) {
-                abortController = null;
-            }
-            if (listaEl) {
-                listaEl.innerHTML = `<div class="catalogo-error">Error: ${escapeHtml((err && err.message) || 'No se pudo cargar el desglose.')}</div>`;
-            }
-        });
+  function recargar() {
+    if (!ultimoCodigo) return;
+    if (cache) {
+      cache.delete(ultimoCodigo);
     }
+    cargar(ultimoCodigo, ultimoAlmacen, true);
+  }
 
-    return {
-        cargar,
-        cancelar
-    };
+  return {
+    cargar,
+    recargar,
+    cancelar,
+  };
 }

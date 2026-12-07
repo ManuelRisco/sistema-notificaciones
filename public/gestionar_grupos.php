@@ -69,7 +69,7 @@ try {
 
     if ($accion === 'crear_grupo') {
         $nombre = trim((string) ($_POST['nombre'] ?? ''));
-        $stockMinimo = trim((string) ($_POST['stock_minimo'] ?? '0'));
+        $stockMinimo = str_replace(',', '', trim((string) ($_POST['stock_minimo'] ?? '0')));
         if (str_starts_with($stockMinimo, '.')) {
             $stockMinimo = '0' . $stockMinimo;
         }
@@ -85,6 +85,13 @@ try {
             $categoriasSel
         );
 
+        if ($repositorio->tieneTablaCategoriaArticulo() && !empty($_POST['selecciones_articulos'])) {
+            $selDec = json_decode((string) $_POST['selecciones_articulos'], true);
+            if (is_array($selDec) && !empty($selDec)) {
+                $repositorio->guardarSeleccionArticulosCategoria($empCodigo, $almActivo, $selDec);
+            }
+        }
+
         echo json_encode([
             'exito' => true,
             'grupo' => $creado,
@@ -96,7 +103,7 @@ try {
     if ($accion === 'editar_grupo') {
         $idGrupo = (int) ($_POST['id_grupo'] ?? 0);
         $nombre = trim((string) ($_POST['nombre'] ?? ''));
-        $stockMinimo = trim((string) ($_POST['stock_minimo'] ?? '0'));
+        $stockMinimo = str_replace(',', '', trim((string) ($_POST['stock_minimo'] ?? '0')));
         if (str_starts_with($stockMinimo, '.')) {
             $stockMinimo = '0' . $stockMinimo;
         }
@@ -112,6 +119,13 @@ try {
             $disponible,
             $categoriasSel
         );
+
+        if ($repositorio->tieneTablaCategoriaArticulo() && !empty($_POST['selecciones_articulos'])) {
+            $selDec = json_decode((string) $_POST['selecciones_articulos'], true);
+            if (is_array($selDec) && !empty($selDec)) {
+                $repositorio->guardarSeleccionArticulosCategoria($empCodigo, $almActivo, $selDec);
+            }
+        }
 
         echo json_encode([
             'exito' => true,

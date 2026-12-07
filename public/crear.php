@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // 2. Recibir los datos editables.
         $artCodigo = trim($_POST['art_codigo'] ?? '');
-        $stockMinimo = trim($_POST['stock_minimo'] ?? '');
+        $stockMinimo = str_replace(',', '', trim($_POST['stock_minimo'] ?? ''));
         if (str_starts_with($stockMinimo, '.')) {
             $stockMinimo = '0' . $stockMinimo;
         }
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idGrupo = ($idGrupoRaw !== '' && ctype_digit($idGrupoRaw) && (int) $idGrupoRaw > 0) ? (int) $idGrupoRaw : null;
 
         if ($esPorCategoria && $idGrupo !== null && $stockMinimo === '') {
-            $stockMinimo = '0.00000';
+            $stockMinimo = '0';
         }
 
         // 3. Validar campos.
@@ -77,9 +77,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        if (!preg_match('/^\d{1,9}(?:\.\d{1,5})?$/D', $stockMinimo)) {
+        if (!preg_match('/^\d{1,9}$/D', $stockMinimo)) {
             throw new RuntimeException(
-                'El stock mínimo debe ser positivo o cero, con máximo 5 decimales.'
+                'El stock mínimo debe ser un número entero positivo o cero.'
             );
         }
 
@@ -139,6 +139,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($esPorCategoria && $idGrupo !== null) {
             $repositorio->asignarCategoriaAGrupo($empCodigo, $artCodigo, $almCodigo, $idGrupo);
+        }
+
+        if (
+            $esPorCategoria
+            && $repositorio->tieneTablaCategoriaArticulo()
+            && (string) ($_POST['articulos_seleccion_enviada'] ?? '0') === '1'
+        ) {
+            $selDec = json_decode((string) ($_POST['articulos_seleccion_json'] ?? '[]'), true);
+            if (is_array($selDec) && !empty($selDec)) {
+                $itemsSel = [];
+                foreach ($selDec as $itSel) {
+                    if (!is_array($itSel)) {
+                        continue;
+                    }
+                    $codArtSel = trim((string) ($itSel['art_codigo'] ?? ''));
+                    $estArtSel = strtoupper(trim((string) ($itSel['estado'] ?? '')));
+                    if ($codArtSel !== '' && in_array($estArtSel, ['ACTIVO', 'EXCLUIDO'], true)) {
+                        $itemsSel[] = [
+                            'lin_codigo' => $artCodigo,
+                            'art_codigo' => $codArtSel,
+                            'estado' => $estArtSel,
+                        ];
+                    }
+                }
+                if (!empty($itemsSel)) {
+                    $repositorio->guardarSeleccionArticulosCategoria($empCodigo, $almCodigo, $itemsSel);
+                }
+            }
         }
 
         $guardado = true;
@@ -226,7 +254,7 @@ require __DIR__ . '/includes/layout_head.php';
 
         <?php
         $unidadMedida = '';
-        $placeholderStockMinimo = '20.00000';
+        $placeholderStockMinimo = '20';
         $textoBotonGuardar = 'Guardar registro';
         $ocultarClasificacion = $esPorCategoria;
         $mostrarSelectorGrupo = $esPorCategoria;

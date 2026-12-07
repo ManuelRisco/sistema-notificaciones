@@ -112,6 +112,9 @@ class StockAlertService
 
                 'stock_actual' => $stockActual,
                 'stock_minimo' => $stockMinimo,
+                'costo_dolar' => isset($articulo['costo_dolar']) && $articulo['costo_dolar'] !== null
+                    ? (float) $articulo['costo_dolar']
+                    : null,
 
                 'band_stock_anterior' => $bandStockAnterior,
                 'band_stock_nueva' => $nuevaBandStock,
