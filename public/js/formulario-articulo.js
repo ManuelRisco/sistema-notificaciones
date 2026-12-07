@@ -474,15 +474,14 @@ function mostrarModalCatalogo(
           por_pagina: String(porPaginaActual),
         });
 
-        fetch(`consultar_articulo.php?${params.toString()}`, {
-          signal: abortController.signal,
-        })
-          .then((r) => r.json())
+        fetchJson(
+          `consultar_articulo.php?${params.toString()}`,
+          { signal: abortController.signal },
+          "No se pudo cargar el catálogo.",
+        )
           .then((res) => {
-            if (!res || !res.exito || !Array.isArray(res.articulos)) {
-              throw new Error(
-                (res && res.error) || "No se pudo cargar el catálogo.",
-              );
+            if (!Array.isArray(res.articulos)) {
+              throw new Error("No se pudo cargar el catálogo.");
             }
 
             busquedaConsultada = termino;
@@ -858,16 +857,11 @@ function iniciarFormularioArticulo(config) {
         codigo: cod,
       });
 
-      fetch(`consultar_articulo.php?${params.toString()}`, {
-        headers: {
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
+      fetchJson(`consultar_articulo.php?${params.toString()}`, {
         signal: abortCtrl.signal,
       })
-        .then((r) => r.json())
         .then((data) => {
-          if (!data || !data.exito || !data.tabla_articulos_disponible) {
+          if (!data.tabla_articulos_disponible) {
             limpiar();
             return;
           }
@@ -1068,17 +1062,10 @@ function iniciarFormularioArticulo(config) {
       const detalleArticulo = `<br><span class="swal-articulo-subtitulo">${escapeHtml(nombreOriginal)}</span>`;
       const textoObjetivoEdit = esPorCategoria ? "la categoría" : "el artículo";
 
-      Swal.fire({
+      swalConfirmar({
         title: "¿Guardar cambios?",
         html: `¿Estás seguro de que deseas actualizar la configuración para ${textoObjetivoEdit} <strong>${escapeHtml(artCodigo)}</strong>?${detalleArticulo}`,
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, guardar cambios",
-        cancelButtonText: "Cancelar",
-        reverseButtons: true,
-        focusCancel: true,
       }).then((result) => {
         if (result.isConfirmed) {
           confirmado = true;
@@ -1099,14 +1086,12 @@ function iniciarFormularioArticulo(config) {
         typeof data !== "object" ||
         typeof data.encontrado !== "boolean"
       ) {
-        Swal.fire({
-          icon: "error",
-          title: esPorCategoria
+        swalError(
+          esPorCategoria
             ? "No se pudo consultar la categoría"
             : "No se pudo consultar el artículo",
-          text: "No se recibió una respuesta válida del servidor. Intenta nuevamente.",
-          confirmButtonText: "Entendido",
-        });
+          "No se recibió una respuesta válida del servidor. Intenta nuevamente.",
+        );
         return;
       }
 
@@ -1119,15 +1104,11 @@ function iniciarFormularioArticulo(config) {
 
       // 1. Ya registrado y activo en cfg_alerta_stock_articulo / cfg_alerta_stock_categoria
       if (estaRegistrado && disponible === 1) {
-        Swal.fire({
-          icon: "warning",
-          title: esPorCategoria
-            ? "Categoría ya registrada"
-            : "Artículo ya registrado",
-          html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br><span class="swal-articulo-alerta">Ya cuenta con una configuración activa registrada.</span>`,
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-          confirmButtonText: "Entendido",
-        });
+        swalEntendido(
+          "warning",
+          esPorCategoria ? "Categoría ya registrada" : "Artículo ya registrado",
+          `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br><span class="swal-articulo-alerta">Ya cuenta con una configuración activa registrada.</span>`,
+        );
         return;
       }
 
@@ -1143,19 +1124,12 @@ function iniciarFormularioArticulo(config) {
             ? "actualizarla manteniéndola como <strong>inactiva</strong>"
             : "actualizarlo manteniéndolo como <strong>inactivo</strong>";
 
-        Swal.fire({
+        swalConfirmar({
           title: seraActivo
             ? "¿Reactivar configuración?"
             : "¿Actualizar configuración?",
           html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong>${artNombre ? `<br><small class="swal-articulo-subtitulo">${escapeHtml(artNombre)}</small>` : ""}<br><br>Ya se encuentra ${esPorCategoria ? "registrada pero está <strong>inactiva</strong>" : "registrado pero está <strong>inactivo</strong>"}.<br>¿Deseas ${accionTexto} con el nuevo stock mínimo?`,
-          icon: "question",
-          showCancelButton: true,
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-          cancelButtonColor: "#64748b",
           confirmButtonText: seraActivo ? "Sí, reactivar" : "Sí, guardar",
-          cancelButtonText: "Cancelar",
-          reverseButtons: true,
-          focusCancel: true,
         }).then((result) => {
           if (result.isConfirmed) {
             ejecutarEnvio();
@@ -1166,15 +1140,11 @@ function iniciarFormularioArticulo(config) {
 
       // 3. No encontrado en el catálogo maestro
       if (noEncontrado) {
-        Swal.fire({
-          icon: "error",
-          title: esPorCategoria
-            ? "Categoría no encontrada"
-            : "Artículo no encontrado",
-          html: `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo.<br><br>No se puede registrar una configuración de stock mínimo para ${esPorCategoria ? "una categoría inexistente" : "un artículo inexistente"}.<br>Utiliza el botón <strong>"Buscar en catálogo"</strong> para seleccionar ${esPorCategoria ? "una categoría válida" : "un artículo válido"}.`,
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-          confirmButtonText: "Entendido",
-        });
+        swalEntendido(
+          "error",
+          esPorCategoria ? "Categoría no encontrada" : "Artículo no encontrado",
+          `${esPorCategoria ? "La categoría" : "El artículo"} <strong>${escapeHtml(artCodigo)}</strong> no existe en el catálogo.<br><br>No se puede registrar una configuración de stock mínimo para ${esPorCategoria ? "una categoría inexistente" : "un artículo inexistente"}.<br>Utiliza el botón <strong>"Buscar en catálogo"</strong> para seleccionar ${esPorCategoria ? "una categoría válida" : "un artículo válido"}.`,
+        );
         return;
       }
 
@@ -1183,17 +1153,10 @@ function iniciarFormularioArticulo(config) {
         ? `<span class="swal-articulo-destacado">${escapeHtml(artNombre)}</span>`
         : "";
 
-      Swal.fire({
+      swalConfirmar({
         title: "¿Guardar nuevo registro?",
         html: `¿Estás seguro de que deseas registrar esta configuración para ${esPorCategoria ? "la categoría" : "el artículo"} <strong>${detalleArticulo}<br>${escapeHtml(artCodigo)}</strong>?`,
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, guardar",
-        cancelButtonText: "Cancelar",
-        reverseButtons: true,
-        focusCancel: true,
       }).then((result) => {
         if (result.isConfirmed) {
           ejecutarEnvio();

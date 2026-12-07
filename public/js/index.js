@@ -194,22 +194,12 @@ function iniciarIndex(config = {}) {
     if (resCountEl) resCountEl.textContent = String(total);
   }
 
-  async function enviarPeticionEstadoArticulos(formData) {
-    const res = await fetch("gestionar_articulos_categoria.php", {
-      method: "POST",
-      body: formData,
-      headers: {
-        Accept: "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-      },
-    });
-    const data = await res.json();
-    if (!res.ok || !data || !data.exito) {
-      throw new Error(
-        (data && data.error) || "No se pudo actualizar el estado del artículo.",
-      );
-    }
-    return data;
+  function enviarPeticionEstadoArticulos(formData) {
+    return fetchJson(
+      "gestionar_articulos_categoria.php",
+      { method: "POST", body: formData },
+      "No se pudo actualizar el estado del artículo.",
+    );
   }
 
   function confirmarYGuardarSeleccionArticulos(opts) {
@@ -229,29 +219,18 @@ function iniciarIndex(config = {}) {
     const titulo = opts.titulo || "¿Guardar selección de artículos?";
     const texto = `Se contarán ${cantActivos} ${cantActivos === 1 ? "artículo" : "artículos"} (ACTIVO) y quedarán excluidos ${cantExcluidos} ${cantExcluidos === 1 ? "artículo" : "artículos"} (EXCLUIDO) del cálculo de stock mínimo.`;
 
-    Swal.fire({
+    swalConfirmar({
       title: titulo,
       text: texto,
-      icon: "question",
-      showCancelButton: true,
       confirmButtonColor: "#16a34a",
-      cancelButtonColor: "#64748b",
       confirmButtonText: "Sí, guardar selección",
-      cancelButtonText: "Cancelar",
-      reverseButtons: true,
-      focusCancel: true,
     }).then(async (res) => {
       if (!res.isConfirmed) {
         if (alReabrir) alReabrir(null);
         return;
       }
 
-      Swal.fire({
-        title: "Guardando selección...",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => Swal.showLoading(),
-      });
+      swalCargando("Guardando selección...");
 
       try {
         const fd = new FormData();
@@ -268,21 +247,17 @@ function iniciarIndex(config = {}) {
         if (alReabrir) {
           alReabrir(data);
         } else {
-          Swal.fire({
-            icon: "success",
-            title: "Selección guardada",
-            text: data.mensaje || "La selección de artículos fue guardada.",
-            timer: 2000,
-            showConfirmButton: false,
-          });
+          swalExitoAuto(
+            "Selección guardada",
+            data.mensaje || "La selección de artículos fue guardada.",
+            2000,
+          );
         }
       } catch (err) {
-        Swal.fire({
-          icon: "error",
-          title: "Error al guardar selección",
-          text: (err && err.message) || "No se pudo guardar la selección.",
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-        }).then(() => {
+        swalError(
+          "Error al guardar selección",
+          (err && err.message) || "No se pudo guardar la selección.",
+        ).then(() => {
           if (alReabrir) alReabrir(null);
         });
       }
@@ -311,13 +286,7 @@ function iniciarIndex(config = {}) {
     });
     limpiarParametrosEstadoUrl();
   } else if (config.error) {
-    Swal.fire({
-      icon: "error",
-      title: "Atención",
-      html: config.error,
-      confirmButtonColor: COLOR_BTN_PRIMARIO,
-      confirmButtonText: "Entendido",
-    });
+    swalEntendido("error", "Atención", config.error);
   }
 
   // 2. Control animado para "Revisar Stock" (con modal de progreso según tiempo de respuesta)
@@ -326,90 +295,46 @@ function iniciarIndex(config = {}) {
     formEjecutar.addEventListener("submit", function (e) {
       e.preventDefault();
 
-      Swal.fire({
+      swalConfirmar({
         title: "¿Estás seguro de revisar el inventario?",
         text: "Se analizará el inventario actual y se enviarán correos si existen alertas de stock que no se enviaron por correo.",
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, ejecutar ahora",
         cancelButtonText: "No",
-        reverseButtons: true,
-        focusCancel: true,
       }).then((result) => {
-        if (result.isConfirmed) {
-          Swal.fire({
-            title: "Ejecutando alertas...",
-            html: "Por favor espera un momento...",
-            allowOutsideClick: false,
-            allowEscapeKey: false,
-            didOpen: () => {
-              Swal.showLoading();
-            },
-          });
+        if (!result.isConfirmed) return;
 
-          const formData = new FormData(formEjecutar);
-          formData.append("formato", "json");
+        swalCargando("Ejecutando alertas...", "Por favor espera un momento...");
 
-          fetch("ejecutar_manual.php", {
-            method: "POST",
-            headers: {
-              Accept: "application/json",
-              "X-Requested-With": "XMLHttpRequest",
-            },
-            body: formData,
-          })
-            .then((response) => {
-              return response
-                .json()
-                .then((data) => ({
-                  status: response.status,
-                  data: data,
-                }))
-                .catch(() => ({
-                  status: response.status,
-                  data: {
-                    exito: false,
-                    error: "Respuesta inválida del servidor.",
-                  },
-                }));
-            })
-            .then(({ status, data }) => {
-              if (status === 200 && data.exito) {
-                if (data.en_curso) {
-                  Swal.fire({
-                    icon: "info",
-                    title: "Proceso en curso",
-                    text:
-                      data.mensaje ||
-                      "Ya hay una revisión de alertas en ejecución en este momento. Por favor espera a que finalice.",
-                    confirmButtonColor: COLOR_BTN_PRIMARIO,
-                    confirmButtonText: "Entendido",
-                  });
-                } else {
-                  mostrarResultadoRevisionStock(data);
-                }
-              } else {
-                Swal.fire({
-                  icon: "error",
-                  title: "Error en la ejecución",
-                  text:
-                    data.error ||
-                    "Ocurrió un error inesperado al procesar las alertas.",
-                  confirmButtonColor: COLOR_BTN_PRIMARIO,
-                });
-              }
-            })
-            .catch((err) => {
+        const formData = new FormData(formEjecutar);
+        formData.append("formato", "json");
+
+        fetchJson(
+          "ejecutar_manual.php",
+          { method: "POST", body: formData },
+          "Ocurrió un error inesperado al procesar las alertas.",
+        )
+          .then((data) => {
+            if (data.en_curso) {
               Swal.fire({
-                icon: "error",
-                title: "Error de conexión",
-                text: "No se pudo comunicar con el servidor: " + err.message,
+                icon: "info",
+                title: "Proceso en curso",
+                text:
+                  data.mensaje ||
+                  "Ya hay una revisión de alertas en ejecución en este momento. Por favor espera a que finalice.",
                 confirmButtonColor: COLOR_BTN_PRIMARIO,
+                confirmButtonText: "Entendido",
               });
-            });
-        }
+            } else {
+              mostrarResultadoRevisionStock(data);
+            }
+          })
+          .catch((err) => {
+            swalError(
+              "Error en la ejecución",
+              (err && err.message) ||
+                "Ocurrió un error inesperado al procesar las alertas.",
+            );
+          });
       });
     });
   }
@@ -473,87 +398,42 @@ function iniciarIndex(config = {}) {
       ? `¿Deseas volver a habilitar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong> para el monitoreo de stock?${detalleArticulo}`
       : `¿Estás seguro de desactivar ${objetoTexto} <strong>${escapeHtml(etiquetaObjetivo)}</strong>?${detalleArticulo}`;
     const icono = esReactivar ? "question" : "warning";
-    const colorConfirmar = COLOR_BTN_PRIMARIO;
     const textoConfirmar = esReactivar ? "Sí, reactivar" : "Sí, desactivar";
 
-    Swal.fire({
+    swalConfirmar({
       title: titulo,
       html: mensaje,
       icon: icono,
-      showCancelButton: true,
-      confirmButtonColor: colorConfirmar,
-      cancelButtonColor: "#64748b",
       confirmButtonText: textoConfirmar,
       cancelButtonText: "No",
-      reverseButtons: true,
-      focusCancel: true,
     }).then((result) => {
-      if (result.isConfirmed) {
-        Swal.fire({
-          title: esReactivar ? "Reactivando..." : "Desactivando...",
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            Swal.showLoading();
-          },
-        });
+      if (!result.isConfirmed) return;
 
-        const formData = new FormData(form);
-        formData.append("formato", "json");
+      swalCargando(esReactivar ? "Reactivando..." : "Desactivando...");
 
-        fetch("cambiar_estado.php", {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-          body: formData,
-        })
-          .then((response) => {
-            return response
-              .json()
-              .then((data) => ({
-                status: response.status,
-                data: data,
-              }))
-              .catch(() => ({
-                status: response.status,
-                data: {
-                  exito: false,
-                  error: "Respuesta inválida del servidor.",
-                },
-              }));
-          })
-          .then(({ status, data }) => {
-            if (status === 200 && data.exito) {
-              Swal.fire({
-                icon: "success",
-                title: esReactivar ? "¡Reactivado!" : "¡Desactivado!",
-                text: data.mensaje,
-                timer: 3000,
-                timerProgressBar: true,
-                showConfirmButton: false,
-              }).then(() => {
-                window.location.reload();
-              });
-            } else {
-              Swal.fire({
-                icon: "error",
-                title: "Error",
-                text: data.error || "No se pudo completar la operación.",
-                confirmButtonColor: COLOR_BTN_PRIMARIO,
-              });
-            }
-          })
-          .catch((err) => {
-            Swal.fire({
-              icon: "error",
-              title: "Error de conexión",
-              text: err.message,
-              confirmButtonColor: COLOR_BTN_PRIMARIO,
-            });
+      const formData = new FormData(form);
+      formData.append("formato", "json");
+
+      fetchJson(
+        "cambiar_estado.php",
+        { method: "POST", body: formData },
+        "No se pudo completar la operación.",
+      )
+        .then((data) => {
+          swalExitoAuto(
+            esReactivar ? "¡Reactivado!" : "¡Desactivado!",
+            data.mensaje,
+            3000,
+          ).then(() => {
+            window.location.reload();
           });
-      }
+        })
+        .catch((err) => {
+          swalError(
+            "Error",
+            (err && err.message) || "No se pudo completar la operación.",
+          );
+        });
     });
   });
 
@@ -654,21 +534,12 @@ function iniciarIndex(config = {}) {
       tablaContenedor.classList.add("tabla-cargando");
     }
 
-    fetch(urlFetch.toString(), {
-      headers: {
-        Accept: "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-      },
-      signal: abortController.signal,
-    })
-      .then((res) => res.json())
+    fetchJson(
+      urlFetch.toString(),
+      { signal: abortController.signal },
+      "No se pudo actualizar la tabla.",
+    )
       .then((data) => {
-        if (!data || !data.exito) {
-          throw new Error(
-            (data && data.error) || "No se pudo actualizar la tabla.",
-          );
-        }
-
         busquedaActual = q;
         paginaActual = Number(data.pagina) || 1;
         porPaginaActual = Number(data.por_pagina) || porPagina;
@@ -724,12 +595,10 @@ function iniciarIndex(config = {}) {
         if (err && err.name === "AbortError") {
           return;
         }
-        Swal.fire({
-          icon: "error",
-          title: "Error al consultar",
-          text: (err && err.message) || "No se pudo actualizar el listado.",
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-        });
+        swalError(
+          "Error al consultar",
+          (err && err.message) || "No se pudo actualizar el listado.",
+        );
       })
       .finally(() => {
         if (tablaContenedor) {
@@ -856,15 +725,10 @@ function iniciarIndex(config = {}) {
       urlActual,
       valorBusqueda,
     ) {
-      Swal.fire({
-        title: "Generando Excel...",
-        html: 'Revisando el stock del almacén y preparando el archivo.<br><small style="color: #64748b;">Por favor espera un momento...</small>',
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => {
-          Swal.showLoading();
-        },
-      });
+      mostrarGuardando(
+        "Generando Excel...",
+        "Revisando el stock del almacén y preparando el archivo.",
+      );
 
       const formData = new FormData();
       formData.append("csrf_token", csrfToken);
@@ -938,15 +802,11 @@ function iniciarIndex(config = {}) {
           });
         })
         .catch((err) => {
-          Swal.fire({
-            icon: "error",
-            title: "Error al exportar",
-            text:
-              (err && err.message) ||
+          swalError(
+            "Error al exportar",
+            (err && err.message) ||
               "Ocurrió un error inesperado al exportar el reporte.",
-            confirmButtonColor: COLOR_BTN_PRIMARIO,
-            confirmButtonText: "Entendido",
-          }).then(() => {
+          ).then(() => {
             if (err && err.redirigir) {
               window.location.href = err.redirigir;
             }
@@ -976,44 +836,33 @@ function iniciarIndex(config = {}) {
         });
 
       if (tablaEstaVacia && !hayFiltrosDetectados) {
-        Swal.fire({
-          icon: "warning",
-          title: "Tabla vacía",
-          text: "No hay registros en la tabla para exportar a Excel.",
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-          confirmButtonText: "Entendido",
-        });
+        swalEntendido(
+          "warning",
+          "Tabla vacía",
+          "No hay registros en la tabla para exportar a Excel.",
+        );
         return;
       }
 
       if (hayFiltrosDetectados) {
-        Swal.fire({
+        swalConfirmar({
           title: "¿Cómo deseas exportar a Excel?",
           text: "Se detectaron filtros activos. Antes de generar el Excel se revisará el stock del almacén. ¿Deseas exportar solo con los filtros aplicados o exportar todos los registros?",
-          icon: "question",
           showDenyButton: true,
-          showCancelButton: true,
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
           denyButtonColor: "#334155",
-          cancelButtonColor: "#64748b",
           confirmButtonText: "Con filtros aplicados",
           denyButtonText: "Exportar todo",
-          cancelButtonText: "Cancelar",
-          reverseButtons: true,
-          focusCancel: true,
           customClass: {
             confirmButton: "btn-swal-excel",
           },
         }).then((result) => {
           if (result.isConfirmed) {
             if (tablaEstaVacia) {
-              Swal.fire({
-                icon: "warning",
-                title: "Tabla vacía",
-                text: "No hay registros que coincidan con los filtros aplicados para exportar.",
-                confirmButtonColor: COLOR_BTN_PRIMARIO,
-                confirmButtonText: "Entendido",
-              });
+              swalEntendido(
+                "warning",
+                "Tabla vacía",
+                "No hay registros que coincidan con los filtros aplicados para exportar.",
+              );
               return;
             }
             ejecutarExportacionExcel(
@@ -1036,17 +885,10 @@ function iniciarIndex(config = {}) {
         return;
       }
 
-      Swal.fire({
+      swalConfirmar({
         title: "¿Exportar tabla a Excel?",
         text: "Antes de generar el archivo Excel se revisará el stock actual del almacén y se exportarán todos los registros.",
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonColor: COLOR_BTN_PRIMARIO,
-        cancelButtonColor: "#64748b",
         confirmButtonText: "Sí, exportar",
-        cancelButtonText: "Cancelar",
-        reverseButtons: true,
-        focusCancel: true,
         customClass: {
           confirmButton: "btn-swal-excel",
         },
@@ -1124,11 +966,7 @@ function iniciarIndex(config = {}) {
 
     function abrirModalGrupo(idGrupoEditar = null, preseleccionarLin = "") {
       const esEdicion = Boolean(idGrupoEditar);
-      Swal.fire({
-        title: esEdicion ? "Cargando grupo..." : "Cargando categorías...",
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading(),
-      });
+      swalCargando(esEdicion ? "Cargando grupo..." : "Cargando categorías...");
 
       const params = new URLSearchParams({
         accion: "datos_modal_grupo",
@@ -1138,21 +976,12 @@ function iniciarIndex(config = {}) {
         params.set("id_grupo", String(idGrupoEditar));
       }
 
-      fetch(`gestionar_grupos.php?${params.toString()}`, {
-        headers: {
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-      })
-        .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
-        .then(({ ok, data }) => {
-          if (!ok || !data || !data.exito) {
-            throw new Error(
-              (data && data.error) ||
-                "No se pudieron cargar los datos del grupo.",
-            );
-          }
-
+      fetchJson(
+        `gestionar_grupos.php?${params.toString()}`,
+        {},
+        "No se pudieron cargar los datos del grupo.",
+      )
+        .then((data) => {
           const grupo = data.grupo || null;
           const categorias = Array.isArray(data.categorias)
             ? data.categorias
@@ -1709,15 +1538,14 @@ function iniciarIndex(config = {}) {
                   por_pagina: String(catPorPagina),
                 });
 
-                fetch(`consultar_articulo.php?${paramsCat.toString()}`, {
-                  signal: catAbortController.signal,
-                })
-                  .then((r) => r.json())
+                fetchJson(
+                  `consultar_articulo.php?${paramsCat.toString()}`,
+                  { signal: catAbortController.signal },
+                  "No se pudo cargar el catálogo.",
+                )
                   .then((res) => {
-                    if (!res || !res.exito || !Array.isArray(res.articulos)) {
-                      throw new Error(
-                        (res && res.error) || "No se pudo cargar el catálogo.",
-                      );
+                    if (!Array.isArray(res.articulos)) {
+                      throw new Error("No se pudo cargar el catálogo.");
                     }
                     catUltimaBusqueda = termino;
                     catPagina = Number(res.pagina) || 1;
@@ -2034,28 +1862,18 @@ function iniciarIndex(config = {}) {
               ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`
               : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`;
 
-            Swal.fire({
+            swalConfirmar({
               title: tituloConfirm,
               html: htmlConfirm,
-              icon: "question",
-              showCancelButton: true,
-              confirmButtonColor: COLOR_BTN_PRIMARIO,
-              cancelButtonColor: "#64748b",
               confirmButtonText: esEdicion
                 ? "Sí, guardar cambios"
                 : "Sí, crear grupo",
-              cancelButtonText: "Cancelar",
-              reverseButtons: true,
-              focusCancel: true,
             }).then((confirmRes) => {
               if (!confirmRes.isConfirmed) return;
 
-              Swal.fire({
-                title: esEdicion ? "Guardando grupo..." : "Creando grupo...",
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                didOpen: () => Swal.showLoading(),
-              });
+              swalCargando(
+                esEdicion ? "Guardando grupo..." : "Creando grupo...",
+              );
 
               const fd = new FormData();
               fd.append("accion", esEdicion ? "editar_grupo" : "crear_grupo");
@@ -2076,55 +1894,32 @@ function iniciarIndex(config = {}) {
                 );
               }
 
-              fetch("gestionar_grupos.php", {
-                method: "POST",
-                headers: {
-                  Accept: "application/json",
-                  "X-Requested-With": "XMLHttpRequest",
-                },
-                body: fd,
-              })
-                .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
-                .then(({ ok, data }) => {
-                  if (ok && data && data.exito) {
-                    Swal.fire({
-                      icon: "success",
-                      title: esEdicion
-                        ? "¡Grupo actualizado!"
-                        : "¡Grupo creado!",
-                      text: data.mensaje || "Operación completada.",
-                      timer: 2400,
-                      timerProgressBar: true,
-                      showConfirmButton: false,
-                    }).then(() => window.location.reload());
-                  } else {
-                    throw new Error(
-                      (data && data.error) || "No se pudo guardar el grupo.",
-                    );
-                  }
+              fetchJson(
+                "gestionar_grupos.php",
+                { method: "POST", body: fd },
+                "No se pudo guardar el grupo.",
+              )
+                .then((data) => {
+                  swalExitoAuto(
+                    esEdicion ? "¡Grupo actualizado!" : "¡Grupo creado!",
+                    data.mensaje || "Operación completada.",
+                  ).then(() => window.location.reload());
                 })
                 .catch((err) => {
-                  Swal.fire({
-                    icon: "error",
-                    title: "Error",
-                    text:
-                      (err && err.message) ||
+                  swalError(
+                    "Error",
+                    (err && err.message) ||
                       "No se pudo completar la operación.",
-                    confirmButtonColor: COLOR_BTN_PRIMARIO,
-                  });
+                  );
                 });
             });
           });
         })
         .catch((err) => {
-          Swal.fire({
-            icon: "error",
-            title: "Error",
-            text:
-              (err && err.message) ||
-              "No se pudo abrir el formulario de grupo.",
-            confirmButtonColor: COLOR_BTN_PRIMARIO,
-          });
+          swalError(
+            "Error",
+            (err && err.message) || "No se pudo abrir el formulario de grupo.",
+          );
         });
     }
 
@@ -2140,16 +1935,8 @@ function iniciarIndex(config = {}) {
         showCloseButton: true,
         didOpen: () => {
           const url = `consultar_articulo.php?desglose=1&grupo=${encodeURIComponent(idGrupo)}&alm=${encodeURIComponent(almacenParam || almCodigoActivo || "")}`;
-          fetch(url, { headers: { Accept: "application/json" } })
-            .then((r) => r.json())
+          fetchJson(url, {}, "No se pudo cargar el desglose del grupo.")
             .then((data) => {
-              if (!data || !data.exito) {
-                throw new Error(
-                  (data && data.error) ||
-                    "No se pudo cargar el desglose del grupo.",
-                );
-              }
-
               const almacenes = Array.isArray(data.almacenes)
                 ? data.almacenes
                 : [];
@@ -2181,15 +1968,11 @@ function iniciarIndex(config = {}) {
                 html +=
                   '<div class="catalogo-vacio">Este grupo aún no tiene categorías asignadas.</div>';
               } else {
-                const thAlms = almacenes
-                  .map((codAlm) => {
-                    const nomAlm = almNombres[codAlm] || "";
-                    return (
-                      `<th class="col-numerica">${escapeHtml(nomAlm ? `${nomAlm} (${codAlm})` : codAlm)}</th>` +
-                      `<th class="col-numerica" title="Prom. Costo ${escapeHtml(nomAlm || codAlm)} (${escapeHtml(codAlm)})">Prom. Costo (${escapeHtml(codAlm)})</th>`
-                    );
-                  })
-                  .join("");
+                const thAlms = construirThAlmacenesDesglose(
+                  almacenes,
+                  almNombres,
+                  { claseCol: "col-numerica", dobleLinea: false },
+                );
                 const colspanVacioGrp = 4 + almacenes.length * 2;
 
                 categorias.forEach((cat) => {
@@ -2208,14 +1991,7 @@ function iniciarIndex(config = {}) {
                   if (arts.length === 0) {
                     rowsHtml = `<tr><td colspan="${colspanVacioGrp}" class="tabla-vacia">Sin artículos activos seleccionados en esta categoría.</td></tr>`;
                   } else {
-                    const totStockAlm = {};
-                    const totCostoSumaAlm = {};
-                    const totCostoCntAlm = {};
-                    almacenes.forEach((codAlm) => {
-                      totStockAlm[codAlm] = 0;
-                      totCostoSumaAlm[codAlm] = 0;
-                      totCostoCntAlm[codAlm] = 0;
-                    });
+                    const acumCat = crearAcumuladorAlmacenesDesglose(almacenes);
                     let totStockCat = 0;
                     let totCostoSumaCat = 0;
                     let totCostoCntCat = 0;
@@ -2226,44 +2002,11 @@ function iniciarIndex(config = {}) {
 
                     rowsHtml = arts
                       .map((a) => {
-                        const tdsAlm = almacenes
-                          .map((codAlm) => {
-                            const stObj = (a.stock_por_almacen &&
-                              a.stock_por_almacen[codAlm]) || {
-                              valor: 0,
-                              formateado: "",
-                              costo_dolar: null,
-                              costo_dolar_formateado: "",
-                              costo_dolar_suma: 0,
-                              costo_dolar_cnt: 0,
-                            };
-                            const valAlm = Number(stObj.valor) || 0;
-                            totStockAlm[codAlm] += valAlm;
-                            totCostoSumaAlm[codAlm] +=
-                              Number(stObj.costo_dolar_suma) || 0;
-                            totCostoCntAlm[codAlm] +=
-                              Number(stObj.costo_dolar_cnt) || 0;
-                            const txtAlm = formatearStockOCero(
-                              valAlm,
-                              stObj.formateado || "",
-                              a.unidad_medida || "",
-                            );
-                            const clsCero =
-                              Math.abs(valAlm) < 0.000001
-                                ? " desglose-valor-cero"
-                                : "";
-                            const txtCostoAlm = formatearCostoDolar(
-                              stObj.costo_dolar,
-                              stObj.costo_dolar_formateado || "",
-                            );
-                            const clsCeroCostoAlm =
-                              txtCostoAlm === "-" ? " desglose-valor-cero" : "";
-                            return (
-                              `<td class="col-numerica${clsCero}">${escapeHtml(txtAlm)}</td>` +
-                              `<td class="col-numerica${clsCeroCostoAlm}">${escapeHtml(txtCostoAlm)}</td>`
-                            );
-                          })
-                          .join("");
+                        const tdsAlm = construirCeldasAlmacenesDesglose(
+                          a,
+                          almacenes,
+                          { claseCol: "col-numerica", acumulador: acumCat },
+                        );
                         const valTot = Number(a.stock_actual) || 0;
                         totStockCat += valTot;
                         totCostoSumaCat += Number(a.costo_dolar_suma) || 0;
@@ -2296,18 +2039,12 @@ function iniciarIndex(config = {}) {
                       })
                       .join("");
 
-                    const tdsFootAlm = almacenes
-                      .map((codAlm) => {
-                        const promAlm =
-                          totCostoCntAlm[codAlm] > 0
-                            ? totCostoSumaAlm[codAlm] / totCostoCntAlm[codAlm]
-                            : null;
-                        return (
-                          `<td class="col-numerica">${escapeHtml(formatearStockOCero(totStockAlm[codAlm], "", uCat))}</td>` +
-                          `<td class="col-numerica">${escapeHtml(formatearCostoDolar(promAlm))}</td>`
-                        );
-                      })
-                      .join("");
+                    const tdsFootAlm = construirTdsTotalesAlmacenesDesglose(
+                      almacenes,
+                      acumCat,
+                      uCat,
+                      "col-numerica",
+                    );
                     const promCatFoot =
                       totCostoCntCat > 0
                         ? totCostoSumaCat / totCostoCntCat
@@ -2386,22 +2123,11 @@ function iniciarIndex(config = {}) {
         showCloseButton: true,
         didOpen: () => {
           const url = `gestionar_articulos_categoria.php?accion=listar_pendientes&alm=${encodeURIComponent(almCodigoActivo)}`;
-          fetch(url, {
-            headers: {
-              Accept: "application/json",
-              "X-Requested-With": "XMLHttpRequest",
-            },
-          })
-            .then(async (r) => {
-              const data = await r.json();
-              if (!r.ok || !data || !data.exito) {
-                throw new Error(
-                  (data && data.error) ||
-                    "No se pudieron consultar los artículos pendientes.",
-                );
-              }
-              return data;
-            })
+          fetchJson(
+            url,
+            {},
+            "No se pudieron consultar los artículos pendientes.",
+          )
             .then((data) => {
               if (data.conteos) {
                 actualizarIndicadoresPendientes(data.conteos);
@@ -2426,16 +2152,10 @@ function iniciarIndex(config = {}) {
                 seleccionPend.set(`${a.lin_codigo}|${a.art_codigo}`, false);
               });
 
-              const thAlms = almacenes
-                .map((codAlm) => {
-                  const nomAlm = String(almNombres[codAlm] || "").trim();
-                  const thStock = !nomAlm
-                    ? `<th class="desglose-col-num">Stock ${escapeHtml(codAlm)}</th>`
-                    : `<th class="desglose-col-num desglose-th-almacen"><span class="desglose-th-alm-nombre">${escapeHtml(nomAlm)}</span><span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span></th>`;
-                  const thCosto = `<th class="desglose-col-num desglose-th-almacen" title="Prom. Costo (${escapeHtml(codAlm)})"><span class="desglose-th-alm-nombre">Prom. Costo</span><span class="desglose-th-alm-cod">(${escapeHtml(codAlm)})</span></th>`;
-                  return thStock + thCosto;
-                })
-                .join("");
+              const thAlms = construirThAlmacenesDesglose(
+                almacenes,
+                almNombres,
+              );
 
               function renderizarTablaPendientes() {
                 let cantAprobar = 0;
@@ -2456,37 +2176,10 @@ function iniciarIndex(config = {}) {
                     const catTxt = a.lin_nombre
                       ? `${a.lin_nombre} (${a.lin_codigo})`
                       : a.lin_codigo;
-
-                    const tdsAlm = almacenes
-                      .map((codAlm) => {
-                        const infoAlm =
-                          a.stock_por_almacen && a.stock_por_almacen[codAlm];
-                        const val = infoAlm ? Number(infoAlm.valor) || 0 : 0;
-                        const txt = formatearStockOCero(
-                          val,
-                          infoAlm && infoAlm.formateado
-                            ? infoAlm.formateado
-                            : "",
-                          a.unidad_medida || "",
-                        );
-                        const clsCero =
-                          Math.abs(val) < 0.000001
-                            ? " desglose-valor-cero"
-                            : "";
-                        const txtCostoAlm = formatearCostoDolar(
-                          infoAlm ? infoAlm.costo_dolar : null,
-                          infoAlm && infoAlm.costo_dolar_formateado
-                            ? infoAlm.costo_dolar_formateado
-                            : "",
-                        );
-                        const clsCostoAlm =
-                          txtCostoAlm === "-" ? " desglose-valor-cero" : "";
-                        return (
-                          `<td class="desglose-col-num${clsCero}">${escapeHtml(txt)}</td>` +
-                          `<td class="desglose-col-num${clsCostoAlm}">${escapeHtml(txtCostoAlm)}</td>`
-                        );
-                      })
-                      .join("");
+                    const tdsAlm = construirCeldasAlmacenesDesglose(
+                      a,
+                      almacenes,
+                    );
 
                     const valTot = Number(a.stock_actual) || 0;
                     const txtTot = formatearStockOCero(
@@ -2508,14 +2201,14 @@ function iniciarIndex(config = {}) {
                         <td class="desglose-col-check">
                           <input type="checkbox" class="chk-art-contar js-chk-pend-art" data-lin="${escapeHtml(a.lin_codigo || "")}" data-art="${escapeHtml(a.art_codigo || "")}" ${marcado ? "checked" : ""}>
                         </td>
-                        <td>${grupoTxt}</td>
-                        <td>${escapeHtml(catTxt)}</td>
+                        <td class="desglose-col-grupo">${grupoTxt}</td>
+                        <td class="desglose-col-categoria">${escapeHtml(catTxt)}</td>
                         <td class="catalogo-celda-codigo">${escapeHtml(a.art_codigo)}</td>
                         <td class="catalogo-celda-nombre">${escapeHtml(a.art_nombre)}</td>
                         ${tdsAlm}
                         <td class="desglose-col-num desglose-col-total${clsTot}">${escapeHtml(txtTot)}</td>
                         <td class="desglose-col-num${clsCostoPend}">${escapeHtml(txtCostoPend)}</td>
-                        <td style="white-space:nowrap;font-size:12px;">${escapeHtml(a.fecha_deteccion || "-")}</td>
+                        <td class="desglose-col-fecha">${escapeHtml(a.fecha_deteccion || "-")}</td>
                       </tr>
                     `;
                   })
@@ -2541,14 +2234,14 @@ function iniciarIndex(config = {}) {
                             <th class="desglose-col-check" title="Marcar o desmarcar todos">
                               <input type="checkbox" class="chk-art-contar js-chk-pend-todos" ${todosMarcados ? "checked" : ""}>
                             </th>
-                            <th>Grupo</th>
-                            <th>Categoría</th>
+                            <th class="desglose-col-grupo">Grupo</th>
+                            <th class="desglose-col-categoria">Categoría</th>
                             <th class="catalogo-th-codigo">Código</th>
                             <th class="catalogo-th-nombre">Artículo</th>
                             ${thAlms}
                             <th class="desglose-col-num">Stock Total</th>
                             <th class="desglose-col-num">Prom. Costo</th>
-                            <th>Detectado</th>
+                            <th class="desglose-col-fecha">Detectado</th>
                           </tr>
                         </thead>
                         <tbody>${filasHtml}</tbody>
@@ -2562,15 +2255,11 @@ function iniciarIndex(config = {}) {
 
               const manejarPostCambioPendientes = (resp) => {
                 if (resp && resp.conteos && Number(resp.conteos.total) === 0) {
-                  Swal.fire({
-                    icon: "success",
-                    title: "¡Todo revisado!",
-                    text:
-                      resp.mensaje ||
-                      "No quedan artículos pendientes de revisión.",
-                    timer: 2200,
-                    showConfirmButton: false,
-                  });
+                  swalExitoAuto(
+                    "¡Todo revisado!",
+                    resp.mensaje || "No quedan artículos pendientes de revisión.",
+                    2200,
+                  );
                   return;
                 }
                 abrirModalPendientes();
@@ -2720,26 +2409,14 @@ function iniciarIndex(config = {}) {
           ? `<strong>${escapeHtml(linCodigo)}</strong> - ${escapeHtml(linNombre)}`
           : `<strong>${escapeHtml(linCodigo)}</strong>`;
 
-        Swal.fire({
+        swalConfirmar({
           title: "¿Asignar categoría al grupo?",
           html: `¿Estás seguro de mover la categoría ${textoCat} al grupo <strong>${escapeHtml(grupoNombreNuevo)}</strong>?<br><small style="color:#64748b;">Su stock pasará a sumarse dentro de ese grupo y se evaluará con el stock mínimo del grupo.</small>`,
-          icon: "question",
-          showCancelButton: true,
-          confirmButtonColor: COLOR_BTN_PRIMARIO,
-          cancelButtonColor: "#64748b",
           confirmButtonText: "Sí, asignar",
-          cancelButtonText: "Cancelar",
-          reverseButtons: true,
-          focusCancel: true,
         }).then((result) => {
           if (!result.isConfirmed) return;
 
-          Swal.fire({
-            title: "Asignando al grupo...",
-            allowOutsideClick: false,
-            allowEscapeKey: false,
-            didOpen: () => Swal.showLoading(),
-          });
+          swalCargando("Asignando al grupo...");
 
           const fd = new FormData();
           fd.append("accion", "asignar_grupo");
@@ -2748,39 +2425,22 @@ function iniciarIndex(config = {}) {
           fd.append("lin_codigo", linCodigo);
           fd.append("id_grupo", idGrupoNuevo);
 
-          fetch("gestionar_grupos.php", {
-            method: "POST",
-            headers: {
-              Accept: "application/json",
-              "X-Requested-With": "XMLHttpRequest",
-            },
-            body: fd,
-          })
-            .then((r) => r.json().then((d) => ({ ok: r.ok, data: d })))
-            .then(({ ok, data }) => {
-              if (ok && data && data.exito) {
-                Swal.fire({
-                  icon: "success",
-                  title: "¡Categoría asignada!",
-                  text: data.mensaje || "Cambio guardado.",
-                  timer: 2400,
-                  timerProgressBar: true,
-                  showConfirmButton: false,
-                }).then(() => window.location.reload());
-              } else {
-                throw new Error(
-                  (data && data.error) || "No se pudo asignar la categoría.",
-                );
-              }
+          fetchJson(
+            "gestionar_grupos.php",
+            { method: "POST", body: fd },
+            "No se pudo asignar la categoría.",
+          )
+            .then((data) => {
+              swalExitoAuto(
+                "¡Categoría asignada!",
+                data.mensaje || "Cambio guardado.",
+              ).then(() => window.location.reload());
             })
             .catch((err) => {
-              Swal.fire({
-                icon: "error",
-                title: "Error",
-                text:
-                  (err && err.message) || "No se pudo completar la operación.",
-                confirmButtonColor: COLOR_BTN_PRIMARIO,
-              });
+              swalError(
+                "Error",
+                (err && err.message) || "No se pudo completar la operación.",
+              );
             });
         });
         return;
