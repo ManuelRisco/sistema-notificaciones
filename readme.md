@@ -13,7 +13,7 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
 
 ## Requisitos
 
-- PHP **8.2+** con extensión `sqlsrv` (`ext-sqlsrv`)
+- PHP **8.2+** con extensiones habilitadas: `sqlsrv` (`ext-sqlsrv`), `zip`, `gd`, `mbstring` y `xml` (requeridas para SQL Server y PhpSpreadsheet)
 - SQL Server (driver ODBC para PHP)
 - Composer
 - Servidor web Apache (XAMPP / IIS) para el panel `public/`
@@ -127,11 +127,26 @@ sistema-notificaciones/
 
 ## Instalación
 
-1. Clonar el repositorio e instalar dependencias:
+1. Clonar el repositorio e instalar todas las dependencias definidas en `composer.json` y `composer.lock`:
 
    ```bash
    composer install
    ```
+
+   > **Dependencias de Composer utilizadas** (en caso de instalarlas manualmente desde cero):
+   >
+   > ```bash
+   > composer init
+   > composer require phpmailer/phpmailer
+   > composer require vlucas/phpdotenv
+   > composer require phpoffice/phpspreadsheet
+   > ```
+   >
+   > Si se agregan o mueven clases dentro de `src/`, regenerar el autoload PSR-4 con:
+   >
+   > ```bash
+   > composer dump-autoload
+   > ```
 
 2. Copiar `.env.example` a `.env` en la raíz del proyecto y completar las credenciales:
 
