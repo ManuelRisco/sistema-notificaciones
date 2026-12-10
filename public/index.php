@@ -379,19 +379,6 @@ require __DIR__ . '/includes/layout_head.php';
                             </svg>
                         </button>
                     <?php endif; ?>
-                    <a
-                            href="<?= h(urlConFiltros()) ?>"
-                            id="btn-recargar-pagina"
-                            class="btn btn-secundario btn-accion-icono"
-                            title="Recargar página"
-                            aria-label="Recargar página"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <polyline points="1 20 1 14 7 14"></polyline>
-                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                        </svg>
-                    </a>
                 </div>
             </form>
 

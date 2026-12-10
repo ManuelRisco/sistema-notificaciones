@@ -62,7 +62,7 @@ function renderInfoArticulo(data, opciones = {}) {
   const sufijoCant = esPorCategoria
     ? ` (${cantArticulos} ${cantArticulos === 1 ? "artículo" : "artículos"})`
     : "";
-  const stockHtml = `<span class="articulo-stock-tag">Stock real: <strong>${escapeHtml(stockTexto)}</strong>${escapeHtml(sufijoCant)}</span>`;
+  const stockHtml = `<span class="articulo-stock-tag">STOCK REAL: <strong>${escapeHtml(stockTexto)}</strong>${escapeHtml(sufijoCant)}</span>`;
 
   let estadoBadge = "";
   if (
@@ -153,7 +153,6 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
       return null;
     });
 }
-
 
 /**
  * Inicializa el comportamiento de un formulario de artículo (crear o editar).
@@ -681,4 +680,3 @@ function iniciarFormularioArticulo(config) {
     }
   });
 }
-

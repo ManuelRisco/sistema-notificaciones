@@ -6,12 +6,8 @@
 /* --- Tablet (<= 1024px) --- */
 @media (max-width: 1024px) {
     .resumen {
-        padding: 10px 14px;
-        gap: 8px 10px;
-    }
-
-    .resumen-separador {
-        display: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
     .tabla-contenedor {
@@ -33,19 +29,28 @@
 @media (max-width: 768px) {
     /* Resumen superior */
     .resumen {
-        justify-content: flex-start;
-        text-align: left;
-        padding: 12px;
-        gap: 10px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 14px;
     }
 
     .resumen-grupo {
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        width: 100%;
+        padding: 10px 12px;
+        gap: 6px;
     }
 
-    .resumen-grupo-titulo {
+    .resumen-total strong {
+        font-size: 20px;
+    }
+
+    .resumen-items {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+
+    .resumen-item {
+        justify-content: space-between;
         width: 100%;
     }
 
@@ -171,9 +176,18 @@
 
 /* --- Móvil pequeño (<= 480px) --- */
 @media (max-width: 480px) {
+    .resumen {
+        grid-template-columns: 1fr;
+    }
+
+    .resumen-total {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
     .resumen-item {
         font-size: 12px;
-        padding: 4px 8px;
     }
 
     .busqueda-acciones #btn-limpiar-filtros {

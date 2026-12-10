@@ -74,9 +74,8 @@ html.dark-mode .encabezado p {
 }
 
 html.dark-mode .encabezado-base-datos,
-html.dark-mode .usuario-sesion-pill {
-    background-color: #21262d;
-    border: 1px solid #374151;
+html.dark-mode .usuario-sesion-pill
+.usuario-sesion-nombre {
     color: #f1f5f9;
 }
 
