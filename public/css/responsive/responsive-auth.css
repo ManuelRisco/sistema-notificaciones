@@ -1,0 +1,52 @@
+/* ==========================================================================
+   RESPONSIVE - LOGIN Y SELECCIÓN DE ALMACÉN (<= 992px, <= 768px, <= 480px)
+   ========================================================================== */
+
+/* --- Tablet (<= 992px) --- */
+@media (max-width: 992px) {
+    .almacenes-grid {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 18px;
+    }
+}
+
+/* --- Móvil estándar (<= 768px) --- */
+@media (max-width: 768px) {
+    .almacenes-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .tarjeta-almacen {
+        padding: 20px 18px;
+    }
+
+    .tarjeta-almacen-titulo {
+        font-size: 18px;
+    }
+
+    .almacenes-vacio {
+        padding: 28px 18px;
+    }
+}
+
+/* --- Móvil pequeño (<= 480px) --- */
+@media (max-width: 480px) {
+    .login-wrapper {
+        padding: 24px 12px;
+        align-items: flex-start;
+    }
+
+    .login-card {
+        padding: 22px 18px 26px;
+    }
+
+    .login-logo {
+        max-width: 175px;
+        margin-bottom: 14px;
+    }
+
+    .login-header h1 {
+        font-size: 17px;
+    }
+}

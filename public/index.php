@@ -231,7 +231,11 @@ if (!empty($_SESSION['flash_error'])) {
 $nombreBD = getDatabaseName();
 
 $tituloPagina = 'Almacén ' . getNombreAlmacen($almActivo) . ' - Alertas de Stock';
-$cssAdicionales = ['css/index/index.css', 'css/dark/dark-index.css'];
+$cssAdicionales = [
+    'css/index/index.css',
+    'css/dark/dark-index.css',
+    'css/responsive/responsive-index.css',
+];
 require __DIR__ . '/includes/layout_head.php';
 ?>
 <main class="contenedor">

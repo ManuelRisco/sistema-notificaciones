@@ -68,6 +68,8 @@ if (isset($_GET['alm'])) {
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-modales.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-auth.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-auth.css')) ?>">
     <script src="<?= h(assetUrl('js/vendor/sweetalert2.all.min.js')) ?>"></script>
 </head>
 <body>

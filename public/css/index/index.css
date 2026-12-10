@@ -922,19 +922,6 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
     border-bottom: 1px solid var(--color-borde);
 }
 
-/* 8. RESPONSIVE */
-@media (max-width: 992px) {
-    .resumen-separador { display: none; }
-}
-
-@media (max-width: 768px) {
-    .acciones-celda { flex-direction: column; align-items: stretch; width: 100%; }
-    .busqueda-form { flex-direction: column; align-items: stretch; }
-    .busqueda-campo-texto { min-width: 100%; }
-    .busqueda-acciones { flex-wrap: wrap; width: 100%; }
-    .modal-grupo-fila-2 { grid-template-columns: 1fr; }
-}
-
 .swal2-styled.swal2-confirm.btn-swal-excel {
     background-color: #259256 !important;
     color: #ffffff !important;

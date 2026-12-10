@@ -1,0 +1,240 @@
+/* ==========================================================================
+   RESPONSIVE BASE (Tablet <= 1024px, Móvil <= 768px, Móvil pequeño <= 480px)
+   Contenedor, encabezado, formularios, modales SweetAlert2, paginación y 403.
+   ========================================================================== */
+
+/* --- Tablet (<= 1024px) --- */
+@media (max-width: 1024px) {
+    .contenedor,
+    .contenedor-formulario {
+        width: 95%;
+    }
+
+    .encabezado {
+        padding: 16px 20px;
+        gap: 14px;
+    }
+
+    .encabezado h1 {
+        font-size: 19px;
+    }
+}
+
+/* --- Móvil estándar (<= 768px) --- */
+@media (max-width: 768px) {
+    .contenedor,
+    .contenedor-formulario {
+        width: 96%;
+        margin: 12px auto 24px;
+    }
+
+    /* Encabezado y barra de usuario */
+    .encabezado {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px 16px;
+        gap: 12px;
+    }
+
+    .encabezado h1 {
+        font-size: 17px;
+    }
+
+    .encabezado-derecha {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .encabezado-usuario-barra {
+        justify-content: space-between;
+        width: 100%;
+        gap: 6px;
+    }
+
+    .encabezado-base-datos,
+    .usuario-sesion-pill {
+        max-width: 100%;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .encabezado-acciones {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .encabezado-acciones > :only-child {
+        grid-column: 1 / -1;
+    }
+
+    .encabezado-acciones .btn,
+    .encabezado-acciones form,
+    .encabezado-acciones form .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Formularios (crear / editar) */
+    .formulario {
+        padding: 20px 16px;
+    }
+
+    .campo-con-boton {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .campo-con-boton .btn-catalogo {
+        width: 100%;
+    }
+
+    .info-articulo-fila {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .acciones {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .acciones .btn {
+        width: 100%;
+    }
+
+    .form-articulos-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .form-articulos-acciones {
+        justify-content: flex-end;
+    }
+
+    .campo label.form-articulos-item {
+        flex-wrap: wrap;
+        gap: 6px 8px;
+    }
+
+    /* Modales SweetAlert2, catálogo y desgloses */
+    .swal2-popup {
+        padding: 18px 16px !important;
+    }
+
+    .swal2-popup.swal-catalogo-ancho {
+        padding: 14px 12px !important;
+        width: 96vw !important;
+        max-width: 96vw !important;
+    }
+
+    .swal2-title {
+        font-size: 16.5px !important;
+        padding-right: 26px !important;
+    }
+
+    .catalogo-controles {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .swal2-popup .catalogo-buscador,
+    .btn.catalogo-btn-solo-stock,
+    .catalogo-orden,
+    .catalogo-orden-select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .catalogo-lista {
+        max-height: 50vh;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .desglose-seleccion-barra {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .desglose-seleccion-acciones {
+        justify-content: flex-end;
+        width: 100%;
+    }
+
+    .catalogo-desglose-barra-top {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    /* Paginación */
+    .paginacion-contenedor {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .paginacion-info {
+        justify-content: center;
+        text-align: center;
+        flex-wrap: wrap;
+    }
+
+    .paginacion-controles {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    /* Pantalla de error 403 */
+    .error-autorizacion-card {
+        padding: 24px 18px;
+    }
+
+    .error-autorizacion-acciones {
+        flex-direction: column;
+    }
+
+    .error-autorizacion-acciones .btn {
+        width: 100%;
+    }
+}
+
+/* --- Móvil pequeño (<= 480px) --- */
+@media (max-width: 480px) {
+    .encabezado-acciones {
+        grid-template-columns: 1fr;
+    }
+
+    .encabezado-base-datos,
+    .usuario-sesion-pill {
+        font-size: 11px;
+        padding: 4px 8px;
+    }
+
+    .swal2-actions {
+        flex-direction: column-reverse;
+        width: 100%;
+    }
+
+    .swal2-styled {
+        width: 100%;
+    }
+
+    .desglose-seleccion-acciones {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+
+    .desglose-seleccion-acciones .js-guardar-seleccion-desglose,
+    .desglose-seleccion-acciones .js-pend-guardar-seleccion {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+}

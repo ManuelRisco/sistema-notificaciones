@@ -90,14 +90,4 @@
     margin-bottom: 24px;
 }
 
-@media (max-width: 768px) {
-    .almacenes-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-
-    .tarjeta-almacen {
-        padding: 20px 18px;
-    }
-}
 

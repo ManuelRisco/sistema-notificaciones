@@ -685,59 +685,6 @@ body {
     justify-content: center;
 }
 
-/* ==========================================================================
-   11. RESPONSIVE
-   ========================================================================== */
 
-@media (max-width: 768px) {
-    .contenedor,
-    .contenedor-formulario {
-        width: 95%;
-        margin: 16px auto 28px;
-    }
-
-    .encabezado {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 16px 18px;
-        gap: 14px;
-    }
-
-    .encabezado-derecha {
-        align-items: stretch;
-        width: 100%;
-    }
-
-    .encabezado-usuario-barra {
-        justify-content: space-between;
-        width: 100%;
-    }
-
-    .encabezado-acciones {
-        flex-direction: column;
-        width: 100%;
-    }
-
-    .encabezado-acciones .btn,
-    .encabezado-acciones form,
-    .encabezado-acciones form .btn {
-        width: 100%;
-    }
-
-    .formulario {
-        padding: 22px 18px;
-    }
-
-    .acciones {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .catalogo-desglose-barra-top,
-    .paginacion-contenedor {
-        flex-direction: column;
-        align-items: stretch;
-    }
-}
 
 

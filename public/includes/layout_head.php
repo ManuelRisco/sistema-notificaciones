@@ -30,6 +30,7 @@ $darkMode = function_exists('aplicarModoOscuro') ? aplicarModoOscuro() : false;
     <link rel="stylesheet" href="<?= h(assetUrl('css/core/modales.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-modales.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
     <?php foreach ($cssAdicionales as $cssRel): ?>
         <link rel="stylesheet" href="<?= h(assetUrl($cssRel)) ?>">
     <?php endforeach; ?>

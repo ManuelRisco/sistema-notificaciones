@@ -83,6 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="<?= h(assetUrl('css/auth/login.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-auth.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-auth.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-auth.css')) ?>">
 </head>
 <body>
 <div class="login-wrapper">

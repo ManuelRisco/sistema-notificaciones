@@ -23,37 +23,106 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
 ```text
 sistema-notificaciones/
 ├── bin/
-│   ├── procesar_alertas.php      # Proceso CLI (cron / Programador de tareas)
-│   └── ejecutar_alertas.bat      # Lanzador para Windows Task Scheduler
+│   ├── procesar_alertas.php                   # Proceso CLI (cron / Programador de tareas)
+│   └── ejecutar_alertas.bat                   # Lanzador para Windows Task Scheduler
 ├── config/
-│   ├── almacenes.php             # Catálogo de almacenes y modos de monitoreo
-│   ├── bootstrap.php             # Autoload PSR-4 y carga de .env
-│   └── database.php              # Conexión SQL Server (sqlsrv)
+│   ├── almacenes.php                          # Catálogo de almacenes y modos de monitoreo
+│   ├── bootstrap.php                          # Autoload PSR-4 y carga de .env
+│   └── database.php                           # Conexión SQL Server (sqlsrv)
 ├── public/
-│   ├── index.php                 # Tablero principal
-│   ├── core/                     # Seguridad, CSRF y autenticación (protegido)
-│   ├── auth/                     # Login, logout y selección de almacén
-│   ├── stock/                    # Formularios crear / editar
-│   ├── api/                      # Endpoints JSON y descarga de Excel
-│   ├── includes/                 # Parciales HTML reutilizables (protegido)
-│   ├── css/                      # Hojas de estilo modulares
-│   │   ├── core/                 # estilos.css y modales.css (base modo claro)
-│   │   ├── auth/                 # login.css y almacenes.css
-│   │   ├── index/                # index.css
-│   │   └── dark/                 # Modo oscuro independiente (dark-base, dark-modales, dark-auth, dark-index)
-│   ├── img/                      # Logotipos (modo claro y oscuro)
-│   └── js/                       # Scripts modulares por vista
-│       ├── core/                 # comun.js y desglose.js (utilidades compartidas)
-│       ├── auth/                 # login.js
-│       ├── stock/                # catalogo-modal.js y formulario-articulo.js
-│       ├── index/                # index.js, index-grupos.js e index-desglose.js
-│       └── vendor/               # sweetalert2.all.min.js
-└── src/                          # Backend modular en capas
-    ├── Shared/Repository/        # BaseSqlRepository
-    ├── Auth/Repository/          # AuthRepository
-    ├── Stock/                    # StockRepository (+ Traits) y Services
-    ├── Email/                    # EmailService y EmailTemplateBuilder
-    └── Excel/Service/            # ExcelExportService (PhpSpreadsheet)
+│   ├── index.php                              # Tablero principal
+│   ├── core/                                  # Seguridad y middleware web (protegido con .htaccess)
+│   │   ├── .htaccess
+│   │   ├── seguridad.php                      # Sesión, CSRF, rutas/assets y helpers de filtros
+│   │   └── autenticacion.php                  # Login, token HMAC y permisos por almacén
+│   ├── auth/                                  # Flujo de acceso y selección de almacén
+│   │   ├── login.php
+│   │   ├── logout.php
+│   │   └── seleccionar_almacen.php
+│   ├── stock/                                 # Formularios de configuración de stock
+│   │   ├── crear.php
+│   │   └── editar.php
+│   ├── api/                                   # Endpoints JSON / POST y descarga Excel
+│   │   ├── cambiar_estado.php
+│   │   ├── consultar_articulo.php
+│   │   ├── ejecutar_manual.php
+│   │   ├── exportar_excel.php
+│   │   ├── gestionar_articulos_categoria.php
+│   │   └── gestionar_grupos.php
+│   ├── includes/                              # Parciales HTML compartidos (protegido con .htaccess)
+│   │   ├── .htaccess
+│   │   ├── campos_articulo_form.php
+│   │   ├── componentes_index.php
+│   │   ├── encabezado_usuario.php
+│   │   ├── error_autorizacion.php
+│   │   ├── layout_head.php
+│   │   └── tarjetas_resumen.php
+│   ├── css/                                   # Hojas de estilo modulares
+│   │   ├── core/
+│   │   │   ├── estilos.css                    # Variables, tipografía, encabezado, botones y formularios
+│   │   │   └── modales.css                    # SweetAlert2, catálogo, desgloses y pendientes
+│   │   ├── auth/
+│   │   │   ├── login.css
+│   │   │   └── almacenes.css
+│   │   ├── index/
+│   │   │   └── index.css                      # Tablero principal, tabla y modales de grupo
+│   │   ├── dark/                              # Modo oscuro independiente (html.dark-mode)
+│   │   │   ├── dark-base.css
+│   │   │   ├── dark-modales.css
+│   │   │   ├── dark-auth.css
+│   │   │   └── dark-index.css
+│   │   └── responsive/                        # Media queries independientes (tablet y móvil)
+│   │       ├── responsive-base.css
+│   │       ├── responsive-auth.css
+│   │       └── responsive-index.css
+│   ├── img/                                   # Recursos gráficos
+│   │   ├── tecnofilm.png
+│   │   ├── tecnofilm_dark.png
+│   │   └── repetir.png
+│   └── js/                                    # Scripts modulares por vista
+│       ├── core/
+│       │   ├── comun.js                       # appUrl, modo oscuro, fetchJson, SweetAlert y formateo
+│       │   └── desglose.js                    # Componente reutilizable de desglose de artículos
+│       ├── auth/
+│       │   └── login.js
+│       ├── stock/
+│       │   ├── catalogo-modal.js
+│       │   └── formulario-articulo.js
+│       ├── index/
+│       │   ├── index.js
+│       │   ├── index-grupos.js
+│       │   └── index-desglose.js
+│       └── vendor/
+│           └── sweetalert2.all.min.js
+└── src/                                       # Backend modular en capas
+    ├── Shared/
+    │   └── Repository/
+    │       └── BaseSqlRepository.php          # Helpers base de consultas SQL Server
+    ├── Auth/
+    │   └── Repository/
+    │       └── AuthRepository.php             # Usuarios ERP, contraseñas y permisos de almacén
+    ├── Stock/
+    │   ├── Repository/
+    │   │   ├── StockRepository.php            # Repositorio principal de stock
+    │   │   └── Traits/
+    │   │       ├── StockSqlBaseTrait.php      # CTEs base de stock real y Prom. Costo
+    │   │       ├── StockListadoTrait.php      # Listado, totales y paginación del tablero
+    │   │       ├── StockCatalogoTrait.php     # Búsqueda en catálogo maestro y clasificación
+    │   │       ├── StockConfigCrudTrait.php   # Crear, editar y activar/desactivar registros
+    │   │       ├── StockGrupoTrait.php        # CRUD y asignación de grupos de categorías
+    │   │       ├── StockCategoriaArticuloTrait.php  # Control y revisión de artículos por categoría
+    │   │       └── StockAlertaTrait.php       # Consultas y actualización de banderas de alerta
+    │   └── Service/
+    │       ├── StockAlertService.php          # Evaluación de alertas y umbrales de stock mínimo
+    │       └── StockNotificationService.php   # Orquestación de alertas y envío de correos
+    ├── Email/
+    │   ├── Service/
+    │   │   └── EmailService.php               # Envío SMTP con PHPMailer
+    │   └── Template/
+    │       └── EmailTemplateBuilder.php       # Plantillas HTML y texto plano de alertas
+    └── Excel/
+        └── Service/
+            └── ExcelExportService.php         # Generación de reportes .xlsx (PhpSpreadsheet)
 ```
 
 ## Instalación
