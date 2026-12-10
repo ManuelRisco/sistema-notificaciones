@@ -3,6 +3,14 @@
 const COLOR_BTN_PRIMARIO = "#111318";
 const COLOR_BTN_CANCELAR = "#64748b";
 
+// Resuelve una ruta relativa a public/ respetando el prefijo de la vista actual
+function appUrl(ruta) {
+  const base =
+    typeof window.APP_BASE_URL === "string" ? window.APP_BASE_URL : "";
+  const limpia = String(ruta || "").replace(/^\/+/, "");
+  return base + limpia;
+}
+
 // Sincronizar modo oscuro antes de renderizar para evitar parpadeos
 (function () {
   try {

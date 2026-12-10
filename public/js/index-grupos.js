@@ -22,7 +22,7 @@ function crearAbrirModalGrupoIndex(ctx) {
       }
 
       fetchJson(
-        `gestionar_grupos.php?${params.toString()}`,
+        appUrl(`api/gestionar_grupos.php?${params.toString()}`),
         {},
         "No se pudieron cargar los datos del grupo.",
       )
@@ -584,7 +584,7 @@ function crearAbrirModalGrupoIndex(ctx) {
                 });
 
                 fetchJson(
-                  `consultar_articulo.php?${paramsCat.toString()}`,
+                  appUrl(`api/consultar_articulo.php?${paramsCat.toString()}`),
                   { signal: catAbortController.signal },
                   "No se pudo cargar el catálogo.",
                 )
@@ -940,7 +940,7 @@ function crearAbrirModalGrupoIndex(ctx) {
               }
 
               fetchJson(
-                "gestionar_grupos.php",
+                appUrl("api/gestionar_grupos.php"),
                 { method: "POST", body: fd },
                 "No se pudo guardar el grupo.",
               )

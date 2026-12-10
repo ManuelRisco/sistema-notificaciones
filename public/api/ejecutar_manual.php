@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
+$raizProyecto = dirname(__DIR__, 2);
 
 // Proteger endpoint: requiere sesión activa y almacén activo autorizado
 $almActivo = requerirAlmacenAutorizado();
@@ -13,7 +13,7 @@ $esAdminGlobal = usuarioEsAdministradorGlobal($usuario);
 
 // Permitir únicamente solicitudes POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
+    header('Location: ' . urlPublic('index.php'));
     exit;
 }
 
@@ -166,7 +166,7 @@ try {
         $_SESSION['flash_ejecucion'] = 'Stock revisado correctamente.' . $sufijoNuevosHtml;
         $_SESSION['flash_ejecucion_tipo'] = $articulosNuevosPendientes > 0 ? 'warning' : 'success';
     }
-    header('Location: index.php?ok=ejecutado');
+    header('Location: ' . urlPublic('index.php?ok=ejecutado'));
     exit;
 
 } catch (Throwable $e) {
@@ -187,7 +187,7 @@ try {
     }
 
     $_SESSION['flash_error'] = 'Error al ejecutar alertas: ' . $e->getMessage();
-    header('Location: index.php?error=ejecucion');
+    header('Location: ' . urlPublic('index.php?error=ejecucion'));
     exit;
 }
 

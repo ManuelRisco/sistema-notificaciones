@@ -130,7 +130,9 @@ function consultarArticulo(codigo, almCodigo, opciones = {}) {
   }
   consultaArticuloAbortController = new AbortController();
 
-  const url = `consultar_articulo.php?codigo=${encodeURIComponent(codigo)}&alm=${encodeURIComponent(almCodigo || "")}`;
+  const url = appUrl(
+    `api/consultar_articulo.php?codigo=${encodeURIComponent(codigo)}&alm=${encodeURIComponent(almCodigo || "")}`,
+  );
 
   return fetch(url, { signal: consultaArticuloAbortController.signal })
     .then((res) => res.json())
@@ -349,7 +351,7 @@ function iniciarFormularioArticulo(config) {
         codigo: cod,
       });
 
-      fetchJson(`consultar_articulo.php?${params.toString()}`, {
+      fetchJson(appUrl(`api/consultar_articulo.php?${params.toString()}`), {
         signal: abortCtrl.signal,
       })
         .then((data) => {

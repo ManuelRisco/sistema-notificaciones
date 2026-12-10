@@ -7,15 +7,67 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 /**
+ * Retorna la ruta física absoluta del directorio public/.
+ */
+function rutaFisicaPublic(): string
+{
+    static $ruta = null;
+    if ($ruta === null) {
+        $real = realpath(dirname(__DIR__));
+        $ruta = $real !== false ? $real : dirname(__DIR__);
+    }
+
+    return $ruta;
+}
+
+/**
+ * Calcula el prefijo relativo ('', '../', etc.) desde el script PHP actual hacia public/.
+ */
+function prefijoPublic(): string
+{
+    $script = $_SERVER['SCRIPT_FILENAME'] ?? '';
+    if (!is_string($script) || $script === '') {
+        return '';
+    }
+
+    $scriptReal = realpath($script);
+    $scriptDir = str_replace('\\', '/', dirname($scriptReal !== false ? $scriptReal : $script));
+    $publicDir = rtrim(str_replace('\\', '/', rutaFisicaPublic()), '/');
+
+    $compararScript = DIRECTORY_SEPARATOR === '\\' ? strtolower($scriptDir) : $scriptDir;
+    $compararPublic = DIRECTORY_SEPARATOR === '\\' ? strtolower($publicDir) : $publicDir;
+
+    if ($compararScript === $compararPublic) {
+        return '';
+    }
+
+    if (str_starts_with($compararScript, $compararPublic . '/')) {
+        $rel = substr($scriptDir, strlen($publicDir) + 1);
+        $niveles = substr_count($rel, '/') + 1;
+        return str_repeat('../', $niveles);
+    }
+
+    return '';
+}
+
+/**
+ * Construye una URL relativa desde el script actual hacia un archivo dentro de public/.
+ */
+function urlPublic(string $rutaRelativa): string
+{
+    return prefijoPublic() . ltrim($rutaRelativa, '/');
+}
+
+/**
  * Genera una URL versionada (?v=filemtime) para invalidación automática de caché.
  */
 function assetUrl(string $rutaRelativa): string
 {
     $rutaLimpia = ltrim($rutaRelativa, '/');
-    $rutaFisica = __DIR__ . '/' . $rutaLimpia;
+    $rutaFisica = rutaFisicaPublic() . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rutaLimpia);
     $version = is_file($rutaFisica) ? (string) filemtime($rutaFisica) : (string) time();
 
-    return $rutaRelativa . '?v=' . $version;
+    return urlPublic($rutaLimpia) . '?v=' . $version;
 }
 
 /**

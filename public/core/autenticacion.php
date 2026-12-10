@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Manue\SistemaNotificaciones\Auth\Repository\AuthRepository;
 
-require_once dirname(__DIR__) . '/config/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/config/bootstrap.php';
 
 /**
  * Instancia el repositorio de autenticación con la conexión activa.
@@ -30,7 +30,7 @@ function verifyPassword(string $plainPassword, string $storedPassword): bool
 function obtenerSecretoAuth(): string
 {
     if (!function_exists('obtenerVariableEntorno')) {
-        require_once dirname(__DIR__) . '/config/bootstrap.php';
+        require_once dirname(__DIR__, 2) . '/config/bootstrap.php';
     }
 
     $secreto = obtenerVariableEntorno('AUTH_SECRET');
@@ -275,7 +275,7 @@ function requerirAlmacenAutorizado(?string $almCodigo = null): string
 
     // Si aún no ha seleccionado ningún almacén en sesión, enviar a la pantalla de selección
     if ($alm === null || $alm === '') {
-        header('Location: seleccionar_almacen.php');
+        header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
         exit;
     }
 
@@ -290,7 +290,7 @@ function requerirAlmacenAutorizado(?string $almCodigo = null): string
             echo json_encode([
                 'exito' => false,
                 'error' => $mensajeNoAutorizado,
-                'redirigir' => 'seleccionar_almacen.php'
+                'redirigir' => 'auth/seleccionar_almacen.php'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -315,7 +315,7 @@ function renderizarErrorAutorizacion(string $mensaje): void
 {
     $darkMode = isset($_COOKIE['dark_mode']) && $_COOKIE['dark_mode'] === 'true';
     http_response_code(403);
-    require __DIR__ . '/includes/error_autorizacion.php';
+    require dirname(__DIR__) . '/includes/error_autorizacion.php';
 }
 
 /**
@@ -458,11 +458,11 @@ function requerirAutenticacion(): void
         echo json_encode([
             'exito' => false,
             'error' => 'No autorizado. Por favor inicie sesión.',
-            'redirigir' => 'login.php'
+            'redirigir' => 'auth/login.php'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    header('Location: login.php');
+    header('Location: ' . urlPublic('auth/login.php'));
     exit;
 }

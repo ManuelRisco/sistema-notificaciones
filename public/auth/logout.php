@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 const PAGINA_PUBLICA = true;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 cerrarSesionUsuario();
 ?>
@@ -19,13 +19,13 @@ cerrarSesionUsuario();
             sessionStorage.removeItem('auth_token');
             localStorage.removeItem('auth_user');
         } catch (_) {}
-        window.location.href = 'login.php?logout=1';
+        window.location.href = <?= json_encode(urlPublic('auth/login.php?logout=1'), JSON_UNESCAPED_UNICODE) ?>;
     </script>
 </head>
 <body>
     <noscript>
-        <meta http-equiv="refresh" content="0;url=login.php?logout=1">
-        <p>Sesión cerrada correctamente. <a href="login.php?logout=1">Haga clic aquí para continuar</a>.</p>
+        <meta http-equiv="refresh" content="0;url=<?= h(urlPublic('auth/login.php?logout=1')) ?>">
+        <p>Sesión cerrada correctamente. <a href="<?= h(urlPublic('auth/login.php?logout=1')) ?>">Haga clic aquí para continuar</a>.</p>
     </noscript>
 </body>
 </html>

@@ -97,7 +97,7 @@ function renderFormCambioEstado(array $registro, bool $activar, bool $esPorCateg
     $claseBtn = $activar ? 'btn-reactivar' : 'btn-eliminar';
     $textoBtn = $activar ? 'Reactivar' : 'Desactivar';
     ?>
-    <form action="cambiar_estado.php" method="POST" class="form-eliminar">
+    <form action="<?= h(urlPublic('api/cambiar_estado.php')) ?>" method="POST" class="form-eliminar">
         <input type="hidden" name="emp_codigo" value="<?= h(trim((string) $registro['emp_codigo'])) ?>">
         <input type="hidden" name="art_codigo" value="<?= h(trim((string) $registro['art_codigo'])) ?>">
         <input type="hidden" name="alm_codigo" value="<?= h(trim((string) $registro['alm_codigo'])) ?>">
@@ -447,7 +447,7 @@ function renderFilasTablaConfiguracion(
                         </button>
                     <?php else: ?>
                         <a
-                            href="editar.php?emp=<?= urlencode(trim((string) $registro['emp_codigo'])) ?>&art=<?= urlencode($artCodigo) ?>&alm=<?= urlencode($almCodigoFila) ?>"
+                            href="<?= h(urlPublic('stock/editar.php?emp=' . urlencode(trim((string) $registro['emp_codigo'])) . '&art=' . urlencode($artCodigo) . '&alm=' . urlencode($almCodigoFila))) ?>"
                             class="btn btn-editar"
                         >
                             Editar

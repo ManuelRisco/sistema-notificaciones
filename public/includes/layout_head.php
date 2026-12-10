@@ -23,6 +23,7 @@ $darkMode = function_exists('aplicarModoOscuro') ? aplicarModoOscuro() : false;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= h($tituloPagina) ?></title>
+    <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
     <script src="<?= h(assetUrl('js/desglose.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 // Clave original del registro.
 $empOriginal = trim($_GET['emp'] ?? $_POST['emp_original'] ?? '');
@@ -252,7 +252,7 @@ try {
 
 // Redireccionar si la actualización fue exitosa
 if ($actualizado) {
-    $urlDestino = 'index.php?ok=editado&art=' . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : '');
+    $urlDestino = urlPublic('index.php?ok=editado&art=' . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : ''));
     header('Location: ' . $urlDestino);
     exit;
 }
@@ -262,13 +262,13 @@ $mostrarFormulario = $registroEncontrado || $esPost;
 $nombreBD = getDatabaseName();
 $tituloPagina = 'Editar Stock Mínimo';
 $jsHeadAdicionales = ['js/formulario-articulo.js'];
-require __DIR__ . '/includes/layout_head.php';
+require dirname(__DIR__) . '/includes/layout_head.php';
 ?>
 <main class="contenedor contenedor-formulario">
     <?php
     $tituloEncabezado = 'Editar Stock Mínimo - ' . $almNombre;
-    $accionesEncabezadoHtml = '<a href="index.php" class="btn btn-secundario">← Volver</a>';
-    require __DIR__ . '/includes/encabezado_usuario.php';
+    $accionesEncabezadoHtml = '<a href="' . h(urlPublic('index.php')) . '" class="btn btn-secundario">← Volver</a>';
+    require dirname(__DIR__) . '/includes/encabezado_usuario.php';
     ?>
 
     <?php if ($mostrarFormulario): ?>
@@ -339,7 +339,7 @@ require __DIR__ . '/includes/layout_head.php';
             $textoBotonGuardar = 'Guardar cambios';
             $ocultarClasificacion = $esPorCategoria;
             $mostrarSelectorGrupo = $esPorCategoria;
-            require __DIR__ . '/includes/campos_articulo_form.php';
+            require dirname(__DIR__) . '/includes/campos_articulo_form.php';
             ?>
         </form>
     <?php endif; ?>

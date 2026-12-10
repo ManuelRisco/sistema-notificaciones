@@ -196,7 +196,7 @@ function iniciarIndex(config = {}) {
 
   function enviarPeticionEstadoArticulos(formData) {
     return fetchJson(
-      "gestionar_articulos_categoria.php",
+      appUrl("api/gestionar_articulos_categoria.php"),
       { method: "POST", body: formData },
       "No se pudo actualizar el estado del artículo.",
     );
@@ -309,7 +309,7 @@ function iniciarIndex(config = {}) {
         formData.append("formato", "json");
 
         fetchJson(
-          "ejecutar_manual.php",
+          appUrl("api/ejecutar_manual.php"),
           { method: "POST", body: formData },
           "Ocurrió un error inesperado al procesar las alertas.",
         )
@@ -415,7 +415,7 @@ function iniciarIndex(config = {}) {
       formData.append("formato", "json");
 
       fetchJson(
-        "cambiar_estado.php",
+        appUrl("api/cambiar_estado.php"),
         { method: "POST", body: formData },
         "No se pudo completar la operación.",
       )
@@ -748,7 +748,7 @@ function iniciarIndex(config = {}) {
         }
       }
 
-      fetch("exportar_excel.php", {
+      fetch(appUrl("api/exportar_excel.php"), {
         method: "POST",
         headers: {
           "X-Requested-With": "XMLHttpRequest",
@@ -808,7 +808,7 @@ function iniciarIndex(config = {}) {
               "Ocurrió un error inesperado al exportar el reporte.",
           ).then(() => {
             if (err && err.redirigir) {
-              window.location.href = err.redirigir;
+              window.location.href = appUrl(err.redirigir);
             }
           });
         });

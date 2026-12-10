@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 $conexion = null;
 $actualizado = false;
@@ -147,7 +147,7 @@ if ($actualizado) {
         exit;
     }
     $paramOk = ($accion === 'reactivar') ? 'reactivado' : 'eliminado';
-    $urlRedir = "index.php?ok={$paramOk}&art=" . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : '');
+    $urlRedir = urlPublic("index.php?ok={$paramOk}&art=" . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : ''));
     header("Location: {$urlRedir}");
     exit;
 }
@@ -169,14 +169,14 @@ if ($esAjax && $error !== null) {
 <head>
     <meta charset="UTF-8">
     <title>Error</title>
-    <link rel="stylesheet" href="css/estilos.css?v=<?= file_exists(__DIR__ . '/css/estilos.css') ? filemtime(__DIR__ . '/css/estilos.css') : time() ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
 </head>
 <body>
 <main class="contenedor">
     <div class="alerta alerta-error">
         <?= htmlspecialchars((string) $error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
     </div>
-    <a href="index.php" class="btn btn-primario">Volver al inicio</a>
+    <a href="<?= h(urlPublic('index.php')) ?>" class="btn btn-primario">Volver al inicio</a>
 </main>
 </body>
 </html>

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 header('Content-Type: application/json; charset=utf-8');
 

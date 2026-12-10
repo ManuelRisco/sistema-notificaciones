@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 const PAGINA_PUBLICA = true;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 // Si se solicita cerrar sesión, invalidar la sesión antes de comprobar si está autenticado
 if (isset($_GET['logout'])) {
@@ -13,7 +13,7 @@ if (isset($_GET['logout'])) {
 
 // Si el usuario ya está autenticado, redirigir a la selección de almacén
 if (estaAutenticado()) {
-    header('Location: seleccionar_almacen.php');
+    header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
     exit;
 }
 
@@ -48,12 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'exito' => true,
-                'redirigir' => 'seleccionar_almacen.php'
+                'redirigir' => 'auth/seleccionar_almacen.php'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
-        header('Location: seleccionar_almacen.php');
+        header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
         exit;
 
     } catch (Throwable $e) {
@@ -77,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar Sesión - Sistema de Alertas de Stock</title>
+    <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/login.css')) ?>">
@@ -101,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="button" class="alerta-login-cerrar" onclick="cerrarAlerta(this.parentElement)" title="Cerrar">&times;</button>
         </div>
 
-        <form id="form-login" method="POST" action="login.php" class="login-form" autocomplete="off">
+        <form id="form-login" method="POST" action="<?= h(urlPublic('auth/login.php')) ?>" class="login-form" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generarTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="campo">

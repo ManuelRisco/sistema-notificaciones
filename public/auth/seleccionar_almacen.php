@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 // Comprobar que el usuario tenga sesión activa
 requerirAutenticacion();
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         establecerAlmacenActivo($almSeleccionado);
 
-        header('Location: index.php');
+        header('Location: ' . urlPublic('index.php'));
         exit;
     } catch (Throwable $e) {
         $error = $e->getMessage();
@@ -47,7 +47,7 @@ if (isset($_GET['alm'])) {
     $almParam = trim((string) $_GET['alm']);
     try {
         establecerAlmacenActivo($almParam);
-        header('Location: index.php');
+        header('Location: ' . urlPublic('index.php'));
         exit;
     } catch (Throwable $e) {
         $error = $e->getMessage();
@@ -60,6 +60,7 @@ if (isset($_GET['alm'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lista de Almacenes - Sistema de Alertas de Stock</title>
+    <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/modales.css')) ?>">
@@ -72,7 +73,7 @@ if (isset($_GET['alm'])) {
     $tituloEncabezado = 'LISTA DE ALMACENES';
     $usuarioEncabezado = $usuario;
     $accionesEncabezadoHtml = '';
-    require __DIR__ . '/includes/encabezado_usuario.php';
+    require dirname(__DIR__) . '/includes/encabezado_usuario.php';
     ?>
 
     <?php if (!empty($almacenesAutorizados)): ?>
@@ -82,7 +83,7 @@ if (isset($_GET['alm'])) {
                 $info = $todosSoportados[$almCodigo] ?? null;
                 if (!$info) continue;
                 ?>
-                <form method="POST" action="seleccionar_almacen.php" class="form-tarjeta-almacen">
+                <form method="POST" action="<?= h(urlPublic('auth/seleccionar_almacen.php')) ?>" class="form-tarjeta-almacen">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generarTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="alm_codigo" value="<?= htmlspecialchars($almCodigo, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -118,7 +119,7 @@ if (isset($_GET['alm'])) {
             <p class="almacenes-vacio-desc">
                 No tiene autorización para ingresar a ningún almacén registrado en el sistema. Comuníquese con el administrador para solicitar asignación en el sistema.
             </p>
-            <a href="logout.php" class="btn btn-secundario">
+            <a href="<?= h(urlPublic('auth/logout.php')) ?>" class="btn btn-secundario">
                 Cerrar Sesión
             </a>
         </div>

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 // 1.1 Protección del formulario de eliminación y componentes visuales
-require_once __DIR__ . '/seguridad.php';
+require_once __DIR__ . '/core/seguridad.php';
 require_once __DIR__ . '/includes/componentes_index.php';
 
 // Validar autorización y recuperar almacén activo
@@ -239,14 +239,14 @@ require __DIR__ . '/includes/layout_head.php';
     $tituloEncabezado = 'ALMACÉN - ' . strtoupper(getNombreAlmacen($almActivo));
     ob_start();
     ?>
-        <a href="seleccionar_almacen.php" class="btn btn-secundario" title="Cambiar de almacén">
+        <a href="<?= h(urlPublic('auth/seleccionar_almacen.php')) ?>" class="btn btn-secundario" title="Cambiar de almacén">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 <polyline points="9 22 9 12 15 12 15 22"></polyline>
             </svg>
             Cambiar Almacén
         </a>
-        <form action="ejecutar_manual.php" method="POST" class="form-ejecutar-manual" title="revisar stock manualmente">
+        <form action="<?= h(urlPublic('api/ejecutar_manual.php')) ?>" method="POST" class="form-ejecutar-manual" title="revisar stock manualmente">
             <input type="hidden" name="csrf_token" value="<?= h(generarTokenCsrf()) ?>">
             <input type="hidden" name="almacen" value="<?= h($almActivo) ?>">
             <button type="submit" class="btn btn-ejecutar">
@@ -258,7 +258,7 @@ require __DIR__ . '/includes/layout_head.php';
                 + Crear grupo
             </button>
         <?php endif; ?>
-        <a href="crear.php" class="btn btn-primario" title="Crear nuevo registro">
+        <a href="<?= h(urlPublic('stock/crear.php')) ?>" class="btn btn-primario" title="Crear nuevo registro">
             + Nuevo registro
         </a>
     <?php

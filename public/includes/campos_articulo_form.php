@@ -155,7 +155,7 @@ $idGrupo = $idGrupo ?? null;
     <button type="submit" class="btn btn-primario">
         <?= h($textoBotonGuardar) ?>
     </button>
-    <a href="index.php" class="btn btn-secundario">
+    <a href="<?= h(urlPublic('index.php')) ?>" class="btn btn-secundario">
         Cancelar
     </a>
 </div>

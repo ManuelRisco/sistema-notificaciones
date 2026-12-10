@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
 // Validar autorización y obtener el almacén activo
 $almCodigo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($guardado) {
-        $urlDestino = 'index.php?ok=creado&art=' . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : '');
+        $urlDestino = urlPublic('index.php?ok=creado&art=' . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : ''));
         header('Location: ' . $urlDestino);
         exit;
     }
@@ -158,13 +158,13 @@ if ($esPorCategoria) {
 $nombreBD = getDatabaseName();
 $tituloPagina = 'Nuevo registro de stock';
 $jsHeadAdicionales = ['js/catalogo-modal.js', 'js/formulario-articulo.js'];
-require __DIR__ . '/includes/layout_head.php';
+require dirname(__DIR__) . '/includes/layout_head.php';
 ?>
 <main class="contenedor contenedor-formulario">
     <?php
     $tituloEncabezado = 'Nuevo registro - ' . $almNombre;
-    $accionesEncabezadoHtml = '<a href="index.php" class="btn btn-secundario">← Volver</a>';
-    require __DIR__ . '/includes/encabezado_usuario.php';
+    $accionesEncabezadoHtml = '<a href="' . h(urlPublic('index.php')) . '" class="btn btn-secundario">← Volver</a>';
+    require dirname(__DIR__) . '/includes/encabezado_usuario.php';
     ?>
 
     <form method="POST" class="formulario">
@@ -210,7 +210,7 @@ require __DIR__ . '/includes/layout_head.php';
         $textoBotonGuardar = 'Guardar registro';
         $ocultarClasificacion = $esPorCategoria;
         $mostrarSelectorGrupo = $esPorCategoria;
-        require __DIR__ . '/includes/campos_articulo_form.php';
+        require dirname(__DIR__) . '/includes/campos_articulo_form.php';
         ?>
     </form>
 </main>

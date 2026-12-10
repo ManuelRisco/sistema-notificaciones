@@ -58,6 +58,7 @@ trait StockSqlBaseTrait
     /**
      * Expresión que calcula el stock físico (ingresos - salidas) de los movimientos.
      * Requiere los alias a = log_detmov y b = log_cabmov.
+     * Ingresos - Salidas
      */
     private function expresionStock(): string
     {
@@ -157,7 +158,8 @@ trait StockSqlBaseTrait
     /**
      * CTE StockCalculado: stock físico consolidado de UN artículo en uno o más almacenes.
      * Devuelve el SQL del CTE y los parámetros de almacén (luego el llamador agrega empresa y artículo).
-     *
+     * Stock real de 1 artículo puntual
+     * 
      * @param string[] $almacenes Códigos de almacén del ERP a consolidar.
      * @return array{sql: string, params: string[]}
      */
@@ -204,7 +206,8 @@ trait StockSqlBaseTrait
      * Cuando se indica un almacén, filtra los movimientos por todos los almacenes de consulta
      * asociados (ej.: `b.alm_codigo IN (?, ?, ?)` para Materia Prima).
      * Cuando `$almCodigo` es null, aplica dinámicamente el mapeo de cada almacén compuesto configurado.
-     *
+     * Stock real de artículos configurados
+     * 
      * @return array{sql: string, params: string[]}
      */
     private function cteStockConfigurado(?string $almCodigo = null, string $condicionExtra = ''): array
@@ -292,6 +295,7 @@ trait StockSqlBaseTrait
     /**
      * CTE reutilizable para calcular el stock físico consolidado por categoría (mae_linea)
      * sumando todos los artículos de cada categoría a través de todos los almacenes asociados.
+     * Stock real consolidado por categoría
      *
      * @return array{sql: string, params: array}
      */

@@ -323,7 +323,7 @@ function mostrarModalCatalogo(
         });
 
         fetchJson(
-          `consultar_articulo.php?${params.toString()}`,
+          appUrl(`api/consultar_articulo.php?${params.toString()}`),
           { signal: abortController.signal },
           "No se pudo cargar el catálogo.",
         )

@@ -779,7 +779,7 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
     });
 
     fetchJson(
-      `consultar_articulo.php?${params.toString()}`,
+      appUrl(`api/consultar_articulo.php?${params.toString()}`),
       { signal: controller.signal },
       "No se pudo cargar el desglose de artículos.",
     )

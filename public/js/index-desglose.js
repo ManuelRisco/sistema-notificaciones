@@ -30,7 +30,9 @@ function iniciarModalesCategoriaIndex(ctx) {
         showConfirmButton: false,
         showCloseButton: true,
         didOpen: () => {
-          const url = `consultar_articulo.php?desglose=1&grupo=${encodeURIComponent(idGrupo)}&alm=${encodeURIComponent(almacenParam || almCodigoActivo || "")}`;
+          const url = appUrl(
+            `api/consultar_articulo.php?desglose=1&grupo=${encodeURIComponent(idGrupo)}&alm=${encodeURIComponent(almacenParam || almCodigoActivo || "")}`,
+          );
           fetchJson(url, {}, "No se pudo cargar el desglose del grupo.")
             .then((data) => {
               const almacenes = Array.isArray(data.almacenes)
@@ -218,7 +220,9 @@ function iniciarModalesCategoriaIndex(ctx) {
         showConfirmButton: false,
         showCloseButton: true,
         didOpen: () => {
-          const url = `gestionar_articulos_categoria.php?accion=listar_pendientes&alm=${encodeURIComponent(almCodigoActivo)}`;
+          const url = appUrl(
+            `api/gestionar_articulos_categoria.php?accion=listar_pendientes&alm=${encodeURIComponent(almCodigoActivo)}`,
+          );
           fetchJson(
             url,
             {},
@@ -522,7 +526,7 @@ function iniciarModalesCategoriaIndex(ctx) {
           fd.append("id_grupo", idGrupoNuevo);
 
           fetchJson(
-            "gestionar_grupos.php",
+            appUrl("api/gestionar_grupos.php"),
             { method: "POST", body: fd },
             "No se pudo asignar la categoría.",
           )

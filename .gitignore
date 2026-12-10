@@ -3,18 +3,25 @@
 .env.*
 !.env.example
 
-# 2. Dependencias y cachés de herramientas
+# 2. Dependencias y cachés de herramientas (composer.lock se mantiene versionado)
 /vendor/
 /node_modules/
+composer.phar
 .phpunit.result.cache
+.phpunit.cache/
 .php-cs-fixer.cache
+/cache/
+/tmp/
 
 # 3. Registros de ejecución (logs) y candados de concurrencia
 /logs/
 *.log
+alerta_proceso.lock
+*.pid
 
-# 4. Archivos generados, temporales y de depuración
+# 4. Exportaciones, archivos temporales y depuración
 *.xlsx
+*.xls
 *.tmp
 *.temp
 *.bak
@@ -25,7 +32,7 @@
 error_log
 php_errors.log
 
-# 5. Archivos del sistema operativo
+# 5. Archivos del sistema operativo (Windows / macOS)
 Thumbs.db
 ehthumbs.db
 Desktop.ini
@@ -34,7 +41,12 @@ $RECYCLE.BIN/
 .DS_Store
 ._*
 
-# 6. Entornos de desarrollo y configuración local de IDEs / editores
+# 6. IDEs, editores y configuración local
 .idea/
 .vscode/
 *.iml
+*.code-workspace
+.antigravity/
+.gemini/
+.cursor/
+.claude/

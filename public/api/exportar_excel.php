@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Manue\SistemaNotificaciones\Excel\Service\ExcelExportService;
 use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
-require_once __DIR__ . '/seguridad.php';
+require_once dirname(__DIR__) . '/core/seguridad.php';
 
-$raizProyecto = dirname(__DIR__);
+$raizProyecto = dirname(__DIR__, 2);
 
 // Requiere sesión activa y almacén autorizado
 $almActivo = requerirAlmacenAutorizado();
@@ -15,7 +15,7 @@ $usuario = obtenerUsuarioAutenticado();
 $esAdminGlobal = usuarioEsAdministradorGlobal($usuario);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
+    header('Location: ' . urlPublic('index.php'));
     exit;
 }
 
@@ -204,7 +204,7 @@ try {
     }
 
     $_SESSION['flash_error'] = 'Error al exportar a Excel: ' . $e->getMessage();
-    header('Location: index.php');
+    header('Location: ' . urlPublic('index.php'));
     exit;
 } finally {
     if ($conexion !== null && $conexion !== false) {

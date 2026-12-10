@@ -29,10 +29,10 @@ $estilosHref = function_exists('assetUrl') ? assetUrl('css/estilos.css') : 'css/
             <?= htmlspecialchars((string) ($mensaje ?? ''), ENT_QUOTES, 'UTF-8') ?>
         </p>
         <div class="error-autorizacion-acciones">
-            <a href="seleccionar_almacen.php" class="btn btn-primario">
+            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('auth/seleccionar_almacen.php') : 'auth/seleccionar_almacen.php', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primario">
                 Ir a Selección de Almacén
             </a>
-            <a href="logout.php" class="btn btn-secundario">
+            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('auth/logout.php') : 'auth/logout.php', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secundario">
                 Cerrar Sesión
             </a>
         </div>

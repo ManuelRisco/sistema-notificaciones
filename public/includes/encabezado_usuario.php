@@ -34,7 +34,7 @@ $urlToggleDark = '?' . http_build_query($paramsToggleDark);
                         <span class="usuario-sesion-nombre"><?= h(!empty($usuarioEncabezado['usr_nombre']) ? $usuarioEncabezado['usr_nombre'] : ($usuarioEncabezado['usr_codigo'] ?? '')) ?></span>
                     </strong>
                 </div>
-                <a href="logout.php" class="btn btn-logout" title="Cerrar sesión">
+                <a href="<?= h(urlPublic('auth/logout.php')) ?>" class="btn btn-logout" title="Cerrar sesión">
                     Salir
                 </a>
             <?php endif; ?>
