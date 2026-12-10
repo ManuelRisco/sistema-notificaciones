@@ -332,6 +332,67 @@ function leerFiltrosYOrdenListado(array $origen, bool $esPorCategoria, bool $fil
     ];
 }
 
+/**
+ * Decodifica y normaliza la selección de artículos enviada por POST en crear.php / editar.php.
+ *
+ * @return array<int, array{lin_codigo: string, art_codigo: string, estado: string}>
+ */
+function parsearSeleccionArticulosPost(string $jsonRaw, string $linCodigo): array
+{
+    $selDec = json_decode($jsonRaw, true);
+    if (!is_array($selDec) || empty($selDec)) {
+        return [];
+    }
+
+    $items = [];
+    foreach ($selDec as $itSel) {
+        if (!is_array($itSel)) {
+            continue;
+        }
+        $codArt = trim((string) ($itSel['art_codigo'] ?? ''));
+        $estArt = strtoupper(trim((string) ($itSel['estado'] ?? '')));
+        if ($codArt !== '' && in_array($estArt, ['ACTIVO', 'EXCLUIDO'], true)) {
+            $items[] = [
+                'lin_codigo' => $linCodigo,
+                'art_codigo' => $codArt,
+                'estado' => $estArt,
+            ];
+        }
+    }
+    return $items;
+}
+
+/**
+ * Valida código de artículo/categoría y stock mínimo entero para formularios crear.php / editar.php.
+ */
+function validarCamposConfiguracionPost(
+    string $artCodigo,
+    string $stockMinimo,
+    bool $esPorCategoria,
+    bool $permitirStockVacio = false
+): void {
+    if ($artCodigo === '' || (!$permitirStockVacio && $stockMinimo === '')) {
+        throw new RuntimeException(
+            $esPorCategoria
+                ? 'El código de categoría y el stock mínimo son obligatorios.'
+                : 'El código de artículo y el stock mínimo son obligatorios.'
+        );
+    }
+
+    $maxLen = $esPorCategoria ? 3 : 30;
+    if (strlen($artCodigo) > $maxLen) {
+        throw new RuntimeException(
+            $esPorCategoria
+                ? 'El código de categoría admite máximo 3 caracteres.'
+                : 'El código del artículo admite máximo 30 caracteres.'
+        );
+    }
+
+    if (!$permitirStockVacio && !preg_match('/^\d{1,9}$/D', $stockMinimo)) {
+        throw new RuntimeException('El stock mínimo debe ser un número entero positivo o cero.');
+    }
+}
+
 require_once __DIR__ . '/autenticacion.php';
 
 // Si no es una página pública (como login.php o logout.php), exigir sesión

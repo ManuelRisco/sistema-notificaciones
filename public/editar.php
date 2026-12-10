@@ -79,37 +79,11 @@ try {
 
         $stockDeshabilitadoPorGrupo = ($esPorCategoria && $idGrupo !== null && $stockMinimo === '');
 
-        // 5. Validar campos obligatorios.
-        if ($artCodigo === '' || (!$stockDeshabilitadoPorGrupo && $stockMinimo === '')) {
-            throw new RuntimeException(
-                $esPorCategoria
-                    ? 'El código de categoría y el stock mínimo son obligatorios.'
-                    : 'El código de artículo y el stock mínimo son obligatorios.'
-            );
-        }
-
-        // 6. Validar disponible (solo 0 o 1).
+        // 5. Validar campos obligatorios, longitud y disponible.
         if (!in_array($disponible, [0, 1], true)) {
-            throw new RuntimeException(
-                'El valor del campo disponible no es válido.'
-            );
+            throw new RuntimeException('El valor del campo disponible no es válido.');
         }
-
-        // 7. Validar longitud del código.
-        if (strlen($artCodigo) > $maxLenCodigo) {
-            throw new RuntimeException(
-                $esPorCategoria
-                    ? 'El código de categoría admite máximo 3 caracteres.'
-                    : 'El código de artículo admite máximo 30 caracteres.'
-            );
-        }
-
-        // 8. Validar entero positivo o cero.
-        if (!$stockDeshabilitadoPorGrupo && !preg_match('/^\d{1,9}$/D', $stockMinimo)) {
-            throw new RuntimeException(
-                'El stock mínimo debe ser un número entero positivo o cero.'
-            );
-        }
+        validarCamposConfiguracionPost($artCodigo, $stockMinimo, $esPorCategoria, $stockDeshabilitadoPorGrupo);
 
         // 9. Recuperar los valores actuales desde SQL Server.
         $registroActual = $repositorio->obtenerConfiguracion(
@@ -173,38 +147,21 @@ try {
             && $repositorio->tieneTablaCategoriaArticulo()
             && (string) ($_POST['articulos_seleccion_enviada'] ?? '0') === '1'
         ) {
-            $selDec = json_decode((string) ($_POST['articulos_seleccion_json'] ?? '[]'), true);
-            if (is_array($selDec) && !empty($selDec)) {
-                foreach ($selDec as $itSel) {
-                    if (!is_array($itSel)) {
-                        continue;
-                    }
-                    $codArtSel = trim((string) ($itSel['art_codigo'] ?? ''));
-                    $estArtSel = strtoupper(trim((string) ($itSel['estado'] ?? '')));
-                    if ($codArtSel !== '' && in_array($estArtSel, ['ACTIVO', 'EXCLUIDO'], true)) {
-                        $itemsSeleccionArticulos[] = [
-                            'lin_codigo' => $artCodigo,
-                            'art_codigo' => $codArtSel,
-                            'estado' => $estArtSel,
-                        ];
+            $itemsSeleccionArticulos = parsearSeleccionArticulosPost((string) ($_POST['articulos_seleccion_json'] ?? '[]'), $artCodigo);
+            if (!empty($itemsSeleccionArticulos)) {
+                $actualesArts = $repositorio->listarArticulosPorCategoria($empOriginal, $almOriginal, $artCodigo);
+                $mapaActualArts = [];
+                foreach ($actualesArts as $artDb) {
+                    $cDb = trim((string) ($artDb['art_codigo'] ?? ''));
+                    if ($cDb !== '') {
+                        $mapaActualArts[$cDb] = strtoupper(trim((string) ($artDb['estado_articulo'] ?? '')));
                     }
                 }
-
-                if (!empty($itemsSeleccionArticulos)) {
-                    $actualesArts = $repositorio->listarArticulosPorCategoria($empOriginal, $almOriginal, $artCodigo);
-                    $mapaActualArts = [];
-                    foreach ($actualesArts as $artDb) {
-                        $cDb = trim((string) ($artDb['art_codigo'] ?? ''));
-                        if ($cDb !== '') {
-                            $mapaActualArts[$cDb] = strtoupper(trim((string) ($artDb['estado_articulo'] ?? '')));
-                        }
-                    }
-                    foreach ($itemsSeleccionArticulos as $itNuevo) {
-                        $estPrevio = $mapaActualArts[$itNuevo['art_codigo']] ?? '';
-                        if ($estPrevio !== $itNuevo['estado']) {
-                            $articulosCambiaron = true;
-                            break;
-                        }
+                foreach ($itemsSeleccionArticulos as $itNuevo) {
+                    $estPrevio = $mapaActualArts[$itNuevo['art_codigo']] ?? '';
+                    if ($estPrevio !== $itNuevo['estado']) {
+                        $articulosCambiaron = true;
+                        break;
                     }
                 }
             }

@@ -588,6 +588,10 @@ require __DIR__ . '/includes/layout_head.php';
     </div>
 </main>
 
+<?php if ($esPorCategoria): ?>
+<script src="<?= h(assetUrl('js/index-grupos.js')) ?>"></script>
+<script src="<?= h(assetUrl('js/index-desglose.js')) ?>"></script>
+<?php endif; ?>
 <script src="<?= h(assetUrl('js/index.js')) ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

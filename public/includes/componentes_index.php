@@ -406,7 +406,7 @@ function renderFilasTablaConfiguracion(
                     <?php if ($costoDolarFila !== null && $costoDolarFila > 0): ?>
                         <strong><?= h(formatearCostoDolar($costoDolarFila)) ?></strong>
                     <?php else: ?>
-                        <span class="badge badge-sin-datos" title="Sin órdenes de compra en dólares (tmo 001)">—</span>
+                        <span class="badge badge-sin-datos" title="Sin órdenes de compra válidas (tmo 001)">—</span>
                     <?php endif; ?>
                 </td>
             <?php endif; ?>

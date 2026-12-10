@@ -24,7 +24,9 @@ $darkMode = function_exists('aplicarModoOscuro') ? aplicarModoOscuro() : false;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= h($tituloPagina) ?></title>
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
+    <script src="<?= h(assetUrl('js/desglose.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/modales.css')) ?>">
     <?php foreach ($cssAdicionales as $cssRel): ?>
         <link rel="stylesheet" href="<?= h(assetUrl($cssRel)) ?>">
     <?php endforeach; ?>

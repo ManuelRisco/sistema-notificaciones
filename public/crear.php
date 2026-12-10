@@ -50,27 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // 3. Validar campos.
-        if ($artCodigo === '' || $stockMinimo === '') {
-            throw new RuntimeException(
-                $esPorCategoria
-                    ? 'El código de categoría y el stock mínimo son obligatorios.'
-                    : 'El código de artículo y el stock mínimo son obligatorios.'
-            );
-        }
-
-        if (strlen($artCodigo) > $maxLenCodigo) {
-            throw new RuntimeException(
-                $esPorCategoria
-                    ? 'El código de categoría admite máximo 3 caracteres.'
-                    : 'El código del artículo admite máximo 30 caracteres.'
-            );
-        }
-
-        if (!preg_match('/^\d{1,9}$/D', $stockMinimo)) {
-            throw new RuntimeException(
-                'El stock mínimo debe ser un número entero positivo o cero.'
-            );
-        }
+        validarCamposConfiguracionPost($artCodigo, $stockMinimo, $esPorCategoria);
 
         // 4. Conectar con SQL Server.
         $conexion = getSqlServerConn();
@@ -135,26 +115,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             && $repositorio->tieneTablaCategoriaArticulo()
             && (string) ($_POST['articulos_seleccion_enviada'] ?? '0') === '1'
         ) {
-            $selDec = json_decode((string) ($_POST['articulos_seleccion_json'] ?? '[]'), true);
-            if (is_array($selDec) && !empty($selDec)) {
-                $itemsSel = [];
-                foreach ($selDec as $itSel) {
-                    if (!is_array($itSel)) {
-                        continue;
-                    }
-                    $codArtSel = trim((string) ($itSel['art_codigo'] ?? ''));
-                    $estArtSel = strtoupper(trim((string) ($itSel['estado'] ?? '')));
-                    if ($codArtSel !== '' && in_array($estArtSel, ['ACTIVO', 'EXCLUIDO'], true)) {
-                        $itemsSel[] = [
-                            'lin_codigo' => $artCodigo,
-                            'art_codigo' => $codArtSel,
-                            'estado' => $estArtSel,
-                        ];
-                    }
-                }
-                if (!empty($itemsSel)) {
-                    $repositorio->guardarSeleccionArticulosCategoria($empCodigo, $almCodigo, $itemsSel);
-                }
+            $itemsSel = parsearSeleccionArticulosPost((string) ($_POST['articulos_seleccion_json'] ?? '[]'), $artCodigo);
+            if (!empty($itemsSel)) {
+                $repositorio->guardarSeleccionArticulosCategoria($empCodigo, $almCodigo, $itemsSel);
             }
         }
 
@@ -194,7 +157,7 @@ if ($esPorCategoria) {
 
 $nombreBD = getDatabaseName();
 $tituloPagina = 'Nuevo registro de stock';
-$jsHeadAdicionales = ['js/formulario-articulo.js'];
+$jsHeadAdicionales = ['js/catalogo-modal.js', 'js/formulario-articulo.js'];
 require __DIR__ . '/includes/layout_head.php';
 ?>
 <main class="contenedor contenedor-formulario">

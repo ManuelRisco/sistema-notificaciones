@@ -17,6 +17,7 @@
         "php": "^8.2",
         "ext-sqlsrv": "*",
         "phpmailer/phpmailer": "^7.1",
-        "vlucas/phpdotenv": "^5.8"
+        "vlucas/phpdotenv": "^5.8",
+        "phpoffice/phpspreadsheet": "^5.12"
     }
 }

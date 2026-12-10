@@ -62,6 +62,7 @@ if (isset($_GET['alm'])) {
     <title>Lista de Almacenes - Sistema de Alertas de Stock</title>
     <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/modales.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/almacenes.css')) ?>">
     <script src="<?= h(assetUrl('js/sweetalert2.all.min.js')) ?>"></script>
 </head>
