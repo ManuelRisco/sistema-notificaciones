@@ -261,7 +261,7 @@ $mostrarFormulario = $registroEncontrado || $esPost;
 
 $nombreBD = getDatabaseName();
 $tituloPagina = 'Editar Stock Mínimo';
-$jsHeadAdicionales = ['js/formulario-articulo.js'];
+$jsHeadAdicionales = ['js/stock/formulario-articulo.js'];
 require dirname(__DIR__) . '/includes/layout_head.php';
 ?>
 <main class="contenedor contenedor-formulario">

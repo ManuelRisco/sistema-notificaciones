@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar Sesión - Sistema de Alertas de Stock</title>
     <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
-    <script src="<?= h(assetUrl('js/comun.js')) ?>"></script>
+    <script src="<?= h(assetUrl('js/core/comun.js')) ?>"></script>
     <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/login.css')) ?>">
 </head>
@@ -161,6 +161,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </div>
 
-<script src="<?= h(assetUrl('js/login.js')) ?>"></script>
+<script src="<?= h(assetUrl('js/auth/login.js')) ?>"></script>
 </body>
 </html>

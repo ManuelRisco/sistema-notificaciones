@@ -157,7 +157,7 @@ if ($esPorCategoria) {
 
 $nombreBD = getDatabaseName();
 $tituloPagina = 'Nuevo registro de stock';
-$jsHeadAdicionales = ['js/catalogo-modal.js', 'js/formulario-articulo.js'];
+$jsHeadAdicionales = ['js/stock/catalogo-modal.js', 'js/stock/formulario-articulo.js'];
 require dirname(__DIR__) . '/includes/layout_head.php';
 ?>
 <main class="contenedor contenedor-formulario">
