@@ -166,7 +166,7 @@
 }
 
 .catalogo-lista {
-    max-height: 400px;
+    max-height: min(55vh, 480px);
     overflow-y: auto;
     overflow-x: auto;
     border: 1px solid var(--color-borde);
@@ -205,6 +205,10 @@
     text-align: left;
 }
 
+.catalogo-tabla thead {
+    background: var(--color-th-bg);
+}
+
 .catalogo-tabla thead th {
     background: var(--color-th-bg);
     color: var(--color-th-texto);
@@ -216,18 +220,44 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    border: none;
+    box-shadow:
+        inset -1px 0 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+        -1px 0 0 var(--color-th-bg);
     vertical-align: middle;
     white-space: nowrap;
     word-break: normal;
     overflow-wrap: normal;
 }
 
+.catalogo-tabla thead th:first-child {
+    box-shadow:
+        inset -1px 0 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.catalogo-tabla thead th:last-child {
+    box-shadow:
+        inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+        -1px 0 0 var(--color-th-bg);
+}
+
 .catalogo-tabla tbody td {
     border-bottom: 1px solid var(--color-borde);
+    border-right: 1px solid var(--color-borde);
     vertical-align: middle;
     word-break: normal;
     overflow-wrap: break-word;
+}
+
+.catalogo-tabla tfoot td {
+    border-right: 1px solid var(--color-borde);
+}
+
+.catalogo-tabla tbody td:last-child,
+.catalogo-tabla tfoot td:last-child {
+    border-right: none;
 }
 
 .catalogo-tabla tbody tr:last-child td {
@@ -427,8 +457,7 @@
 }
 
 .desglose-tabla td.desglose-valor-cero {
-    color: var(--color-texto-muted);
-    opacity: 0.7;
+    color: var(--color-placeholder);
 }
 
 .desglose-tabla tfoot tr.desglose-footer-total td {
@@ -528,7 +557,8 @@ tr.fila-art-pendiente td {
 }
 
 tr.fila-art-excluido td {
-    opacity: 0.62;
+    color: var(--color-texto-muted);
+    background-color: rgba(100, 116, 139, 0.04);
 }
 
 html.dark-mode tr.fila-art-pendiente td {
@@ -619,7 +649,7 @@ html.dark-mode .form-articulos-acciones .btn-art-excluir:hover {
 }
 
 tr.fila-art-no-contado td {
-    opacity: 0.72;
+    color: var(--color-texto-muted);
 }
 
 .btn-guardar-resaltado {

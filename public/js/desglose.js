@@ -211,6 +211,64 @@ function renderizarTablaDesgloseArticulos(
   ).trim();
   const seleccionMapa =
     opciones.seleccionMapa instanceof Map ? opciones.seleccionMapa : null;
+  const contenedorBarra = opciones.contenedorBarra || null;
+
+  function manejarClickAccionesSeleccion(ev) {
+    const mapa = contenedorLista.__seleccionMapa;
+    const datos = contenedorLista.__datosDesglose;
+    const listaAll =
+      datos && Array.isArray(datos.articulos) ? datos.articulos : [];
+
+    const btnSelTodos = ev.target.closest(".js-sel-todos-desglose");
+    if (btnSelTodos && mapa instanceof Map) {
+      ev.preventDefault();
+      listaAll.forEach((a) => {
+        const c = String(a.codigo || "");
+        if (c) mapa.set(c, true);
+      });
+      if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+        contenedorLista.__alCambiarSeleccion();
+      }
+      return;
+    }
+
+    const btnSelNinguno = ev.target.closest(".js-sel-ninguno-desglose");
+    if (btnSelNinguno && mapa instanceof Map) {
+      ev.preventDefault();
+      listaAll.forEach((a) => {
+        const c = String(a.codigo || "");
+        if (c) mapa.set(c, false);
+      });
+      if (typeof contenedorLista.__alCambiarSeleccion === "function") {
+        contenedorLista.__alCambiarSeleccion();
+      }
+      return;
+    }
+
+    const btnGuardar = ev.target.closest(".js-guardar-seleccion-desglose");
+    if (
+      btnGuardar &&
+      typeof contenedorLista.__alGuardarSeleccion === "function"
+    ) {
+      ev.preventDefault();
+      const linCod = contenedorLista.__linCodigo || "";
+      const ctrlDatos = Boolean(datos && datos.control_articulos_activo);
+      const seleccion = listaAll.map((a) => {
+        const c = String(a.codigo || "");
+        const marcado =
+          mapa instanceof Map && mapa.has(c)
+            ? Boolean(mapa.get(c))
+            : !ctrlDatos ||
+              String(a.estado_articulo || "").toUpperCase() === "ACTIVO";
+        return {
+          lin_codigo: linCod,
+          art_codigo: c,
+          estado: marcado ? "ACTIVO" : "EXCLUIDO",
+        };
+      });
+      contenedorLista.__alGuardarSeleccion(seleccion, datos);
+    }
+  }
 
   function estaArticuloMarcado(art) {
     const cod = String(art.codigo || "");
@@ -270,62 +328,12 @@ function renderizarTablaDesgloseArticulos(
         }
       });
 
-      contenedorLista.addEventListener("click", function (ev) {
-        const mapa = contenedorLista.__seleccionMapa;
-        const datos = contenedorLista.__datosDesglose;
-        const listaAll =
-          datos && Array.isArray(datos.articulos) ? datos.articulos : [];
+      contenedorLista.addEventListener("click", manejarClickAccionesSeleccion);
+    }
 
-        const btnSelTodos = ev.target.closest(".js-sel-todos-desglose");
-        if (btnSelTodos && mapa instanceof Map) {
-          ev.preventDefault();
-          listaAll.forEach((a) => {
-            const c = String(a.codigo || "");
-            if (c) mapa.set(c, true);
-          });
-          if (typeof contenedorLista.__alCambiarSeleccion === "function") {
-            contenedorLista.__alCambiarSeleccion();
-          }
-          return;
-        }
-
-        const btnSelNinguno = ev.target.closest(".js-sel-ninguno-desglose");
-        if (btnSelNinguno && mapa instanceof Map) {
-          ev.preventDefault();
-          listaAll.forEach((a) => {
-            const c = String(a.codigo || "");
-            if (c) mapa.set(c, false);
-          });
-          if (typeof contenedorLista.__alCambiarSeleccion === "function") {
-            contenedorLista.__alCambiarSeleccion();
-          }
-          return;
-        }
-
-        const btnGuardar = ev.target.closest(".js-guardar-seleccion-desglose");
-        if (
-          btnGuardar &&
-          typeof contenedorLista.__alGuardarSeleccion === "function"
-        ) {
-          ev.preventDefault();
-          const linCod = contenedorLista.__linCodigo || "";
-          const ctrlDatos = Boolean(datos && datos.control_articulos_activo);
-          const seleccion = listaAll.map((a) => {
-            const c = String(a.codigo || "");
-            const marcado =
-              mapa instanceof Map && mapa.has(c)
-                ? Boolean(mapa.get(c))
-                : !ctrlDatos ||
-                  String(a.estado_articulo || "").toUpperCase() === "ACTIVO";
-            return {
-              lin_codigo: linCod,
-              art_codigo: c,
-              estado: marcado ? "ACTIVO" : "EXCLUIDO",
-            };
-          });
-          contenedorLista.__alGuardarSeleccion(seleccion, datos);
-        }
-      });
+    if (contenedorBarra && contenedorBarra.dataset.estadoBound !== "1") {
+      contenedorBarra.dataset.estadoBound = "1";
+      contenedorBarra.addEventListener("click", manejarClickAccionesSeleccion);
     }
   } else {
     contenedorLista.__alCambiarSeleccion = null;
@@ -580,8 +588,12 @@ function renderizarTablaDesgloseArticulos(
     cntCostoVisible > 0 ? sumaCostoVisible / cntCostoVisible : null;
   const txtCostoFooter = formatearCostoDolar(promCostoVisible);
 
+  if (contenedorBarra) {
+    contenedorBarra.innerHTML = barraSeleccionHtml;
+  }
+
   contenedorLista.innerHTML = `
-        ${barraSeleccionHtml}
+        ${contenedorBarra ? "" : barraSeleccionHtml}
         <table class="catalogo-tabla desglose-tabla">
             <thead>
                 <tr>
@@ -628,6 +640,7 @@ function construirHtmlPanelDesglose(prefijoId, textoInicial = "") {
                 Solo con stock
             </button>
         </div>
+        <div id="${prefijo}-barra-seleccion"></div>
         <div id="${prefijo}-lista" class="catalogo-lista">${contenidoInicial}</div>
     `;
 }
@@ -644,6 +657,9 @@ function construirHtmlPanelDesglose(prefijoId, textoInicial = "") {
 function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
   const buscadorEl = document.getElementById(`${prefijoId}-buscador`);
   const btnSoloStockEl = document.getElementById(`${prefijoId}-solo-stock`);
+  const barraSeleccionEl = document.getElementById(
+    `${prefijoId}-barra-seleccion`,
+  );
   const listaEl = document.getElementById(`${prefijoId}-lista`);
   const cache = opciones.usarCache ? new Map() : null;
 
@@ -685,6 +701,7 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
   function renderizar() {
     if (!datosActuales || !listaEl) return;
     renderizarTablaDesgloseArticulos(listaEl, datosActuales, {
+      contenedorBarra: barraSeleccionEl,
       filtroTexto: buscadorEl ? buscadorEl.value : "",
       soloConStock,
       linCodigo: datosActuales.lin_codigo || ultimoCodigo,
@@ -710,6 +727,9 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
       btnSoloStockEl.classList.remove("activo");
       btnSoloStockEl.setAttribute("aria-pressed", "false");
       btnSoloStockEl.textContent = "Solo con stock";
+    }
+    if (barraSeleccionEl) {
+      barraSeleccionEl.innerHTML = "";
     }
   }
 
@@ -764,6 +784,9 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
       return;
     }
 
+    if (barraSeleccionEl) {
+      barraSeleccionEl.innerHTML = "";
+    }
     if (listaEl) {
       listaEl.innerHTML =
         '<div class="catalogo-cargando">Cargando artículos de la categoría...</div>';

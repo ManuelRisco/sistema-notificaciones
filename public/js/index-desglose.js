@@ -49,70 +49,205 @@ function iniciarModalesCategoriaIndex(ctx) {
                 data.costo_dolar_formateado || "",
               );
 
-              let html = `
-                <div class="desglose-grupo-resumen">
-                    <span><strong>${categorias.length}</strong> ${categorias.length === 1 ? "categoría" : "categorías"}</span>
+              const categoriasPreparadas = categorias.map((cat) => {
+                const artsRaw = Array.isArray(cat.articulos)
+                  ? cat.articulos
+                  : [];
+                const arts = controlActivo
+                  ? artsRaw.filter(
+                      (a) =>
+                        String(a.estado_articulo || "").toUpperCase() ===
+                        "ACTIVO",
+                    )
+                  : artsRaw;
+                return {
+                  lin_codigo: String(cat.lin_codigo || ""),
+                  lin_nombre: String(cat.lin_nombre || ""),
+                  unidad_medida: String(cat.unidad_medida || ""),
+                  articulos: arts,
+                };
+              });
+
+              const totalArticulosGrupo = categoriasPreparadas.reduce(
+                (acc, c) => acc + c.articulos.length,
+                0,
+              );
+
+              const cont = Swal.getHtmlContainer();
+              if (!cont) return;
+
+              if (categoriasPreparadas.length === 0) {
+                cont.innerHTML = `
+                  <div class="desglose-modal">
+                    <div class="desglose-grupo-resumen">
+                      <span><strong>0</strong> categorías</span>
+                      <span>·</span>
+                      <span><strong>0</strong> artículos</span>
+                    </div>
+                    <div class="catalogo-vacio">Este grupo aún no tiene categorías asignadas.</div>
+                  </div>
+                `;
+                return;
+              }
+
+              const pillsCatsHtml =
+                categoriasPreparadas.length > 1
+                  ? `
+                    <div class="desglose-grupo-tabs" role="tablist" aria-label="Filtrar por categoría del grupo">
+                      <button type="button" class="desglose-grupo-tab activo" data-cat-filtro="">
+                        Todas <span class="desglose-grupo-tab-count">${totalArticulosGrupo}</span>
+                      </button>
+                      ${categoriasPreparadas
+                        .map(
+                          (c) => `
+                          <button type="button" class="desglose-grupo-tab" data-cat-filtro="${escapeHtml(c.lin_codigo)}" title="${escapeHtml(c.lin_codigo + " - " + c.lin_nombre)}">
+                            <strong>${escapeHtml(c.lin_codigo)}</strong> ${escapeHtml(c.lin_nombre)}
+                            <span class="desglose-grupo-tab-count">${c.articulos.length}</span>
+                          </button>
+                        `,
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : "";
+
+              cont.innerHTML = `
+                <div class="desglose-modal">
+                  <div class="desglose-grupo-resumen">
+                    <span><strong>${categoriasPreparadas.length}</strong> ${categoriasPreparadas.length === 1 ? "categoría" : "categorías"}</span>
                     <span>·</span>
-                    <span><strong>${Number(data.total_articulos) || 0}</strong> ${Number(data.total_articulos) === 1 ? "artículo" : "artículos"}</span>
+                    <span><strong>${Number(data.total_articulos) || totalArticulosGrupo}</strong> ${(Number(data.total_articulos) || totalArticulosGrupo) === 1 ? "artículo" : "artículos"}</span>
                     <span>·</span>
                     <span>Stock consolidado: <strong>${escapeHtml(data.stock_total_formateado || "0")}</strong></span>
                     <span>·</span>
                     <span>Prom. Costo: <strong>${escapeHtml(txtCostoGrupo)}</strong></span>
+                  </div>
+                  ${pillsCatsHtml}
+                  <div class="catalogo-controles">
+                    <input type="search" id="swal-grp-desglose-buscador" class="swal2-input catalogo-buscador" placeholder="Buscar artículo por código o nombre..." autocomplete="off">
+                    <button type="button" id="swal-grp-desglose-solo-stock" class="btn btn-secundario catalogo-btn-solo-stock" aria-pressed="false" title="Mostrar únicamente artículos con stock físico mayor a cero">
+                      Solo con stock
+                    </button>
+                  </div>
+                  <div id="swal-grp-desglose-lista" class="catalogo-lista desglose-grupo-lista"></div>
                 </div>
-                <div class="desglose-grupo-scroll">
               `;
 
-              if (categorias.length === 0) {
-                html +=
-                  '<div class="catalogo-vacio">Este grupo aún no tiene categorías asignadas.</div>';
-              } else {
-                const thAlms = construirThAlmacenesDesglose(
-                  almacenes,
-                  almNombres,
-                  { claseCol: "col-numerica", dobleLinea: false },
-                );
-                const colspanVacioGrp = 4 + almacenes.length * 2;
+              const listaGrpEl = cont.querySelector("#swal-grp-desglose-lista");
+              const buscadorGrpEl = cont.querySelector(
+                "#swal-grp-desglose-buscador",
+              );
+              const btnSoloStockGrpEl = cont.querySelector(
+                "#swal-grp-desglose-solo-stock",
+              );
+              let catFiltroActiva = "";
+              let soloStockGrp = false;
 
-                categorias.forEach((cat) => {
-                  const artsRaw = Array.isArray(cat.articulos)
-                    ? cat.articulos
-                    : [];
-                  const arts = controlActivo
-                    ? artsRaw.filter(
-                        (a) =>
-                          String(a.estado_articulo || "").toUpperCase() ===
-                          "ACTIVO",
-                      )
-                    : artsRaw;
-                  let rowsHtml = "";
-                  let tfootCatHtml = "";
-                  if (arts.length === 0) {
-                    rowsHtml = `<tr><td colspan="${colspanVacioGrp}" class="tabla-vacia">Sin artículos activos seleccionados en esta categoría.</td></tr>`;
+              const thAlms = construirThAlmacenesDesglose(
+                almacenes,
+                almNombres,
+              );
+              const totalColsGrp = 4 + almacenes.length * 2;
+
+              function renderTablaGrupoUnificada() {
+                if (!listaGrpEl) return;
+                const termino = buscadorGrpEl
+                  ? String(buscadorGrpEl.value || "")
+                      .trim()
+                      .toLowerCase()
+                  : "";
+
+                const catsVisibles = catFiltroActiva
+                  ? categoriasPreparadas.filter(
+                      (c) => c.lin_codigo === catFiltroActiva,
+                    )
+                  : categoriasPreparadas;
+
+                const acumGlobal = crearAcumuladorAlmacenesDesglose(almacenes);
+                let totStockGlobal = 0;
+                let totCostoSumaGlobal = 0;
+                let totCostoCntGlobal = 0;
+                let totArticulosVisibles = 0;
+                const unidadesGlobal = new Set();
+
+                let tbodyHtml = "";
+                const mostrarCabeceraCat =
+                  catsVisibles.length > 1 ||
+                  categoriasPreparadas.length > 1;
+
+                catsVisibles.forEach((cat) => {
+                  const artsFiltrados = cat.articulos.filter((a) => {
+                    if (soloStockGrp && (Number(a.stock_actual) || 0) <= 0) {
+                      return false;
+                    }
+                    if (termino !== "") {
+                      const cod = String(a.codigo || "").toLowerCase();
+                      const nom = String(a.nombre || "").toLowerCase();
+                      return cod.includes(termino) || nom.includes(termino);
+                    }
+                    return true;
+                  });
+
+                  if (
+                    artsFiltrados.length === 0 &&
+                    (termino !== "" || soloStockGrp)
+                  ) {
+                    return;
+                  }
+
+                  const acumCat = crearAcumuladorAlmacenesDesglose(almacenes);
+                  let totStockCat = 0;
+                  let totCostoSumaCat = 0;
+                  let totCostoCntCat = 0;
+                  const unidadesCat = new Set();
+
+                  let filasCatHtml = "";
+                  if (artsFiltrados.length === 0) {
+                    filasCatHtml = `<tr><td colspan="${totalColsGrp}" class="tabla-vacia">Sin artículos activos seleccionados en esta categoría.</td></tr>`;
                   } else {
-                    const acumCat = crearAcumuladorAlmacenesDesglose(almacenes);
-                    let totStockCat = 0;
-                    let totCostoSumaCat = 0;
-                    let totCostoCntCat = 0;
-                    const uCat =
-                      cat.unidad_medida && cat.unidad_medida !== "MIX"
-                        ? cat.unidad_medida
-                        : "";
-
-                    rowsHtml = arts
+                    filasCatHtml = artsFiltrados
                       .map((a) => {
+                        const uArt = String(a.unidad_medida || "").trim();
+                        if (uArt) {
+                          unidadesCat.add(uArt);
+                          unidadesGlobal.add(uArt);
+                        }
+
                         const tdsAlm = construirCeldasAlmacenesDesglose(
                           a,
                           almacenes,
-                          { claseCol: "col-numerica", acumulador: acumCat },
+                          { acumulador: acumCat },
                         );
+                        // Acumular también en el total global
+                        almacenes.forEach((codAlm) => {
+                          const infoAlm =
+                            a.stock_por_almacen && a.stock_por_almacen[codAlm];
+                          acumGlobal.stockPorAlm[codAlm] += infoAlm
+                            ? Number(infoAlm.valor) || 0
+                            : 0;
+                          acumGlobal.costoSumaPorAlm[codAlm] += infoAlm
+                            ? Number(infoAlm.costo_dolar_suma) || 0
+                            : 0;
+                          acumGlobal.costoCntPorAlm[codAlm] += infoAlm
+                            ? Number(infoAlm.costo_dolar_cnt) || 0
+                            : 0;
+                        });
+
                         const valTot = Number(a.stock_actual) || 0;
+                        const cSuma = Number(a.costo_dolar_suma) || 0;
+                        const cCnt = Number(a.costo_dolar_cnt) || 0;
                         totStockCat += valTot;
-                        totCostoSumaCat += Number(a.costo_dolar_suma) || 0;
-                        totCostoCntCat += Number(a.costo_dolar_cnt) || 0;
+                        totCostoSumaCat += cSuma;
+                        totCostoCntCat += cCnt;
+                        totStockGlobal += valTot;
+                        totCostoSumaGlobal += cSuma;
+                        totCostoCntGlobal += cCnt;
+                        totArticulosVisibles++;
+
                         const txtTot = formatearStockOCero(
                           valTot,
                           a.stock_formateado || "",
-                          a.unidad_medida || "",
+                          uArt,
                         );
                         const clsCeroTot =
                           Math.abs(valTot) < 0.000001
@@ -126,78 +261,159 @@ function iniciarModalesCategoriaIndex(ctx) {
                           txtCostoArt === "-" ? " desglose-valor-cero" : "";
 
                         return `
-                          <tr>
-                              <td class="catalogo-celda-codigo">${escapeHtml(a.codigo)}</td>
-                              <td class="catalogo-celda-nombre">${escapeHtml(a.nombre)}</td>
-                              ${tdsAlm}
-                              <td class="col-numerica${clsCeroTot}"><strong>${escapeHtml(txtTot)}</strong></td>
-                              <td class="col-numerica${clsCeroCostoArt}">${escapeHtml(txtCostoArt)}</td>
+                          <tr class="fila-catalogo-modal">
+                            <td class="catalogo-celda-codigo">${escapeHtml(a.codigo)}</td>
+                            <td class="catalogo-celda-nombre">${escapeHtml(a.nombre)}</td>
+                            ${tdsAlm}
+                            <td class="desglose-col-num desglose-col-total${clsCeroTot}">${escapeHtml(txtTot)}</td>
+                            <td class="desglose-col-num${clsCeroCostoArt}">${escapeHtml(txtCostoArt)}</td>
                           </tr>
                         `;
                       })
                       .join("");
+                  }
 
-                    const tdsFootAlm = construirTdsTotalesAlmacenesDesglose(
-                      almacenes,
-                      acumCat,
-                      uCat,
-                      "col-numerica",
-                    );
-                    const promCatFoot =
-                      totCostoCntCat > 0
-                        ? totCostoSumaCat / totCostoCntCat
-                        : null;
-                    const etiqTotCat =
-                      arts.length === 1
-                        ? "1 artículo"
-                        : `${arts.length} artículos`;
+                  const uCat =
+                    unidadesCat.size === 1
+                      ? Array.from(unidadesCat)[0]
+                      : cat.unidad_medida && cat.unidad_medida !== "MIX"
+                        ? cat.unidad_medida
+                        : "";
+                  const promCat =
+                    totCostoCntCat > 0
+                      ? totCostoSumaCat / totCostoCntCat
+                      : null;
 
-                    tfootCatHtml = `
-                      <tfoot>
-                        <tr class="desglose-footer-total">
-                          <td colspan="2">TOTAL (${escapeHtml(etiqTotCat)})</td>
-                          ${tdsFootAlm}
-                          <td class="col-numerica">${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</td>
-                          <td class="col-numerica">${escapeHtml(formatearCostoDolar(promCatFoot))}</td>
-                        </tr>
-                      </tfoot>
+                  if (mostrarCabeceraCat) {
+                    tbodyHtml += `
+                      <tr class="desglose-grupo-cat-fila">
+                        <td colspan="${totalColsGrp}">
+                          <div class="desglose-grupo-cat-fila-inner">
+                            <span class="desglose-grupo-cat-id">
+                              <span class="desglose-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span>
+                              <strong>${escapeHtml(cat.lin_nombre)}</strong>
+                              <span class="desglose-grupo-cat-cant">(${artsFiltrados.length} ${artsFiltrados.length === 1 ? "art." : "arts."})</span>
+                            </span>
+                            <span class="desglose-grupo-cat-meta">
+                              Stock: <strong>${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</strong>
+                              <span>·</span>
+                              Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(promCat))}</strong>
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
                     `;
                   }
 
-                  const txtCostoCat = formatearCostoDolar(
-                    cat.costo_dolar,
-                    cat.costo_dolar_formateado || "",
-                  );
+                  tbodyHtml += filasCatHtml;
 
-                  html += `
-                    <div class="desglose-grupo-bloque">
-                        <div class="desglose-grupo-cat-titulo">
-                            <span><strong>${escapeHtml(cat.lin_codigo)}</strong> - ${escapeHtml(cat.lin_nombre)}</span>
-                            <span class="desglose-grupo-cat-total">Stock categoría: <strong>${escapeHtml(cat.stock_total_formateado || "0")}</strong> (${arts.length} art.) · Prom. Costo: <strong>${escapeHtml(txtCostoCat)}</strong></span>
-                        </div>
-                        <div class="desglose-grupo-tabla-wrap">
-                            <table class="catalogo-tabla desglose-tabla">
-                                <thead>
-                                    <tr>
-                                        <th class="catalogo-th-codigo">Código</th>
-                                        <th class="catalogo-th-nombre">Artículo</th>
-                                        ${thAlms}
-                                        <th class="col-numerica">Stock Total</th>
-                                        <th class="col-numerica">Prom. Costo</th>
-                                    </tr>
-                                </thead>
-                                <tbody>${rowsHtml}</tbody>
-                                ${tfootCatHtml}
-                            </table>
-                        </div>
-                    </div>
-                  `;
+                  if (catsVisibles.length > 1 && artsFiltrados.length > 0) {
+                    const tdsSubAlm = construirTdsTotalesAlmacenesDesglose(
+                      almacenes,
+                      acumCat,
+                      uCat,
+                    );
+                    tbodyHtml += `
+                      <tr class="desglose-grupo-subtotal-fila">
+                        <td colspan="2">Subtotal ${escapeHtml(cat.lin_codigo)} (${artsFiltrados.length} ${artsFiltrados.length === 1 ? "artículo" : "artículos"})</td>
+                        ${tdsSubAlm}
+                        <td class="desglose-col-num">${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</td>
+                        <td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promCat))}</td>
+                      </tr>
+                    `;
+                  }
                 });
+
+                if (tbodyHtml === "") {
+                  listaGrpEl.innerHTML =
+                    '<div class="catalogo-vacio">No se encontraron artículos que coincidan con el filtro aplicado.</div>';
+                  return;
+                }
+
+                const uGlobal =
+                  unidadesGlobal.size === 1
+                    ? Array.from(unidadesGlobal)[0]
+                    : data.unidad_medida && data.unidad_medida !== "MIX"
+                      ? data.unidad_medida
+                      : "";
+                const tdsFootGlobal = construirTdsTotalesAlmacenesDesglose(
+                  almacenes,
+                  acumGlobal,
+                  uGlobal,
+                );
+                const promGlobal =
+                  totCostoCntGlobal > 0
+                    ? totCostoSumaGlobal / totCostoCntGlobal
+                    : null;
+                const etiqGlobal =
+                  totArticulosVisibles === 1
+                    ? "1 artículo"
+                    : `${totArticulosVisibles} artículos`;
+                const prefijoTotal =
+                  catsVisibles.length > 1 ? "TOTAL GRUPO" : "TOTAL";
+
+                listaGrpEl.innerHTML = `
+                  <table class="catalogo-tabla desglose-tabla">
+                    <thead>
+                      <tr>
+                        <th class="catalogo-th-codigo">Código</th>
+                        <th class="catalogo-th-nombre">Artículo</th>
+                        ${thAlms}
+                        <th class="desglose-col-num">Stock Total</th>
+                        <th class="desglose-col-num">Prom. Costo</th>
+                      </tr>
+                    </thead>
+                    <tbody>${tbodyHtml}</tbody>
+                    <tfoot>
+                      <tr class="desglose-footer-total">
+                        <td colspan="2">${prefijoTotal} (${escapeHtml(etiqGlobal)})</td>
+                        ${tdsFootGlobal}
+                        <td class="desglose-col-num">${escapeHtml(formatearStockOCero(totStockGlobal, "", uGlobal))}</td>
+                        <td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promGlobal))}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                `;
+                listaGrpEl.scrollTop = 0;
               }
 
-              html += "</div>";
-              const cont = Swal.getHtmlContainer();
-              if (cont) cont.innerHTML = html;
+              renderTablaGrupoUnificada();
+
+              cont.querySelectorAll(".desglose-grupo-tab").forEach((btn) => {
+                btn.addEventListener("click", function () {
+                  catFiltroActiva = String(btn.dataset.catFiltro || "");
+                  cont
+                    .querySelectorAll(".desglose-grupo-tab")
+                    .forEach((b) => b.classList.toggle("activo", b === btn));
+                  renderTablaGrupoUnificada();
+                });
+              });
+
+              if (buscadorGrpEl) {
+                buscadorGrpEl.addEventListener(
+                  "input",
+                  renderTablaGrupoUnificada,
+                );
+                buscadorGrpEl.addEventListener(
+                  "search",
+                  renderTablaGrupoUnificada,
+                );
+              }
+
+              if (btnSoloStockGrpEl) {
+                btnSoloStockGrpEl.addEventListener("click", function () {
+                  soloStockGrp = !soloStockGrp;
+                  btnSoloStockGrpEl.classList.toggle("activo", soloStockGrp);
+                  btnSoloStockGrpEl.setAttribute(
+                    "aria-pressed",
+                    soloStockGrp ? "true" : "false",
+                  );
+                  btnSoloStockGrpEl.textContent = soloStockGrp
+                    ? "✓ Solo con stock"
+                    : "Solo con stock";
+                  renderTablaGrupoUnificada();
+                });
+              }
             })
             .catch((err) => {
               const cont = Swal.getHtmlContainer();
