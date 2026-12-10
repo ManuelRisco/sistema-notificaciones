@@ -23,8 +23,8 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
 ```text
 sistema-notificaciones/
 ├── bin/
-│   ├── procesar_alertas.php                   # Proceso CLI (cron / Programador de tareas)
-│   └── ejecutar_alertas.bat                   # Lanzador para Windows Task Scheduler
+│   ├── procesar_alertas.php                   # Proceso CLI (Programador de tareas)
+│   └── ejecutar_alertas.bat                   # Lanzador para Windows Task
 ├── config/
 │   ├── almacenes.php                          # Catálogo de almacenes y modos de monitoreo
 │   ├── bootstrap.php                          # Autoload PSR-4 y carga de .env
@@ -34,7 +34,7 @@ sistema-notificaciones/
 │   ├── core/                                  # Seguridad y middleware web (protegido con .htaccess)
 │   │   ├── .htaccess
 │   │   ├── seguridad.php                      # Sesión, CSRF, rutas/assets y helpers de filtros
-│   │   └── autenticacion.php                  # Login, token HMAC y permisos por almacén
+│   │   └── autenticacion.php                  # Login y permisos por almacén
 │   ├── auth/                                  # Flujo de acceso y selección de almacén
 │   │   ├── login.php
 │   │   ├── logout.php
@@ -66,12 +66,12 @@ sistema-notificaciones/
 │   │   │   └── almacenes.css
 │   │   ├── index/
 │   │   │   └── index.css                      # Tablero principal, tabla y modales de grupo
-│   │   ├── dark/                              # Modo oscuro independiente (html.dark-mode)
+│   │   ├── dark/                              # Modo oscuro
 │   │   │   ├── dark-base.css
 │   │   │   ├── dark-modales.css
 │   │   │   ├── dark-auth.css
 │   │   │   └── dark-index.css
-│   │   └── responsive/                        # Media queries independientes (tablet y móvil)
+│   │   └── responsive/                        # Media queries
 │   │       ├── responsive-base.css
 │   │       ├── responsive-auth.css
 │   │       └── responsive-index.css
@@ -100,7 +100,7 @@ sistema-notificaciones/
     │       └── BaseSqlRepository.php          # Helpers base de consultas SQL Server
     ├── Auth/
     │   └── Repository/
-    │       └── AuthRepository.php             # Usuarios ERP, contraseñas y permisos de almacén
+    │       └── AuthRepository.php             # Usuarios, contraseñas y permisos de almacén
     ├── Stock/
     │   ├── Repository/
     │   │   ├── StockRepository.php            # Repositorio principal de stock
