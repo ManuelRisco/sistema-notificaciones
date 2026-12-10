@@ -2,20 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones;
+namespace Manue\SistemaNotificaciones\Stock\Repository;
 
+use Manue\SistemaNotificaciones\Shared\Repository\BaseSqlRepository;
 use RuntimeException;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockAlertaTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockCatalogoTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockCategoriaArticuloTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockConfigCrudTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockGrupoTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockListadoTrait;
+use Manue\SistemaNotificaciones\Stock\Repository\Traits\StockSqlBaseTrait;
 
-use Manue\SistemaNotificaciones\Repository\StockAlertaTrait;
-use Manue\SistemaNotificaciones\Repository\StockCatalogoTrait;
-use Manue\SistemaNotificaciones\Repository\StockCategoriaArticuloTrait;
-use Manue\SistemaNotificaciones\Repository\StockConfigCrudTrait;
-use Manue\SistemaNotificaciones\Repository\StockGrupoTrait;
-use Manue\SistemaNotificaciones\Repository\StockListadoTrait;
-use Manue\SistemaNotificaciones\Repository\StockSqlBaseTrait;
-
-class StockRepository
+class StockRepository extends BaseSqlRepository
 {
+
     use StockSqlBaseTrait;
     use StockAlertaTrait;
     use StockListadoTrait;
@@ -29,8 +30,6 @@ class StockRepository
     private const TABLA_GRUPO = 'cfg_grupo';
     private const TABLA_CAT_ARTICULO = 'cfg_categoria_articulo';
 
-    private mixed $connection;
-    private string $database;
     private ?bool $tablaCatArticuloExiste = null;
 
     /**
@@ -58,45 +57,6 @@ class StockRepository
     private function esPorCategoria(string $almCodigo): bool
     {
         return function_exists('esMonitoreoPorCategoria') && esMonitoreoPorCategoria($almCodigo);
-    }
-
-    /**
-     * Recibe la conexión existente de SQL Server y opcionalmente el nombre de la BD.
-     */
-    public function __construct(mixed $connection, ?string $database = null)
-    {
-        $this->connection = $connection;
-
-        if ($database !== null && trim($database) !== '') {
-            $this->database = $this->validarDatabase($database);
-            return;
-        }
-
-        if (!function_exists('getDatabaseName')) {
-            $archivoBootstrap = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
-            if (!is_file($archivoBootstrap)) {
-                throw new RuntimeException(
-                    'No se encontró config/bootstrap.php para cargar la configuración .env.'
-                );
-            }
-            require_once $archivoBootstrap;
-        }
-
-        $this->database = $this->validarDatabase(getDatabaseName());
-    }
-
-    private function validarDatabase(string $db): string
-    {
-        if (function_exists('validarNombreBaseDatos')) {
-            return validarNombreBaseDatos($db);
-        }
-
-        $cleaned = trim($db);
-        if (!preg_match('/\A[A-Za-z0-9_]+\z/', $cleaned)) {
-            throw new RuntimeException("El nombre de la base de datos '{$cleaned}' contiene caracteres no permitidos.");
-        }
-
-        return $cleaned;
     }
 
     /**

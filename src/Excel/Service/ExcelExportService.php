@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones;
+namespace Manue\SistemaNotificaciones\Excel\Service;
 
 use DateTimeImmutable;
 use DateTimeInterface;

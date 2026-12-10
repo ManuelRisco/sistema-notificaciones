@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\ExcelExportService;
-use Manue\SistemaNotificaciones\StockRepository;
+use Manue\SistemaNotificaciones\Excel\Service\ExcelExportService;
+use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 

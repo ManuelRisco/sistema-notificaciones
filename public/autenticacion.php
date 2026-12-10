@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\AuthRepository;
+use Manue\SistemaNotificaciones\Auth\Repository\AuthRepository;
 
 require_once dirname(__DIR__) . '/config/bootstrap.php';
 

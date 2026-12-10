@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones;
+namespace Manue\SistemaNotificaciones\Email\Service;
 
-use Manue\SistemaNotificaciones\Email\EmailTemplateBuilder;
+use Manue\SistemaNotificaciones\Email\Template\EmailTemplateBuilder;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
 use PHPMailer\PHPMailer\PHPMailer;
 use RuntimeException;
@@ -22,7 +22,7 @@ class EmailService
 
     public function __construct()
     {
-        $raizProyecto = dirname(__DIR__);
+        $raizProyecto = dirname(__DIR__, 3);
         $archivoBootstrap = $raizProyecto . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 
         if (!is_file($archivoBootstrap)) {

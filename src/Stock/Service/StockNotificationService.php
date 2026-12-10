@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones;
+namespace Manue\SistemaNotificaciones\Stock\Service;
+
+use Manue\SistemaNotificaciones\Email\Service\EmailService;
+use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 use RuntimeException;
 use Throwable;

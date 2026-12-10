@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones\Repository;
+namespace Manue\SistemaNotificaciones\Stock\Repository\Traits;
 
 use RuntimeException;
 

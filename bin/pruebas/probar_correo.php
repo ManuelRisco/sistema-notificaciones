@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\EmailService;
+use Manue\SistemaNotificaciones\Email\Service\EmailService;
 
 require_once dirname(__DIR__, 2) . '/config/bootstrap.php';
 

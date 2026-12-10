@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones;
+namespace Manue\SistemaNotificaciones\Stock\Service;
+
+use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 class StockAlertService
 {

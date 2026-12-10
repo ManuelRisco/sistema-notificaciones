@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\StockRepository;
+use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 require_once __DIR__ . '/seguridad.php';
 

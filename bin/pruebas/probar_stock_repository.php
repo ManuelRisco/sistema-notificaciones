@@ -1,6 +1,6 @@
 <?php
 
-use Manue\SistemaNotificaciones\StockRepository;
+use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 
 require_once dirname(__DIR__, 2) . '/config/bootstrap.php';
 

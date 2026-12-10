@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Manue\SistemaNotificaciones\Email;
+namespace Manue\SistemaNotificaciones\Email\Template;
 
 use DateTimeImmutable;
 use RuntimeException;
