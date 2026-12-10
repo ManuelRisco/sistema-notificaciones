@@ -36,7 +36,14 @@ sistema-notificaciones/
 │   ├── stock/                    # Formularios crear / editar
 │   ├── api/                      # Endpoints JSON y descarga de Excel
 │   ├── includes/                 # Parciales HTML reutilizables (protegido)
-│   └── css/ js/ img/             # Recursos estáticos
+│   ├── css/                      # Hojas de estilo (estilos, modales, index, almacenes, login)
+│   ├── img/                      # Logotipos (modo claro y oscuro)
+│   └── js/                       # Scripts modulares por vista
+│       ├── core/                 # comun.js y desglose.js (utilidades compartidas)
+│       ├── auth/                 # login.js
+│       ├── stock/                # catalogo-modal.js y formulario-articulo.js
+│       ├── index/                # index.js, index-grupos.js e index-desglose.js
+│       └── vendor/               # sweetalert2.all.min.js
 └── src/                          # Backend modular en capas
     ├── Shared/Repository/        # BaseSqlRepository
     ├── Auth/Repository/          # AuthRepository
