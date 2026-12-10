@@ -6,7 +6,8 @@ declare(strict_types=1);
  * Vista de error HTTP 403 cuando el usuario no tiene permisos para un almacén.
  * Espera recibir $mensaje (string) y $darkMode (bool).
  */
-$estilosHref = function_exists('assetUrl') ? assetUrl('css/estilos.css') : 'css/estilos.css';
+$estilosHref = function_exists('assetUrl') ? assetUrl('css/core/estilos.css') : 'css/core/estilos.css';
+$darkBaseHref = function_exists('assetUrl') ? assetUrl('css/dark/dark-base.css') : 'css/dark/dark-base.css';
 ?>
 <!DOCTYPE html>
 <html lang="es" class="<?= !empty($darkMode) ? 'dark-mode' : '' ?>">
@@ -15,6 +16,7 @@ $estilosHref = function_exists('assetUrl') ? assetUrl('css/estilos.css') : 'css/
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso Denegado - Tecnofilm</title>
     <link rel="stylesheet" href="<?= htmlspecialchars($estilosHref, ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($darkBaseHref, ENT_QUOTES, 'UTF-8') ?>">
 </head>
 <body class="error-autorizacion-body">
     <div class="error-autorizacion-card">

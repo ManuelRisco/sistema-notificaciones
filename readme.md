@@ -36,7 +36,11 @@ sistema-notificaciones/
 │   ├── stock/                    # Formularios crear / editar
 │   ├── api/                      # Endpoints JSON y descarga de Excel
 │   ├── includes/                 # Parciales HTML reutilizables (protegido)
-│   ├── css/                      # Hojas de estilo (estilos, modales, index, almacenes, login)
+│   ├── css/                      # Hojas de estilo modulares
+│   │   ├── core/                 # estilos.css y modales.css (base modo claro)
+│   │   ├── auth/                 # login.css y almacenes.css
+│   │   ├── index/                # index.css
+│   │   └── dark/                 # Modo oscuro independiente (dark-base, dark-modales, dark-auth, dark-index)
 │   ├── img/                      # Logotipos (modo claro y oscuro)
 │   └── js/                       # Scripts modulares por vista
 │       ├── core/                 # comun.js y desglose.js (utilidades compartidas)

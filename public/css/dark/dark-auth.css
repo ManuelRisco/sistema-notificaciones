@@ -1,0 +1,22 @@
+/* ==========================================================================
+   MODO OSCURO - LOGIN Y SELECCIÓN DE ALMACÉN (html.dark-mode)
+   ========================================================================== */
+
+/* Alternado de logotipo claro / oscuro en login */
+html.dark-mode .login-logo.logo-claro {
+    display: none;
+}
+
+html.dark-mode .login-logo.logo-oscuro {
+    display: inline-block;
+}
+
+/* Tarjetas de almacenes */
+html.dark-mode .tarjeta-almacen {
+    background-color: var(--color-tarjeta);
+    border-color: var(--color-borde);
+}
+
+html.dark-mode .tarjeta-almacen:hover {
+    border-color: #3b4351;
+}

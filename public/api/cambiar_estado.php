@@ -169,7 +169,8 @@ if ($esAjax && $error !== null) {
 <head>
     <meta charset="UTF-8">
     <title>Error</title>
-    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
 </head>
 <body>
 <main class="contenedor">

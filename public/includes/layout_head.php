@@ -9,7 +9,7 @@ declare(strict_types=1);
  * Variables esperadas:
  * - string $tituloPagina
  * Variables opcionales:
- * - string[] $cssAdicionales (rutas relativas a public/, ej.: ['css/index.css'])
+ * - string[] $cssAdicionales (rutas relativas a public/, ej.: ['css/index/index.css', 'css/dark/dark-index.css'])
  * - string[] $jsHeadAdicionales (rutas relativas a public/, ej.: ['js/stock/formulario-articulo.js'])
  */
 $tituloPagina = $tituloPagina ?? 'Sistema de Alertas de Stock';
@@ -26,8 +26,10 @@ $darkMode = function_exists('aplicarModoOscuro') ? aplicarModoOscuro() : false;
     <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/core/comun.js')) ?>"></script>
     <script src="<?= h(assetUrl('js/core/desglose.js')) ?>"></script>
-    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/modales.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/modales.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-modales.css')) ?>">
     <?php foreach ($cssAdicionales as $cssRel): ?>
         <link rel="stylesheet" href="<?= h(assetUrl($cssRel)) ?>">
     <?php endforeach; ?>

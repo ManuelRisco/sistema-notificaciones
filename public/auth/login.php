@@ -79,8 +79,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Iniciar Sesión - Sistema de Alertas de Stock</title>
     <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/core/comun.js')) ?>"></script>
-    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/login.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/auth/login.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-auth.css')) ?>">
 </head>
 <body>
 <div class="login-wrapper">

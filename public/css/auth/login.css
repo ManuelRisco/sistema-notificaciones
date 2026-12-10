@@ -49,14 +49,6 @@
     display: none;
 }
 
-html.dark-mode .login-logo.logo-claro {
-    display: none;
-}
-
-html.dark-mode .login-logo.logo-oscuro {
-    display: inline-block;
-}
-
 .login-header h1 {
     font-size: 19px;
     margin: 0 0 6px 0;

@@ -1,0 +1,56 @@
+/* ==========================================================================
+   MODO OSCURO - TABLERO PRINCIPAL INDEX (html.dark-mode)
+   ========================================================================== */
+
+/* Grupos, badges y botones de acción del tablero */
+html.dark-mode .badge-grupo-nombre {
+    background-color: #21262d;
+    color: #f8fafc;
+    border: 1px solid #3b4351;
+}
+
+html.dark-mode .btn-grupo-dropdown {
+    background-color: #21262d;
+    color: #f1f5f9;
+    border: 1px solid #3b4351;
+}
+
+html.dark-mode .btn-grupo-dropdown:hover {
+    background-color: #2d333b;
+    border-color: #525c6e;
+    color: #ffffff;
+}
+
+html.dark-mode .btn.btn-pantalla-completa.activo {
+    background-color: #006eff;
+    border-color: #006eff;
+    color: #ffffff;
+}
+
+html.dark-mode .badge-cat-nueva {
+    background-color: #006eff;
+    color: #ffffff;
+}
+
+html.dark-mode .swal2-styled.swal2-confirm.btn-swal-excel {
+    background-color: #259256 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode .swal2-styled.swal2-confirm.btn-swal-excel:hover {
+    background-color: #1d7544 !important;
+}
+
+/* Modal de desglose unificado de grupo */
+html.dark-mode .desglose-grupo-cat-fila td {
+    border-left-color: #3b82f6;
+}
+
+html.dark-mode .desglose-grupo-subtotal-fila td {
+    background-color: rgba(255, 255, 255, 0.035);
+}
+
+/* Badge de artículos nuevos pendientes */
+html.dark-mode .badge-pendiente-articulos:hover {
+    background-color: rgba(245, 158, 11, 0.28);
+}

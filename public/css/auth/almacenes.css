@@ -101,13 +101,3 @@
     }
 }
 
-
-/* Ajustes exclusivos para modo oscuro */
-html.dark-mode .tarjeta-almacen {
-    background-color: var(--color-tarjeta);
-    border-color: var(--color-borde);
-}
-
-html.dark-mode .tarjeta-almacen:hover {
-    border-color: #3b4351;
-}

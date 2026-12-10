@@ -922,14 +922,6 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
     border-bottom: 1px solid var(--color-borde);
 }
 
-html.dark-mode .desglose-grupo-cat-fila td {
-    border-left-color: #3b82f6;
-}
-
-html.dark-mode .desglose-grupo-subtotal-fila td {
-    background-color: rgba(255, 255, 255, 0.035);
-}
-
 /* 8. RESPONSIVE */
 @media (max-width: 992px) {
     .resumen-separador { display: none; }
@@ -943,53 +935,17 @@ html.dark-mode .desglose-grupo-subtotal-fila td {
     .modal-grupo-fila-2 { grid-template-columns: 1fr; }
 }
 
-
-/* ==========================================================================
-   9. AJUSTES DE CONTRASTE EXCLUSIVOS PARA MODO OSCURO (html.dark-mode)
-   ========================================================================== */
-
-html.dark-mode .badge-grupo-nombre {
-    background-color: #21262d;
-    color: #f8fafc;
-    border: 1px solid #3b4351;
-}
-
-html.dark-mode .btn-grupo-dropdown {
-    background-color: #21262d;
-    color: #f1f5f9;
-    border: 1px solid #3b4351;
-}
-
-html.dark-mode .btn-grupo-dropdown:hover {
-    background-color: #2d333b;
-    border-color: #525c6e;
-    color: #ffffff;
-}
-
-html.dark-mode .btn.btn-pantalla-completa.activo {
-    background-color: #006eff;
-    border-color: #006eff;
-    color: #ffffff;
-}
-
-html.dark-mode .badge-cat-nueva {
-    background-color: #006eff;
-    color: #ffffff;
-}
-
-.swal2-styled.swal2-confirm.btn-swal-excel,
-html.dark-mode .swal2-styled.swal2-confirm.btn-swal-excel {
+.swal2-styled.swal2-confirm.btn-swal-excel {
     background-color: #259256 !important;
     color: #ffffff !important;
 }
 
-.swal2-styled.swal2-confirm.btn-swal-excel:hover,
-html.dark-mode .swal2-styled.swal2-confirm.btn-swal-excel:hover {
+.swal2-styled.swal2-confirm.btn-swal-excel:hover {
     background-color: #1d7544 !important;
 }
 
 /* ==========================================================================
-   10. BANNER Y BADGES DE ARTÍCULOS NUEVOS PENDIENTES EN CATEGORÍAS
+   9. BANNER Y BADGES DE ARTÍCULOS NUEVOS PENDIENTES EN CATEGORÍAS
    ========================================================================== */
 
 .resumen-item-alerta {
@@ -1032,6 +988,3 @@ html.dark-mode .swal2-styled.swal2-confirm.btn-swal-excel:hover {
     background-color: #fde68a;
 }
 
-html.dark-mode .badge-pendiente-articulos:hover {
-    background-color: rgba(245, 158, 11, 0.28);
-}

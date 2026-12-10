@@ -1,0 +1,76 @@
+/* ==========================================================================
+   MODO OSCURO - MODALES, DESGLOSES Y SELECTOR DE ARTÍCULOS (html.dark-mode)
+   ========================================================================== */
+
+/* Botón confirmar de SweetAlert2 */
+html.dark-mode .swal2-styled.swal2-confirm {
+    background-color: #006eff !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode .swal2-styled.swal2-confirm:hover {
+    background-color: #0060df !important;
+}
+
+/* Estados de artículos en desgloses y pendientes */
+html.dark-mode tr.fila-art-pendiente td {
+    background-color: rgba(245, 158, 11, 0.12);
+}
+
+html.dark-mode .badge-art-excluido {
+    background-color: #21262d;
+    color: #94a3b8;
+    border-color: #374151;
+}
+
+html.dark-mode .btn-art-excluir {
+    background-color: #21262d;
+    border-color: #3b4351;
+    color: #cbd5e1;
+}
+
+html.dark-mode .btn-art-excluir:hover {
+    background-color: var(--color-peligro-fondo);
+    border-color: var(--color-peligro-borde);
+    color: var(--color-peligro-texto);
+}
+
+html.dark-mode .desglose-seleccion-acciones .btn-art-excluir:hover,
+html.dark-mode .form-articulos-acciones .btn-art-excluir:hover {
+    background-color: #2d333b;
+    border-color: #525c6e;
+    color: #ffffff;
+}
+
+/* Barra de selección y panel de artículos en crear/editar */
+html.dark-mode .desglose-seleccion-barra {
+    background-color: #161b22;
+    border-color: #2a313c;
+    color: #f1f5f9;
+}
+
+html.dark-mode #bloque-articulos-categoria {
+    background-color: #0d1117;
+    border-color: #2a313c;
+}
+
+html.dark-mode .form-articulos-lista {
+    background-color: #161b22;
+    border-color: #2a313c;
+}
+
+html.dark-mode .campo label.form-articulos-item {
+    background-color: #161b22;
+    border-bottom-color: #2a313c;
+    color: #f1f5f9;
+}
+
+html.dark-mode .campo label.form-articulos-item:hover {
+    background-color: #21262d;
+}
+
+html.dark-mode .form-articulos-cod {
+    background-color: #21262d;
+    border-color: #374151;
+    color: #f8fafc;
+}

@@ -62,9 +62,12 @@ if (isset($_GET['alm'])) {
     <title>Lista de Almacenes - Sistema de Alertas de Stock</title>
     <script>window.APP_BASE_URL = <?= json_encode(prefijoPublic(), JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="<?= h(assetUrl('js/core/comun.js')) ?>"></script>
-    <link rel="stylesheet" href="<?= h(assetUrl('css/estilos.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/modales.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/almacenes.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/estilos.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/core/modales.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/auth/almacenes.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-base.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-modales.css')) ?>">
+    <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-auth.css')) ?>">
     <script src="<?= h(assetUrl('js/vendor/sweetalert2.all.min.js')) ?>"></script>
 </head>
 <body>
