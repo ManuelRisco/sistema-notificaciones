@@ -15,7 +15,9 @@
 .resumen-grupo {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     gap: 8px;
     background: var(--color-tarjeta);
     padding: 12px 15px;
@@ -28,7 +30,7 @@
 .resumen-grupo-titulo {
     font-size: 11px;
     font-weight: 700;
-    color: var(--color-texto-muted);
+    color: black;
     text-transform: uppercase;
     letter-spacing: 0.45px;
     line-height: 1.2;
@@ -37,6 +39,7 @@
 .resumen-total-valor {
     display: flex;
     align-items: baseline;
+    justify-content: center;
     gap: 6px;
 }
 
@@ -52,6 +55,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 6px 14px;
 }
 
@@ -94,6 +98,23 @@
 
 .resumen-item-alerta strong {
     color: var(--color-aviso-texto);
+}
+
+.resumen-grupo-clicable {
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.resumen-grupo-clicable:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+}
+
+.info-pendientes-nota {
+    margin: 12px 0 0 0;
+    font-size: 12.5px;
+    color: var(--color-texto-muted);
+    text-align: center;
 }
 
 /* 2. BUSCADOR */
@@ -534,6 +555,7 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
     display: inline-flex;
     align-items: center;
     padding: 5px 11px;
+    border: 1px solid transparent;
     border-radius: 6px;
     background-color: white;
     color: black;
@@ -592,6 +614,7 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
     gap: 8px;
     width: 100%;
     padding: 6px 10px;
+    border: 1px solid transparent;
     border-radius: 6px;
     background-color: rgb(0, 0, 0);
     color: rgb(255, 255, 255);
@@ -930,6 +953,46 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
 
 .desglose-grupo-cat-meta strong {
     color: var(--color-texto);
+}
+
+/* Modal informativo de artículos nuevos por revisar */
+.info-pendientes-tabla {
+    table-layout: fixed;
+}
+
+.info-pendientes-tabla th,
+.info-pendientes-tabla td {
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.info-pendientes-tabla th.desglose-col-fecha,
+.info-pendientes-tabla td.desglose-col-fecha {
+    text-align: center;
+    min-width: 0;
+    padding: 8px 12px;
+}
+
+.info-pendientes-tabla .desglose-grupo-cat-fila td {
+    padding: 10px 14px !important;
+    border-right: none;
+}
+
+.info-pendientes-tabla .badge-grupo-nombre {
+    padding: 3px 10px;
+    font-size: 12px;
+    border-color: var(--color-borde-campo);
+    background-color: var(--color-tarjeta);
+    color: var(--color-texto);
+}
+
+.info-pendientes-tabla .desglose-grupo-cat-id {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.info-pendientes-tabla .desglose-grupo-cat-meta {
+    white-space: nowrap;
 }
 
 .desglose-grupo-subtotal-fila td {

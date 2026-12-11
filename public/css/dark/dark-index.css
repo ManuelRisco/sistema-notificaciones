@@ -6,13 +6,13 @@
 html.dark-mode .badge-grupo-nombre {
     background-color: #21262d;
     color: #f8fafc;
-    border: 1px solid #3b4351;
+    border-color: #3b4351;
 }
 
 html.dark-mode .btn-grupo-dropdown {
     background-color: #21262d;
     color: #f1f5f9;
-    border: 1px solid #3b4351;
+    border-color: #3b4351;
 }
 
 html.dark-mode .btn-grupo-dropdown:hover {

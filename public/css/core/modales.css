@@ -515,7 +515,13 @@
     font-family: inherit;
     cursor: pointer;
     border: 1px solid transparent;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-art-estado:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 .btn-art-aprobar-todos {

@@ -45,13 +45,12 @@
 
     .resumen-items {
         flex-direction: column;
-        align-items: stretch;
+        align-items: center;
         gap: 4px;
     }
 
     .resumen-item {
-        justify-content: space-between;
-        width: 100%;
+        justify-content: center;
     }
 
     /* Buscador y acciones */
@@ -181,9 +180,9 @@
     }
 
     .resumen-total {
-        flex-direction: row;
+        flex-direction: column;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
     }
 
     .resumen-item {

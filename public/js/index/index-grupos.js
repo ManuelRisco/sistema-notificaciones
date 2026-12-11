@@ -317,51 +317,21 @@ function crearAbrirModalGrupoIndex(ctx) {
                           ? String(datosDesg.unidad_medida)
                           : "";
 
-                    if (datosDesg && datosDesg.control_articulos_activo) {
-                      if (desgloseAccionEl) {
-                        desgloseAccionEl.innerHTML =
-                          '<span class="badge badge-inactivo badge-sm">Guardando...</span>';
-                      }
-                      try {
-                        const fd = new FormData();
-                        fd.append("csrf_token", csrfTokenIndex);
-                        fd.append("accion", "guardar_seleccion");
-                        fd.append("almacen", almCodigoActivo);
-                        fd.append("seleccion", JSON.stringify(seleccion));
-
-                        const resp = await enviarPeticionEstadoArticulos(fd);
-                        seleccionesPendientesGrupo.delete(linCod);
-                        actualizarStockFilaCategoriaEnGrupo(
-                          linCod,
-                          nuevoStockCat,
-                          umeCat,
-                        );
-                        if (resp.conteos) {
-                          actualizarIndicadoresPendientes(resp.conteos);
-                        }
-                        cargarTablaIndex();
-                        controladorDesgloseCat.recargar();
-                        if (desgloseAccionEl) {
-                          desgloseAccionEl.innerHTML =
-                            '<span class="badge badge-activo badge-sm">✓ Selección guardada</span>';
-                        }
-                      } catch (err) {
-                        if (desgloseAccionEl) {
-                          desgloseAccionEl.innerHTML = `<span class="badge badge-alerta badge-sm">${escapeHtml((err && err.message) || "Error al guardar")}</span>`;
-                        }
-                      }
-                    } else {
-                      seleccionesPendientesGrupo.set(linCod, mapaBool);
-                      actualizarStockFilaCategoriaEnGrupo(
-                        linCod,
-                        nuevoStockCat,
-                        umeCat,
+                    seleccionesPendientesGrupo.set(linCod, mapaBool);
+                    actualizarStockFilaCategoriaEnGrupo(
+                      linCod,
+                      nuevoStockCat,
+                      umeCat,
+                    );
+                    if (lista) {
+                      const btnCatSel = lista.querySelector(
+                        `.js-grp-ver-arts-lista[data-codigo="${CSS.escape(linCod)}"]`,
                       );
-                      if (desgloseAccionEl) {
-                        desgloseAccionEl.innerHTML =
-                          '<span class="badge badge-activo badge-sm">✓ Se guardará con el grupo</span>';
+                      if (btnCatSel) {
+                        btnCatSel.textContent = "Seleccionar artículos ✓";
                       }
                     }
+                    volverDeDesgloseACatalogo();
                   },
                 },
               );
@@ -896,6 +866,16 @@ function crearAbrirModalGrupoIndex(ctx) {
 
             const cantCats = datos.categorias.length;
             const etiquetaCats = `${cantCats} ${cantCats === 1 ? "categoría" : "categorías"}`;
+            const catsConSelEditada = new Set(
+              (Array.isArray(datos.seleccionesPendientes)
+                ? datos.seleccionesPendientes
+                : []
+              ).map((it) => String(it.lin_codigo || "")),
+            ).size;
+            const detalleSelArts =
+              catsConSelEditada > 0
+                ? `<br><small style="color:var(--color-texto-muted);">Incluye cambios en artículos de <strong>${catsConSelEditada}</strong> ${catsConSelEditada === 1 ? "categoría" : "categorías"}</small>`
+                : "";
             const tituloConfirm = esEdicion
               ? "¿Guardar cambios del grupo?"
               : "¿Crear nuevo grupo?";
@@ -904,8 +884,8 @@ function crearAbrirModalGrupoIndex(ctx) {
                 ? formatearEnteroComas(datos.minimo)
                 : datos.minimo;
             const htmlConfirm = esEdicion
-              ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`
-              : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>`;
+              ? `¿Estás seguro de actualizar el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>${detalleSelArts}`
+              : `¿Estás seguro de crear el grupo <strong>${escapeHtml(datos.nombre)}</strong>?<br><small style="color:var(--color-texto-muted);">Stock mínimo: <strong>${escapeHtml(minimoFmtConfirm)}</strong> · ${etiquetaCats}</small>${detalleSelArts}`;
 
             swalConfirmar({
               title: tituloConfirm,

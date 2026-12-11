@@ -59,7 +59,7 @@ class EmailTemplateBuilder
         $tablaHtml = $this->construirTablaPendientesEmailHtml($articulosNuevos, $almacenesConsulta, $almacenesNombres);
         $contenidoHtml = "
         <div style='padding:10px 14px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;margin-bottom:14px;font-size:12.5px;color:#92400e;'>
-            <strong>Importante:</strong> Estos artículos quedaron en estado <strong>PENDIENTE</strong> y <strong>no suman</strong> en el cálculo de stock de la categoría hasta que se revise el stock mínimo y se apruebe o excluya en el panel web.
+            <strong>Importante:</strong> Estos artículos quedaron en estado <strong>PENDIENTE</strong> y <strong>no suman</strong> en el cálculo de stock de la categoría hasta que se revisen en el sistema.
         </div>
         {$tablaHtml}";
 

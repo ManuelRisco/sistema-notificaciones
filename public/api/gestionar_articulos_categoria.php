@@ -41,7 +41,7 @@ try {
                 'almacenes' => $almacenesConsulta,
                 'almacenes_nombres' => $almacenesNombres,
                 'articulos' => [],
-                'conteos' => ['total' => 0, 'por_categoria' => [], 'por_grupo' => []],
+                'conteos' => ['total' => 0, 'por_categoria' => [], 'por_grupo' => [], 'detalle' => []],
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }

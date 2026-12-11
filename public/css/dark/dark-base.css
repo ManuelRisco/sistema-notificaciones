@@ -60,7 +60,7 @@ html.dark-mode .btn-toggle-dark .icono-tema-luna {
 /* Encabezado corporativo y barra de usuario */
 html.dark-mode .encabezado {
     background-color: var(--color-tarjeta);
-    border: 1px solid var(--color-borde);
+    border-color: var(--color-borde);
     color: var(--color-texto);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
@@ -115,12 +115,7 @@ html.dark-mode .campo input:disabled {
     border-color: #2a313c;
 }
 
-/* Barras de desplazamiento oscuras */
-html.dark-mode ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-}
-
+/* Barras de desplazamiento oscuras (solo colores; ancho definido en estilos.css) */
 html.dark-mode ::-webkit-scrollbar-track,
 html.dark-mode ::-webkit-scrollbar-corner {
     background: #0d1117;
@@ -128,8 +123,7 @@ html.dark-mode ::-webkit-scrollbar-corner {
 
 html.dark-mode ::-webkit-scrollbar-thumb {
     background: #3b4351;
-    border-radius: 6px;
-    border: 2px solid #0d1117;
+    border-color: #0d1117;
 }
 
 html.dark-mode ::-webkit-scrollbar-thumb:hover {

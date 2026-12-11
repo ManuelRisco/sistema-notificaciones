@@ -413,3 +413,27 @@ function formatearCostoDolar(valor, textoFormateado = "") {
     })
   );
 }
+
+// Confirmación SweetAlert al cerrar sesión (Salir) en todas las vistas
+document.addEventListener("click", function (e) {
+  const enlaceLogout = e.target.closest
+    ? e.target.closest('a.btn-logout, a[href*="logout.php"]')
+    : null;
+  if (!enlaceLogout || typeof Swal === "undefined") return;
+
+  e.preventDefault();
+  const destino = enlaceLogout.getAttribute("href");
+  if (!destino) return;
+
+  swalConfirmar({
+    title: "¿Cerrar sesión?",
+    text: "¿Estás seguro de que deseas salir del sistema?",
+    icon: "warning",
+    confirmButtonColor: "#dc2626",
+    confirmButtonText: "Sí, salir",
+  }).then((res) => {
+    if (res.isConfirmed) {
+      window.location.href = destino;
+    }
+  });
+});

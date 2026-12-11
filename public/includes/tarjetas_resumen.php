@@ -65,7 +65,7 @@
 
     <?php if (!empty($esPorCategoria)): ?>
         <?php $totalPendResumen = (int) ($pendientesInfo['total'] ?? 0); ?>
-        <div class="resumen-grupo resumen-grupo-alerta" id="resumen-grupo-pendientes" style="<?= $totalPendResumen > 0 ? '' : 'display: none;' ?>">
+        <div class="resumen-grupo resumen-grupo-alerta resumen-grupo-clicable" id="resumen-grupo-pendientes" style="<?= $totalPendResumen > 0 ? '' : 'display: none;' ?>" title="Ver detalle informativo de artículos nuevos por revisar">
             <span class="resumen-grupo-titulo">Artículos nuevos</span>
             <div class="resumen-items">
                 <div class="resumen-item resumen-item-alerta">

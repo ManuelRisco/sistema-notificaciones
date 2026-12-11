@@ -64,23 +64,35 @@ trait StockCatalogoTrait
             return null;
         }
 
-        $almacenesConsulta = $this->resolverAlmacenesConsulta($almacen);
+        $almLimpio = trim($almacen);
+        $almacenesConsulta = $this->resolverAlmacenesConsulta($almLimpio);
         $filtroMov = $this->construirCondicionAlmacenes('b.alm_codigo', $almacenesConsulta);
         $stock = $this->expresionStock();
 
+        $usarControl = $this->tieneTablaCategoriaArticulo();
+        $tablaCatArt = self::TABLA_CAT_ARTICULO;
+        $joinControl = '';
+        $paramsControl = [];
+        if ($usarControl) {
+            $joinControl = "
+                LEFT JOIN [{$db}].dbo.{$tablaCatArt} ca
+                    ON ca.emp_codigo = m.emp_codigo
+                    AND ca.lin_codigo = m.lin_codigo
+                    AND ca.alm_codigo = CAST(? AS CHAR(3))
+                    AND ca.art_codigo = m.art_codigo";
+            $paramsControl = [$almLimpio];
+        }
+        $condOrigenArticulo = $usarControl
+            ? "((m.tar_codigo = '002' AND m.art_status = 1) OR ca.art_codigo IS NOT NULL OR mv.art_codigo IS NOT NULL)"
+            : "((m.tar_codigo = '002' AND m.art_status = 1) OR mv.art_codigo IS NOT NULL)";
+
         $sql = "
-            ;WITH StockCalculado AS
+            ;WITH MovimientosPorArticulo AS
             (
                 SELECT
-                    m.lin_codigo,
-                    {$stock} AS stock_actual,
-                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
-                    CASE
-                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
-                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
-                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
-                        ELSE 'MIX'
-                    END AS unidad_medida
+                    a.emp_codigo,
+                    a.art_codigo,
+                    {$stock} AS stock_art
                 FROM [{$db}].dbo.mae_articulo m
                 INNER JOIN [{$db}].dbo.log_detmov a
                     ON a.emp_codigo = m.emp_codigo
@@ -89,12 +101,36 @@ trait StockCatalogoTrait
                     ON b.emp_codigo = a.emp_codigo
                     AND b.mov_id = a.mov_id
                     AND {$filtroMov['sql']}
-                LEFT JOIN [{$db}].dbo.mae_cabumedida d
-                    ON d.ume_codigo = m.ume_codigo
                 WHERE m.emp_codigo = CAST(? AS CHAR(3))
                   AND m.lin_codigo = CAST(? AS CHAR(3))
                   AND b.mov_flag <> 'A'
                   AND b.mov_fecemi <= GETDATE()
+                GROUP BY
+                    a.emp_codigo,
+                    a.art_codigo
+            ),
+            StockCalculado AS
+            (
+                SELECT
+                    m.lin_codigo,
+                    SUM(ISNULL(mv.stock_art, 0)) AS stock_actual,
+                    COUNT(DISTINCT m.art_codigo) AS cant_articulos,
+                    CASE
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
+                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM [{$db}].dbo.mae_articulo m
+                LEFT JOIN MovimientosPorArticulo mv
+                    ON mv.emp_codigo = m.emp_codigo
+                    AND mv.art_codigo = m.art_codigo
+                {$joinControl}
+                LEFT JOIN [{$db}].dbo.mae_cabumedida d
+                    ON d.ume_codigo = m.ume_codigo
+                WHERE m.emp_codigo = CAST(? AS CHAR(3))
+                  AND m.lin_codigo = CAST(? AS CHAR(3))
+                  AND {$condOrigenArticulo}
                 GROUP BY m.lin_codigo
             )
             SELECT
@@ -114,7 +150,12 @@ trait StockCatalogoTrait
 
         $fila = $this->consultarFila(
             $sql,
-            array_merge($filtroMov['params'], [$empresa, $linLimpio, $linLimpio])
+            array_merge(
+                $filtroMov['params'],
+                [$empresa, $linLimpio],
+                $paramsControl,
+                [$empresa, $linLimpio, $linLimpio]
+            )
         );
 
         return ($fila && isset($fila['art_nombre'])) ? $fila : null;
@@ -499,34 +540,65 @@ trait StockCatalogoTrait
         $tabla = self::TABLA_CATEGORIA;
         $tablaGrupo = self::TABLA_GRUPO;
 
+        $usarControl = $this->tieneTablaCategoriaArticulo();
+        $tablaCatArt = self::TABLA_CAT_ARTICULO;
+        $joinControl = '';
+        $paramsControl = [];
+        if ($usarControl) {
+            $joinControl = "
+                LEFT JOIN [{$db}].dbo.{$tablaCatArt} ca
+                    ON ca.emp_codigo = m.emp_codigo
+                    AND ca.lin_codigo = m.lin_codigo
+                    AND ca.alm_codigo = CAST(? AS CHAR(3))
+                    AND ca.art_codigo = m.art_codigo";
+            $paramsControl = [$almLimpio];
+        }
+        $condOrigenArticulo = $usarControl
+            ? "((m.tar_codigo = '002' AND m.art_status = 1) OR ca.art_codigo IS NOT NULL OR mv.art_codigo IS NOT NULL)"
+            : "((m.tar_codigo = '002' AND m.art_status = 1) OR mv.art_codigo IS NOT NULL)";
+
         $cte = "
-            ;WITH StockCalculado AS
+            ;WITH MovimientosPorArticulo AS
+            (
+                SELECT
+                    a.emp_codigo,
+                    a.art_codigo,
+                    {$stock} AS stock_art
+                FROM [{$db}].dbo.log_cabmov b
+                INNER JOIN [{$db}].dbo.log_detmov a
+                    ON a.emp_codigo = b.emp_codigo
+                    AND a.mov_id = b.mov_id
+                WHERE b.emp_codigo = CAST(? AS CHAR(3))
+                  AND {$filtroMov['sql']}
+                  AND b.mov_flag <> 'A'
+                  AND b.mov_fecemi <= GETDATE()
+                GROUP BY
+                    a.emp_codigo,
+                    a.art_codigo
+            ),
+            StockCalculado AS
             (
                 SELECT
                     m.lin_codigo,
-                    {$stock} AS stock_actual,
-                    COUNT(DISTINCT a.art_codigo) AS cant_articulos,
+                    SUM(ISNULL(mv.stock_art, 0)) AS stock_actual,
+                    COUNT(DISTINCT m.art_codigo) AS cant_articulos,
                     CASE
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
                             THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
                         ELSE 'MIX'
                     END AS unidad_medida
-                FROM [{$db}].dbo.log_cabmov b
-                INNER JOIN [{$db}].dbo.log_detmov a
-                    ON a.emp_codigo = b.emp_codigo
-                    AND a.mov_id = b.mov_id
-                INNER JOIN [{$db}].dbo.mae_articulo m
-                    ON m.emp_codigo = a.emp_codigo
-                    AND m.art_codigo = a.art_codigo
+                FROM [{$db}].dbo.mae_articulo m
+                LEFT JOIN MovimientosPorArticulo mv
+                    ON mv.emp_codigo = m.emp_codigo
+                    AND mv.art_codigo = m.art_codigo
+                {$joinControl}
                 LEFT JOIN [{$db}].dbo.mae_cabumedida d
                     ON d.ume_codigo = m.ume_codigo
-                WHERE b.emp_codigo = CAST(? AS CHAR(3))
-                  AND {$filtroMov['sql']}
-                  AND b.mov_flag <> 'A'
-                  AND b.mov_fecemi <= GETDATE()
+                WHERE m.emp_codigo = CAST(? AS CHAR(3))
                   AND m.lin_codigo IS NOT NULL
                   AND m.lin_codigo <> ''
+                  AND {$condOrigenArticulo}
                 GROUP BY m.lin_codigo
             )
         ";
@@ -546,7 +618,8 @@ trait StockCatalogoTrait
         $params = array_merge(
             [$empresa],
             $filtroMov['params'],
-            [$empresa, $almLimpio]
+            $paramsControl,
+            [$empresa, $empresa, $almLimpio]
         );
 
         return [

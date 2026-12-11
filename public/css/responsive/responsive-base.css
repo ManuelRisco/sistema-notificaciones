@@ -232,8 +232,7 @@
         gap: 6px;
     }
 
-    .desglose-seleccion-acciones .js-guardar-seleccion-desglose,
-    .desglose-seleccion-acciones .js-pend-guardar-seleccion {
+    .desglose-seleccion-acciones .js-guardar-seleccion-desglose {
         grid-column: 1 / -1;
         width: 100%;
     }

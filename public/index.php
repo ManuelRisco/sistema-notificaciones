@@ -46,6 +46,7 @@ $pendientesInfo = [
     'total' => 0,
     'por_categoria' => [],
     'por_grupo' => [],
+    'detalle' => [],
 ];
 
 $totales = [

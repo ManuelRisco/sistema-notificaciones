@@ -413,9 +413,15 @@ trait StockCategoriaArticuloTrait
     }
 
     /**
-     * Cuenta los artículos en estado PENDIENTE agrupados por categoría independiente y por grupo.
+     * Cuenta los artículos en estado PENDIENTE agrupados por categoría independiente y por grupo,
+     * incluyendo el detalle legible de dónde se encuentran (grupo y/o categoría).
      *
-     * @return array{total: int, por_categoria: array<string, int>, por_grupo: array<int, int>}
+     * @return array{
+     *     total: int,
+     *     por_categoria: array<string, int>,
+     *     por_grupo: array<int, int>,
+     *     detalle: array<int, array{id_grupo: ?int, grupo_nombre: string, lin_codigo: string, lin_nombre: string, cant: int}>
+     * }
      */
     public function contarPendientesPorEntidad(string $almacen): array
     {
@@ -423,6 +429,7 @@ trait StockCategoriaArticuloTrait
             'total' => 0,
             'por_categoria' => [],
             'por_grupo' => [],
+            'detalle' => [],
         ];
 
         if (!$this->esPorCategoria($almacen) || !$this->tieneTablaCategoriaArticulo()) {
@@ -438,7 +445,9 @@ trait StockCategoriaArticuloTrait
         $sql = "
             SELECT
                 cfg.id_grupo,
+                ISNULL(RTRIM(g.nombre), '') AS grupo_nombre,
                 RTRIM(ca.lin_codigo) AS lin_codigo,
+                ISNULL(RTRIM(l.lin_nombre), '') AS lin_nombre,
                 COUNT(*) AS cant
             FROM [{$db}].dbo.{$tablaCatArt} ca
             INNER JOIN [{$db}].dbo.{$tablaCat} cfg
@@ -449,19 +458,30 @@ trait StockCategoriaArticuloTrait
                 ON g.id_grupo = cfg.id_grupo
                 AND g.emp_codigo = cfg.emp_codigo
                 AND g.alm_codigo = cfg.alm_codigo
+            LEFT JOIN [{$db}].dbo.mae_linea l
+                ON l.lin_codigo = ca.lin_codigo
             WHERE ca.alm_codigo = CAST(? AS CHAR(3))
               AND ca.estado = 'PENDIENTE'
               AND (
                   (cfg.id_grupo IS NULL AND cfg.disponible = 1)
                   OR (cfg.id_grupo IS NOT NULL AND g.disponible = 1)
               )
-            GROUP BY cfg.id_grupo, RTRIM(ca.lin_codigo);
+            GROUP BY
+                cfg.id_grupo,
+                ISNULL(RTRIM(g.nombre), ''),
+                RTRIM(ca.lin_codigo),
+                ISNULL(RTRIM(l.lin_nombre), '')
+            ORDER BY
+                CASE WHEN cfg.id_grupo IS NULL THEN 1 ELSE 0 END,
+                ISNULL(RTRIM(g.nombre), ''),
+                RTRIM(ca.lin_codigo);
         ";
 
         $filas = $this->consultar($sql, [$almLimpio], 'No se pudieron contar los artículos pendientes.');
         $total = 0;
         $porCategoria = [];
         $porGrupo = [];
+        $detalle = [];
 
         foreach ($filas as $f) {
             $cant = (int) ($f['cant'] ?? 0);
@@ -470,19 +490,31 @@ trait StockCategoriaArticuloTrait
             }
             $total += $cant;
             $linCod = trim((string) ($f['lin_codigo'] ?? ''));
+            $linNom = trim((string) ($f['lin_nombre'] ?? ''));
+            $idGrupo = (isset($f['id_grupo']) && $f['id_grupo'] !== null) ? (int) $f['id_grupo'] : null;
+            $grupoNom = trim((string) ($f['grupo_nombre'] ?? ''));
+
             if ($linCod !== '') {
                 $porCategoria[$linCod] = ($porCategoria[$linCod] ?? 0) + $cant;
             }
-            if (isset($f['id_grupo']) && $f['id_grupo'] !== null) {
-                $idG = (int) $f['id_grupo'];
-                $porGrupo[$idG] = ($porGrupo[$idG] ?? 0) + $cant;
+            if ($idGrupo !== null) {
+                $porGrupo[$idGrupo] = ($porGrupo[$idGrupo] ?? 0) + $cant;
             }
+
+            $detalle[] = [
+                'id_grupo' => $idGrupo,
+                'grupo_nombre' => $grupoNom,
+                'lin_codigo' => $linCod,
+                'lin_nombre' => $linNom,
+                'cant' => $cant,
+            ];
         }
 
         return [
             'total' => $total,
             'por_categoria' => $porCategoria,
             'por_grupo' => $porGrupo,
+            'detalle' => $detalle,
         ];
     }
 
