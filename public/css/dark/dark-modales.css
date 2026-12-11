@@ -74,3 +74,9 @@ html.dark-mode .form-articulos-cod {
     border-color: #374151;
     color: #f8fafc;
 }
+
+html.dark-mode .swal2-validation-message {
+    background-color: var(--color-tarjeta);
+    color: white;
+}
+

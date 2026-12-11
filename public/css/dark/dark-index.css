@@ -54,3 +54,7 @@ html.dark-mode .desglose-grupo-subtotal-fila td {
 html.dark-mode .badge-pendiente-articulos:hover {
     background-color: rgba(245, 158, 11, 0.28);
 }
+
+html.dark-mode .resumen-grupo-titulo {
+    color: white;
+}
