@@ -427,7 +427,7 @@ document.addEventListener("click", function (e) {
 
   swalConfirmar({
     title: "¿Cerrar sesión?",
-    text: "¿Estás seguro de que deseas salir del sistema?",
+    text: "¿Estás seguro de que deseas cerrar sesión?",
     icon: "warning",
     confirmButtonColor: "#dc2626",
     confirmButtonText: "Sí, salir",

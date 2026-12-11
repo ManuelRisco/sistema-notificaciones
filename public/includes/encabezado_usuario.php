@@ -35,7 +35,7 @@ $urlToggleDark = '?' . http_build_query($paramsToggleDark);
                     </strong>
                 </div>
                 <a href="<?= h(urlPublic('auth/logout.php')) ?>" class="btn btn-logout" title="Cerrar sesión">
-                    Salir
+                    Cerrar sesión
                 </a>
             <?php endif; ?>
             <?php renderBotonModoOscuro($urlToggleDark); ?>
