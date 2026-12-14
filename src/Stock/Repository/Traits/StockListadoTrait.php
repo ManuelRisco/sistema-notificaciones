@@ -415,6 +415,7 @@ trait StockListadoTrait
                         ELSE NULL
                     END AS costo_dolar_grupo,
                     SUM(ISNULL(sc.cant_articulos, 0)) AS cant_articulos_grupo,
+                    SUM(ISNULL(sc.cant_articulos_con_stock, 0)) AS cant_articulos_con_stock_grupo,
                     COUNT(*) AS cant_categorias_grupo,
                     CASE
                         WHEN MIN(NULLIF(RTRIM(sc.unidad_medida), '')) IS NULL THEN ''
@@ -453,6 +454,7 @@ trait StockListadoTrait
                     '' AS fam_nombre,
                     '' AS tfa_nombre,
                     ISNULL(sg.cant_articulos_grupo, 0) AS cant_articulos,
+                    ISNULL(sg.cant_articulos_con_stock_grupo, 0) AS cant_articulos_con_stock,
                     ISNULL(sg.cant_categorias_grupo, 0) AS cant_categorias,
                     CAST(ISNULL(sg.stock_grupo, 0) AS NUMERIC(18,5)) AS stock_actual,
                     CAST(sg.costo_dolar_grupo AS DECIMAL(18,6)) AS costo_dolar,
@@ -486,6 +488,7 @@ trait StockListadoTrait
                     '' AS fam_nombre,
                     '' AS tfa_nombre,
                     ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    ISNULL(s.cant_articulos_con_stock, 0) AS cant_articulos_con_stock,
                     CAST(1 AS INT) AS cant_categorias,
                     CAST(s.stock_actual AS NUMERIC(18,5)) AS stock_actual,
                     CAST(s.costo_dolar AS DECIMAL(18,6)) AS costo_dolar,
@@ -739,6 +742,7 @@ trait StockListadoTrait
                     e.fam_nombre,
                     e.tfa_nombre,
                     e.cant_articulos,
+                    e.cant_articulos_con_stock,
                     e.cant_categorias,
                     e.stock_actual,
                     e.costo_dolar,
@@ -832,6 +836,7 @@ trait StockListadoTrait
                     e.fam_nombre,
                     e.tfa_nombre,
                     e.cant_articulos,
+                    e.cant_articulos_con_stock,
                     e.cant_categorias,
                     e.stock_actual,
                     e.costo_dolar,

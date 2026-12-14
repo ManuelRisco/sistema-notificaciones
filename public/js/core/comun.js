@@ -253,14 +253,15 @@ function formatearCostoDolar(valor, textoFormateado = "") {
 }
 
 // Vincula un botón toggle "Solo con stock" reutilizable en desgloses y catálogos
-function vincularToggleSoloStock(btnEl, alCambiar) {
-  let activo = false;
+function vincularToggleSoloStock(btnEl, alCambiar, valorInicial = false) {
+  let activo = Boolean(valorInicial);
   function actualizarVisual() {
     if (!btnEl) return;
     btnEl.classList.toggle("activo", activo);
     btnEl.setAttribute("aria-pressed", activo ? "true" : "false");
     btnEl.textContent = activo ? "✓ Solo con stock" : "Solo con stock";
   }
+  actualizarVisual();
   if (btnEl) {
     btnEl.addEventListener("click", () => {
       activo = !activo;
@@ -270,8 +271,8 @@ function vincularToggleSoloStock(btnEl, alCambiar) {
   }
   return {
     obtener: () => activo,
-    reiniciar: () => {
-      activo = false;
+    reiniciar: (nuevoValor = false) => {
+      activo = Boolean(nuevoValor);
       actualizarVisual();
     },
   };

@@ -242,3 +242,33 @@
         width: 100%;
     }
 }
+
+/* --- Pantallas de poca altura (laptops 720p / 768p o zoom 125%-150%) --- */
+@media (max-height: 760px) {
+    .swal2-popup {
+        padding: 14px 18px !important;
+        max-height: 94vh !important;
+        max-height: 94dvh !important;
+    }
+
+    .swal2-popup.swal-catalogo-ancho {
+        padding: 12px 16px !important;
+    }
+
+    .catalogo-lista {
+        max-height: clamp(170px, 42vh, 330px);
+    }
+
+    .desglose-grupo-lista {
+        max-height: clamp(160px, 38vh, 300px);
+    }
+
+    .form-articulos-lista,
+    .modal-grupo-cats-lista {
+        max-height: clamp(120px, 22vh, 170px);
+    }
+
+    .desglose-grupo-tabs {
+        max-height: 64px;
+    }
+}

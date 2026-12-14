@@ -371,7 +371,12 @@ function iniciarModalConfiguracionIndex(ctx) {
             if (!esEdicion && vistaCatalogo) {
               const desgTituloEl = $id("swal-cfg-desglose-titulo");
               const desgAccionEl = $id("swal-cfg-desglose-accion");
-              if (modoCat) controladorDesglose = crearControladorDesgloseCategoria("swal-cfg-desg", { usarCache: true });
+              if (modoCat) {
+                controladorDesglose = crearControladorDesgloseCategoria("swal-cfg-desg", {
+                  usarCache: true,
+                  soloConStockInicial: true,
+                });
+              }
 
               function mostrarVista(vista) {
                 if (vistaForm) vistaForm.style.display = vista === "form" ? "flex" : "none";
@@ -436,7 +441,10 @@ function iniciarModalConfiguracionIndex(ctx) {
                       const codEsc = escapeHtml(art.codigo);
                       let colMedio;
                       if (modoCat) {
-                        colMedio = `<td class="catalogo-celda-articulos"><button type="button" class="btn btn-desglose js-cfg-ver-desg" data-codigo="${codEsc}">Ver artículos (${Number(art.cant_articulos) || 0})</button></td>`;
+                        const cantTot = Number(art.cant_articulos) || 0;
+                        const cantConStock = Number(art.cant_articulos_con_stock ?? cantTot) || 0;
+                        const cantSinStock = Math.max(0, cantTot - cantConStock);
+                        colMedio = `<td class="catalogo-celda-articulos"><button type="button" class="btn btn-desglose js-cfg-ver-desg" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)</button></td>`;
                       } else {
                         const metas = [
                           ["Cat.:", art.categoria],

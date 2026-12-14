@@ -268,6 +268,7 @@ function crearAbrirModalGrupoIndex(ctx) {
 
             controladorDesgloseCat = crearControladorDesgloseCategoria("swal-grp-cat-desglose", {
               usarCache: false,
+              soloConStockInicial: () => origenDesglose !== "form",
               permitirGestionEstado: () => origenDesglose === "form",
               permitirSinControlPersistido: true,
               obtenerSeleccionInicial: (linCod) => seleccionesPendientesGrupo.get(linCod) || null,
@@ -320,10 +321,12 @@ function crearAbrirModalGrupoIndex(ctx) {
                   .map((cat) => {
                     const codEsc = escapeHtml(cat.codigo);
                     const cantArt = Number(cat.cant_articulos) || 0;
+                    const cantConStock = Number(cat.cant_articulos_con_stock ?? cantArt) || 0;
+                    const cantSinStock = Math.max(0, cantArt - cantConStock);
                     const celdaArticulos =
                       cantArt > 0
-                        ? `<button type="button" class="btn btn-desglose js-grp-ver-desglose-cat" data-codigo="${codEsc}" title="Ver los ${pluralizar(cantArt, "artículo", "artículos")} incluidos en esta categoría">Ver artículos (${cantArt})</button>`
-                        : '<span class="badge badge-sin-datos" title="Sin movimientos registrados">0 artículos</span>';
+                        ? `<button type="button" class="btn btn-desglose js-grp-ver-desglose-cat" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)</button>`
+                        : '<span class="badge badge-sin-datos" title="Sin artículos registrados">0 artículos</span>';
                     const stockCatTxt = formatearStockOCero(cat.stock_actual, cat.stock_formateado || "", cat.unidad_medida || "");
                     const accionHtml = seleccionadasSet.has(cat.codigo)
                       ? '<span class="badge badge-activo badge-sm">✓ Agregada</span>'

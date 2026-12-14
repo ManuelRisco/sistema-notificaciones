@@ -393,6 +393,7 @@ if (isset($_GET['catalogo'])) {
                 'fam_nombre' => trim((string) ($fila['fam_nombre'] ?? '')),
                 'tfa_nombre' => trim((string) ($fila['tfa_nombre'] ?? '')),
                 'cant_articulos' => (int) ($fila['cant_articulos'] ?? 0),
+                'cant_articulos_con_stock' => (int) ($fila['cant_articulos_con_stock'] ?? $fila['cant_articulos'] ?? 0),
                 'stock_actual' => $stock,
                 'stock_formateado' => formatearStockCantidad($stock, $ume),
                 'disponible' => $disponible,

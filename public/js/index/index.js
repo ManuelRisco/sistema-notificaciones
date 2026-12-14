@@ -553,7 +553,10 @@ function iniciarIndex(config = {}) {
         }
       },
       didOpen: () => {
-        controlador = crearControladorDesgloseCategoria("swal-desglose", { soloActivos: true });
+        controlador = crearControladorDesgloseCategoria("swal-desglose", {
+          soloActivos: true,
+          soloConStockInicial: true,
+        });
         controlador.cargar(linCodigo, almacenParam || almCodigoActivo || "");
       },
     });

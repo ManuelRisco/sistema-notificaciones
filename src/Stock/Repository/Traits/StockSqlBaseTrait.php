@@ -323,28 +323,23 @@ trait StockSqlBaseTrait
         }
 
         $countArtExpr = $this->tieneTablaCategoriaArticulo()
-            ? 'COUNT(DISTINCT m.art_codigo)'
-            : 'COUNT(DISTINCT CASE WHEN b.mov_id IS NOT NULL THEN m.art_codigo END)';
+            ? 'COUNT(*)'
+            : 'SUM(tiene_mov)';
 
         $sql = "
             ;WITH {$this->cteOrdenCostoSql()},
-            StockCalculado AS
+            ArticulosStockCat AS
             (
                 SELECT
                     cfg.emp_codigo,
                     cfg.lin_codigo,
                     cfg.alm_codigo,
-                    ISNULL({$stock}, 0) AS stock_actual,
-                    {$costoDolar} AS costo_dolar,
-                    {$sumaCostoDolar} AS suma_costo_dolar,
-                    {$cntCostoDolar} AS cnt_costo_dolar,
-                    {$countArtExpr} AS cant_articulos,
-                    CASE
-                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
-                        WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
-                            THEN MAX(NULLIF(RTRIM(d.ume_abrv), ''))
-                        ELSE 'MIX'
-                    END AS unidad_medida
+                    m.art_codigo,
+                    ISNULL({$stock}, 0) AS stock_art,
+                    {$sumaCostoDolar} AS suma_costo_art,
+                    {$cntCostoDolar} AS cnt_costo_art,
+                    MAX(NULLIF(RTRIM(d.ume_abrv), '')) AS ume_abrv,
+                    MAX(CASE WHEN b.mov_id IS NOT NULL THEN 1 ELSE 0 END) AS tiene_mov
                 FROM [{$db}].dbo.{$tabla} cfg
                 INNER JOIN [{$db}].dbo.mae_articulo m
                     ON m.emp_codigo = cfg.emp_codigo
@@ -366,7 +361,35 @@ trait StockSqlBaseTrait
                 GROUP BY
                     cfg.emp_codigo,
                     cfg.lin_codigo,
-                    cfg.alm_codigo
+                    cfg.alm_codigo,
+                    m.art_codigo
+            ),
+            StockCalculado AS
+            (
+                SELECT
+                    emp_codigo,
+                    lin_codigo,
+                    alm_codigo,
+                    SUM(stock_art) AS stock_actual,
+                    CASE
+                        WHEN SUM(cnt_costo_art) > 0
+                            THEN SUM(suma_costo_art) / CAST(SUM(cnt_costo_art) AS DECIMAL(18, 6))
+                        ELSE NULL
+                    END AS costo_dolar,
+                    SUM(suma_costo_art) AS suma_costo_dolar,
+                    SUM(cnt_costo_art) AS cnt_costo_dolar,
+                    {$countArtExpr} AS cant_articulos,
+                    SUM(CASE WHEN stock_art > 0 THEN 1 ELSE 0 END) AS cant_articulos_con_stock,
+                    CASE
+                        WHEN MIN(ume_abrv) IS NULL THEN ''
+                        WHEN MIN(ume_abrv) = MAX(ume_abrv) THEN MAX(ume_abrv)
+                        ELSE 'MIX'
+                    END AS unidad_medida
+                FROM ArticulosStockCat
+                GROUP BY
+                    emp_codigo,
+                    lin_codigo,
+                    alm_codigo
             )
         ";
 

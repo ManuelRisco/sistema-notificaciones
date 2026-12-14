@@ -115,6 +115,7 @@ trait StockCatalogoTrait
                     m.lin_codigo,
                     SUM(ISNULL(mv.stock_art, 0)) AS stock_actual,
                     COUNT(DISTINCT m.art_codigo) AS cant_articulos,
+                    COUNT(DISTINCT CASE WHEN ISNULL(mv.stock_art, 0) > 0 THEN m.art_codigo END) AS cant_articulos_con_stock,
                     CASE
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
@@ -582,6 +583,7 @@ trait StockCatalogoTrait
                     m.lin_codigo,
                     SUM(ISNULL(mv.stock_art, 0)) AS stock_actual,
                     COUNT(DISTINCT m.art_codigo) AS cant_articulos,
+                    COUNT(DISTINCT CASE WHEN ISNULL(mv.stock_art, 0) > 0 THEN m.art_codigo END) AS cant_articulos_con_stock,
                     CASE
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) IS NULL THEN ''
                         WHEN MIN(NULLIF(RTRIM(d.ume_abrv), '')) = MAX(NULLIF(RTRIM(d.ume_abrv), ''))
@@ -705,6 +707,7 @@ trait StockCatalogoTrait
                     '' AS fam_nombre,
                     '' AS tfa_nombre,
                     ISNULL(s.cant_articulos, 0) AS cant_articulos,
+                    ISNULL(s.cant_articulos_con_stock, 0) AS cant_articulos_con_stock,
                     s.stock_actual,
                     c.disponible,
                     c.id_grupo,

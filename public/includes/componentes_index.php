@@ -203,7 +203,9 @@ function renderFilasTablaConfiguracion(
         $artNombre = trim((string) ($registro['art_nombre'] ?? ''));
         $almCodigoFila = trim((string) ($registro['alm_codigo'] ?? ''));
         $artEncontrado = !empty($registro['mae_art_codigo']);
-        $cantArticulos = (int) ($registro['cant_articulos'] ?? 0);
+        $cantArticulosTotal = (int) ($registro['cant_articulos'] ?? 0);
+        $cantArticulosConStock = (int) ($registro['cant_articulos_con_stock'] ?? $cantArticulosTotal);
+        $cantArticulosSinStock = max(0, $cantArticulosTotal - $cantArticulosConStock);
         $esGrupoFila = $esPorCategoria && !empty($registro['es_grupo']) && !empty($registro['id_grupo']);
         $idGrupoFila = $esGrupoFila ? (int) $registro['id_grupo'] : 0;
         $grupoNombreFila = $esGrupoFila ? trim((string) ($registro['grupo_nombre'] ?? $artNombre)) : '';
@@ -307,9 +309,9 @@ function renderFilasTablaConfiguracion(
                                 data-grupo="<?= $idGrupoFila ?>"
                                 data-nombre="<?= h($grupoNombreFila) ?>"
                                 data-almacen="<?= h($almCodigoFila) ?>"
-                                title="<?= $cantArticulos > 0 ? "Ver los artículos del grupo ({$cantArticulos} activos)" : 'Ver artículos del grupo' ?>"
+                                title="<?= $cantArticulosTotal > 0 ? "Ver artículos del grupo ({$cantArticulosConStock} con stock y {$cantArticulosSinStock} sin stock)" : 'Ver artículos del grupo' ?>"
                             >
-                                Ver artículos (<?= $cantArticulos ?>)
+                                Ver artículos (<?= $cantArticulosConStock ?> stock | <?= $cantArticulosSinStock ?> sin stock)
                             </button>
                             <?php if ($pendientesFila > 0): ?>
                                 <button
@@ -328,9 +330,9 @@ function renderFilasTablaConfiguracion(
                                     data-codigo="<?= h($artCodigo) ?>"
                                     data-nombre="<?= h($artNombre) ?>"
                                     data-almacen="<?= h($almCodigoFila) ?>"
-                                    title="<?= $cantArticulos > 0 ? "Ver los artículos de esta categoría ({$cantArticulos} activos)" : 'Ver artículos de esta categoría' ?>"
+                                    title="<?= $cantArticulosTotal > 0 ? "Ver artículos de esta categoría ({$cantArticulosConStock} con stock y {$cantArticulosSinStock} sin stock)" : 'Ver artículos de esta categoría' ?>"
                                 >
-                                    Ver artículos (<?= $cantArticulos ?>)
+                                    Ver artículos (<?= $cantArticulosConStock ?> stock | <?= $cantArticulosSinStock ?> sin stock)
                                 </button>
                             <?php else: ?>
                                 <span class="badge badge-sin-datos" title="Categoría no encontrada en el catálogo">0 artículos</span>

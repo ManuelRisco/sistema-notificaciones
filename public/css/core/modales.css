@@ -24,34 +24,82 @@
 .swal2-popup {
     font-family: inherit !important;
     border-radius: 12px !important;
-    padding: 24px 26px !important;
+    padding: 20px 24px !important;
+    max-height: 92vh !important;
+    max-height: 92dvh !important;
+    overflow: hidden !important;
     background-color: var(--color-tarjeta) !important;
     color: var(--color-texto) !important;
     border: 1px solid var(--color-borde) !important;
 }
 
+.swal2-popup[style*="display: grid"] {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
 .swal2-popup.swal-catalogo-ancho {
-    padding: 20px 22px !important;
+    padding: 16px 20px !important;
     max-width: 96vw !important;
 }
 
+.swal2-popup .swal2-close {
+    position: absolute !important;
+    top: 10px !important;
+    right: 12px !important;
+    margin: 0 !important;
+}
+
+.swal2-popup .swal2-icon,
+.swal2-popup .swal2-validation-message,
+.swal2-popup .swal2-footer {
+    flex: 0 0 auto !important;
+}
+
 .swal2-title {
-    font-size: 19px !important;
+    flex: 0 0 auto !important;
+    font-size: 18.5px !important;
     font-weight: 700 !important;
     color: var(--color-texto) !important;
-    margin-bottom: 8px !important;
+    padding: 4px 32px 6px !important;
+    margin: 0 !important;
+}
+
+.swal2-popup.swal-catalogo-ancho .swal2-title {
+    font-size: 17.5px !important;
+    padding: 2px 32px 6px !important;
 }
 
 .swal2-html-container {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     font-size: 14.5px !important;
     color: var(--color-texto-secundario) !important;
     line-height: 1.5 !important;
-    margin: 10px 0 !important;
+    margin: 6px 0 !important;
+    padding: 2px 6px 2px 2px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+.swal2-popup.swal-catalogo-ancho .swal2-html-container {
+    margin: 6px 0 4px !important;
+    padding: 4px 8px 4px 2px !important;
 }
 
 .swal2-actions {
+    flex: 0 0 auto !important;
     gap: 10px !important;
-    margin-top: 20px !important;
+    margin: 12px auto 0 !important;
+    padding: 0 !important;
+}
+
+.swal2-popup.swal-catalogo-ancho .swal2-actions {
+    width: 100% !important;
+    margin: 10px 0 0 !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--color-borde);
 }
 
 .swal2-styled {
@@ -166,7 +214,7 @@
 }
 
 .catalogo-lista {
-    max-height: min(55vh, 480px);
+    max-height: clamp(200px, 48vh, 440px);
     overflow-y: auto;
     overflow-x: auto;
     border: 1px solid var(--color-borde);
@@ -269,7 +317,7 @@
 .catalogo-th-clasificacion { width: 220px; }
 .catalogo-th-stock { width: 125px; text-align: right; user-select: none; }
 .catalogo-th-accion { width: 95px; text-align: center; }
-.catalogo-th-articulos { width: 155px; text-align: center; }
+.catalogo-th-articulos { width: 230px; min-width: 210px; text-align: center; }
 
 .catalogo-th-stock-wrap {
     display: inline-flex;
@@ -365,6 +413,7 @@
     padding: 0 10px;
     height: 28px;
     font-size: 12px;
+    white-space: nowrap;
 }
 
 .catalogo-desglose-barra-top {
@@ -625,7 +674,7 @@ tr.fila-art-no-contado td {
 
 /* Panel de selección de artículos dentro del modal de configuración */
 #swal-cfg-bloque-articulos {
-    padding: 14px;
+    padding: 12px;
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-tarjeta);
     background-color: var(--color-fondo);
@@ -634,9 +683,9 @@ tr.fila-art-no-contado td {
 .modal-cfg-form {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     text-align: left;
-    padding-top: 4px;
+    padding-top: 2px;
 }
 
 .modal-cfg-form .campo {
@@ -691,7 +740,7 @@ tr.fila-art-no-contado td {
 }
 
 .form-articulos-lista {
-    max-height: 240px;
+    max-height: clamp(140px, 26vh, 210px);
     overflow-y: auto;
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-control);

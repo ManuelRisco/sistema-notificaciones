@@ -239,11 +239,13 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
   const filtrados = filtrarArticulosDesglose(articulosBase, termino, soloConStock);
   if (filtrados.length === 0) {
     const msg =
-      soloConStock || termino !== ""
-        ? "No se encontraron artículos que coincidan con el filtro aplicado."
-        : soloActivos
-          ? "No hay artículos activos seleccionados en esta categoría."
-          : "No hay artículos registrados en esta categoría.";
+      soloConStock && termino === ""
+        ? "No hay artículos con stock físico mayor a cero en esta categoría. Desactiva 'Solo con stock' para ver todos los artículos."
+        : soloConStock || termino !== ""
+          ? "No se encontraron artículos que coincidan con el filtro aplicado."
+          : soloActivos
+            ? "No hay artículos activos seleccionados en esta categoría."
+            : "No hay artículos registrados en esta categoría.";
     contenedorLista.innerHTML = `<div class="catalogo-vacio">${msg}</div>`;
     return;
   }
@@ -410,7 +412,12 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
   let ultimoAlmacen = "";
   let seleccionMapa = new Map();
 
-  const toggleStock = vincularToggleSoloStock(btnSoloStockEl, renderizar);
+  const obtenerSoloStockInicial = () =>
+    typeof opciones.soloConStockInicial === "function"
+      ? Boolean(opciones.soloConStockInicial())
+      : Boolean(opciones.soloConStockInicial);
+
+  const toggleStock = vincularToggleSoloStock(btnSoloStockEl, renderizar, obtenerSoloStockInicial());
 
   function inicializarSeleccion(data) {
     seleccionMapa = new Map();
@@ -468,7 +475,7 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
     if (!forzarRecarga) {
       seleccionMapa = new Map();
       if (buscadorEl) buscadorEl.value = "";
-      toggleStock.reiniciar();
+      toggleStock.reiniciar(obtenerSoloStockInicial());
       if (barraSeleccionEl) barraSeleccionEl.innerHTML = "";
     }
 

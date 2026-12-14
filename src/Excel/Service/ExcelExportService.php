@@ -82,13 +82,17 @@ class ExcelExportService
 
         if ($esPorCategoria) {
             $hoja2 = $spreadsheet->createSheet();
-            $hoja2->setTitle(self::sanitizarNombreHoja('Detalle Artículos'));
-            $this->llenarHojaDesglose($hoja2, $registros, $desglosePorCategoria, $almacenesConsulta, $almacenesNombres, $almNombre, $textoAlmacen, $fechaExportacion, $textoOrigen);
+            $hoja2->setTitle(self::sanitizarNombreHoja('Detalle (Con stock)'));
+            $this->llenarHojaDesglose($hoja2, $registros, $desglosePorCategoria, $almacenesConsulta, $almacenesNombres, $almNombre, $textoAlmacen, $fechaExportacion, $textoOrigen, true);
+
+            $hoja3 = $spreadsheet->createSheet();
+            $hoja3->setTitle(self::sanitizarNombreHoja('Detalle (Todos)'));
+            $this->llenarHojaDesglose($hoja3, $registros, $desglosePorCategoria, $almacenesConsulta, $almacenesNombres, $almNombre, $textoAlmacen, $fechaExportacion, $textoOrigen, false);
 
             if (!empty($articulosPendientes)) {
-                $hoja3 = $spreadsheet->createSheet();
-                $hoja3->setTitle(self::sanitizarNombreHoja('Artículos Pendientes'));
-                $this->llenarHojaPendientes($hoja3, $articulosPendientes, $almacenesConsulta, $almacenesNombres, $almNombre, $textoAlmacen, $fechaExportacion, $textoOrigen);
+                $hoja4 = $spreadsheet->createSheet();
+                $hoja4->setTitle(self::sanitizarNombreHoja('Artículos Pendientes'));
+                $this->llenarHojaPendientes($hoja4, $articulosPendientes, $almacenesConsulta, $almacenesNombres, $almNombre, $textoAlmacen, $fechaExportacion, $textoOrigen);
             }
         }
 
@@ -137,9 +141,9 @@ class ExcelExportService
         string $textoOrigen
     ): void {
         if ($esPorCategoria) {
-            $encabezados = ['Grupo', 'Categoría(s)', 'Cant. Artículos', 'Stock físico', 'Stock mínimo', 'Unidad', 'Prom. Costo', 'Band. stock', 'Band. correo', 'Estado'];
-            $minW = [1 => 22, 2 => 40, 3 => 16, 4 => 18, 5 => 18, 6 => 10, 7 => 16, 8 => 17, 9 => 20, 10 => 15];
-            $maxW = [1 => 34, 2 => 64, 3 => 20, 4 => 24, 5 => 24, 6 => 14, 7 => 20, 8 => 24, 9 => 24, 10 => 18];
+            $encabezados = ['Grupo', 'Categoría(s)', 'Art. con stock', 'Art. sin stock', 'Stock físico', 'Stock mínimo', 'Unidad', 'Prom. Costo', 'Band. stock', 'Band. correo', 'Estado'];
+            $minW = [1 => 22, 2 => 40, 3 => 15, 4 => 15, 5 => 18, 6 => 18, 7 => 10, 8 => 16, 9 => 17, 10 => 20, 11 => 15];
+            $maxW = [1 => 34, 2 => 64, 3 => 18, 4 => 18, 5 => 24, 6 => 24, 7 => 14, 8 => 20, 9 => 24, 10 => 24, 11 => 18];
         } else {
             $encabezados = ['Código', 'Artículo', 'Categoría', 'Familia', 'Tipo familia', 'Stock físico', 'Stock mínimo', 'Unidad', 'Band. stock', 'Band. correo', 'Estado'];
             $minW = [1 => 16, 2 => 34, 3 => 18, 4 => 18, 5 => 18, 6 => 18, 7 => 18, 8 => 10, 9 => 17, 10 => 20, 11 => 15];
@@ -187,21 +191,24 @@ class ExcelExportService
                     $catsTxt = $enc ? "{$artCod} - {$artNom}" : "{$artCod} - No encontrado en catálogo";
                 }
 
-                $cantArts = (int) ($reg['cant_articulos'] ?? 0);
+                $cantTotal = (int) ($reg['cant_articulos'] ?? 0);
+                $cantConStock = (int) ($reg['cant_articulos_con_stock'] ?? $cantTotal);
+                $cantSinStock = max(0, $cantTotal - $cantConStock);
                 $costo = ($enc && isset($reg['costo_dolar']) && $reg['costo_dolar'] !== null) ? (float) $reg['costo_dolar'] : null;
 
                 $this->setTexto($sheet, 1, $fila, $grpTxt, $esGrp ? Alignment::HORIZONTAL_LEFT : Alignment::HORIZONTAL_CENTER, $colorBase);
                 $this->setTexto($sheet, 2, $fila, $catsTxt, Alignment::HORIZONTAL_LEFT, ($esGrp || $enc) ? $colorBase : self::COLOR_ALERTA, true, !($esGrp || $enc));
-                $this->setNumero($sheet, 3, $fila, $cantArts, self::FMT_ENTERO, Alignment::HORIZONTAL_CENTER, $colorBase);
-                $enc ? $this->setNumero($sheet, 4, $fila, $stockVal, self::FMT_ENTERO, Alignment::HORIZONTAL_RIGHT, $colorBase) : $this->setTexto($sheet, 4, $fila, '-', Alignment::HORIZONTAL_CENTER, $colorBase);
-                $this->setNumero($sheet, 5, $fila, $minimo, self::FMT_ENTERO, Alignment::HORIZONTAL_RIGHT, $colorBase);
-                $this->setTexto($sheet, 6, $fila, $ume, Alignment::HORIZONTAL_CENTER, $colorBase);
-                $txtCosto = $this->setCosto($sheet, 7, $fila, $costo, $colorBase);
-                $this->setBadge($sheet, 8, $fila, $txtBandStock, $colBandStock);
-                $this->setBadge($sheet, 9, $fila, $txtBandCorreo, $colBandCorreo);
-                $this->setBadge($sheet, 10, $fila, $txtEstado, $colEstado);
+                $this->setNumero($sheet, 3, $fila, $cantConStock, self::FMT_ENTERO, Alignment::HORIZONTAL_CENTER, $colorBase);
+                $this->setNumero($sheet, 4, $fila, $cantSinStock, self::FMT_ENTERO, Alignment::HORIZONTAL_CENTER, $colorBase);
+                $enc ? $this->setNumero($sheet, 5, $fila, $stockVal, self::FMT_ENTERO, Alignment::HORIZONTAL_RIGHT, $colorBase) : $this->setTexto($sheet, 5, $fila, '-', Alignment::HORIZONTAL_CENTER, $colorBase);
+                $this->setNumero($sheet, 6, $fila, $minimo, self::FMT_ENTERO, Alignment::HORIZONTAL_RIGHT, $colorBase);
+                $this->setTexto($sheet, 7, $fila, $ume, Alignment::HORIZONTAL_CENTER, $colorBase);
+                $txtCosto = $this->setCosto($sheet, 8, $fila, $costo, $colorBase);
+                $this->setBadge($sheet, 9, $fila, $txtBandStock, $colBandStock);
+                $this->setBadge($sheet, 10, $fila, $txtBandCorreo, $colBandCorreo);
+                $this->setBadge($sheet, 11, $fila, $txtEstado, $colEstado);
 
-                self::actualizarAnchos($anchos, [1 => $grpTxt, 2 => $catsTxt, 3 => (string) $cantArts, 4 => $txtStock, 5 => number_format($minimo, 0, '.', ','), 6 => $ume, 7 => $txtCosto, 8 => $txtBandStock, 9 => $txtBandCorreo, 10 => $txtEstado]);
+                self::actualizarAnchos($anchos, [1 => $grpTxt, 2 => $catsTxt, 3 => (string) $cantConStock, 4 => (string) $cantSinStock, 5 => $txtStock, 6 => number_format($minimo, 0, '.', ','), 7 => $ume, 8 => $txtCosto, 9 => $txtBandStock, 10 => $txtBandCorreo, 11 => $txtEstado]);
             } else {
                 $this->setTexto($sheet, 1, $fila, $artCod, Alignment::HORIZONTAL_CENTER, $colorBase);
                 $this->setTexto($sheet, 2, $fila, $artNom, Alignment::HORIZONTAL_LEFT, $enc ? $colorBase : self::COLOR_ALERTA, true, !$enc);
@@ -234,7 +241,8 @@ class ExcelExportService
         string $almNombre,
         string $textoAlmacen,
         string $fechaExportacion,
-        string $textoOrigen
+        string $textoOrigen,
+        bool $soloConStock = true
     ): void {
         $encabezados = ['Grupo', 'Código Categoría', 'Categoría', 'Código Artículo', 'Artículo', 'Unidad'];
         $minW = [1 => 22, 2 => 18, 3 => 30, 4 => 18, 5 => 36, 6 => 10];
@@ -246,7 +254,11 @@ class ExcelExportService
         $maxW[$colIdx] = 20;
 
         $anchos = self::inicializarAnchos($encabezados, $minW, 4);
-        $fila = $this->aplicarCabeceraHoja($sheet, 'DESGLOSE DE ARTÍCULOS POR CATEGORÍA - ' . mb_strtoupper($almNombre, 'UTF-8'), $textoAlmacen, $fechaExportacion, $textoOrigen, $encabezados, 28);
+        $tituloDesglose = ($soloConStock
+            ? 'DESGLOSE DE ARTÍCULOS CON STOCK POR CATEGORÍA - '
+            : 'DESGLOSE DE ARTÍCULOS (TODOS) POR CATEGORÍA - ')
+            . mb_strtoupper($almNombre, 'UTF-8');
+        $fila = $this->aplicarCabeceraHoja($sheet, $tituloDesglose, $textoAlmacen, $fechaExportacion, $textoOrigen, $encabezados, 28);
 
         $bloques = [];
         foreach ($registros as $reg) {
@@ -264,9 +276,18 @@ class ExcelExportService
         }
 
         foreach ($bloques as $b) {
-            $arts = $desglosePorCategoria[$b['lin_codigo']] ?? [];
+            $artsBase = $desglosePorCategoria[$b['lin_codigo']] ?? [];
+            $arts = $soloConStock
+                ? array_values(array_filter(
+                    $artsBase,
+                    static fn(array $a): bool => (float) ($a['stock_actual'] ?? 0.0) > 0.0
+                ))
+                : $artsBase;
             if (empty($arts)) {
-                $arts = [['art_codigo' => '-', 'art_nombre' => 'Sin artículos activos incluidos en el cálculo', 'unidad_medida' => '-', 'stock_por_almacen' => [], 'costo_dolar_por_almacen' => [], 'stock_actual' => 0.0, 'costo_dolar' => null, '_vacio' => true]];
+                $msgVacio = $soloConStock
+                    ? 'Sin artículos con stock físico mayor a cero'
+                    : 'Sin artículos activos incluidos en el cálculo';
+                $arts = [['art_codigo' => '-', 'art_nombre' => $msgVacio, 'unidad_medida' => '-', 'stock_por_almacen' => [], 'costo_dolar_por_almacen' => [], 'stock_actual' => 0.0, 'costo_dolar' => null, '_vacio' => true]];
             }
 
             $txtEstado = $b['disponible'] ? 'Disponible' : 'No disponible';
