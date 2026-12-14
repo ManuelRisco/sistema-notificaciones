@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="login-header">
             <img src="<?= h(assetUrl('img/tecnofilm.png')) ?>" alt="tecnofilm" class="login-logo logo-claro">
             <img src="<?= h(assetUrl('img/tecnofilm_dark.png')) ?>" alt="tecnofilm" class="login-logo logo-oscuro">
-            <h1>Sistema de Notificaciones</h1>
+            <h1>Sistema de Notificaciones Prueba</h1>
             <p>Login de Acceso</p>
         </div>
 
