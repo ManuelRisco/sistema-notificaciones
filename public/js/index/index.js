@@ -194,6 +194,27 @@ function iniciarIndex(config = {}) {
     if (resCountEl) resCountEl.textContent = String(total);
   }
 
+  function actualizarTarjetasResumen(totales) {
+    if (!totales || typeof totales !== "object") return;
+    const pares = [
+      ["resumen-total-count", totales.total],
+      ["resumen-disp-count", totales.disponibles],
+      ["resumen-nodisp-count", totales.no_disponibles],
+      ["resumen-constock-count", totales.con_stock],
+      ["resumen-sinstock-count", totales.sin_stock],
+      ["resumen-correo-count", totales.correo_enviado],
+      ["resumen-noencontrados-count", totales.no_encontrados],
+    ];
+    pares.forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.textContent = String(Number(val) || 0);
+    });
+    const grpCat = document.getElementById("resumen-grupo-catalogo");
+    if (grpCat && totales.no_encontrados !== undefined) {
+      grpCat.style.display = Number(totales.no_encontrados) > 0 ? "" : "none";
+    }
+  }
+
   function enviarPeticionEstadoArticulos(formData) {
     return fetchJson(
       appUrl("api/gestionar_articulos_categoria.php"),
@@ -420,13 +441,12 @@ function iniciarIndex(config = {}) {
         "No se pudo completar la operación.",
       )
         .then((data) => {
+          cargarTablaIndex();
           swalExitoAuto(
             esReactivar ? "¡Reactivado!" : "¡Desactivado!",
             data.mensaje,
-            3000,
-          ).then(() => {
-            window.location.reload();
-          });
+            2400,
+          );
         })
         .catch((err) => {
           swalError(
@@ -475,7 +495,7 @@ function iniciarIndex(config = {}) {
           }
           urlEnlace.searchParams.delete("pagina");
           const query = urlEnlace.searchParams.toString();
-          enlace.setAttribute("href", "index.php" + (query ? `?${query}` : ""));
+          enlace.setAttribute("href", appUrl("") + (query ? `?${query}` : ""));
         } catch (_) {}
       });
 
@@ -583,6 +603,10 @@ function iniciarIndex(config = {}) {
 
         if (data.pendientes_info) {
           actualizarIndicadoresPendientes(data.pendientes_info);
+        }
+
+        if (data.totales) {
+          actualizarTarjetasResumen(data.totales);
         }
 
         sincronizarEnlacesFiltros(q, porPaginaActual);
@@ -952,6 +976,16 @@ function iniciarIndex(config = {}) {
     }
   });
 
+  // 7B. Modal unificado de Crear y Editar configuración (artículos y categorías)
+  if (typeof window.iniciarModalConfiguracionIndex === "function") {
+    window.iniciarModalConfiguracionIndex({
+      almCodigoActivo,
+      esPorCategoria,
+      csrfTokenIndex,
+      cargarTablaIndex,
+    });
+  }
+
   // 8. Gestión completa de Grupos (Crear, Editar, Asignar rápido y Desglose por categoría)
   if (esPorCategoria) {
     const ctxCat = {
@@ -986,9 +1020,9 @@ function iniciarIndex(config = {}) {
       const href = enlace.getAttribute("href") || "";
       if (
         href &&
-        !href.startsWith("index.php") &&
         !href.startsWith("?") &&
-        !href.startsWith("#")
+        !href.startsWith("#") &&
+        (href.includes("almacenes") || href.includes("logout"))
       ) {
         try {
           sessionStorage.removeItem(STORAGE_FULLSCREEN_KEY);

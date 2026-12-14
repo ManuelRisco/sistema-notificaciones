@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const formData = new FormData(form);
             formData.append('formato', 'json');
 
-            fetch(appUrl('auth/login.php'), {
+            fetch(appUrl('login'), {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         localStorage.removeItem('auth_user');
                     } catch (_) {}
 
-                    window.location.href = appUrl(data.redirigir || 'index.php');
+                    window.location.replace(appUrl(data.redirigir || ''));
                 } else {
                     mostrarError((data && data.error) ? data.error : 'Usuario o contraseña incorrectos.');
                     if (btnSubmit) btnSubmit.disabled = false;

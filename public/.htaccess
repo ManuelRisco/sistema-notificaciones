@@ -1,0 +1,15 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /sistema-notificaciones/
+
+    # Bloquear acceso HTTP directo a carpetas internas
+    RewriteRule ^(core|includes)(/|$) - [F,L]
+
+    # URLs limpias (sin extensión .php)
+    RewriteRule ^login/?$ auth/login.php [L,QSA]
+    RewriteRule ^logout/?$ auth/logout.php [L,QSA]
+    RewriteRule ^almacenes/?$ auth/seleccionar_almacen.php [L,QSA]
+</IfModule>

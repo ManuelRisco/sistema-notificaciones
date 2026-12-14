@@ -6,6 +6,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Evitar caché del navegador al retroceder con el botón Atrás
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+}
+
 /**
  * Retorna la ruta física absoluta del directorio public/.
  */
@@ -21,7 +27,10 @@ function rutaFisicaPublic(): string
 }
 
 /**
- * Calcula el prefijo relativo ('', '../', etc.) desde el script PHP actual hacia public/.
+ * Calcula la ruta base web de public/ (ej. '/sistema-notificaciones/public/' o '/')
+ * para que las URLs limpias (/login, /almacenes, /) y los recursos estáticos
+ * resuelvan exactamente igual desde cualquier profundidad o subcarpeta.
+ * En modo CLI (sin SCRIPT_NAME web), devuelve el prefijo relativo ('', '../', etc.).
  */
 function prefijoPublic(): string
 {
@@ -31,29 +40,40 @@ function prefijoPublic(): string
     }
 
     $scriptReal = realpath($script);
-    $scriptDir = str_replace('\\', '/', dirname($scriptReal !== false ? $scriptReal : $script));
+    $scriptPath = str_replace('\\', '/', $scriptReal !== false ? $scriptReal : $script);
     $publicDir = rtrim(str_replace('\\', '/', rutaFisicaPublic()), '/');
 
-    $compararScript = DIRECTORY_SEPARATOR === '\\' ? strtolower($scriptDir) : $scriptDir;
+    $compararPath = DIRECTORY_SEPARATOR === '\\' ? strtolower($scriptPath) : $scriptPath;
     $compararPublic = DIRECTORY_SEPARATOR === '\\' ? strtolower($publicDir) : $publicDir;
 
-    if ($compararScript === $compararPublic) {
-        return '';
-    }
+    if (str_starts_with($compararPath, $compararPublic . '/')) {
+        $relScript = substr($scriptPath, strlen($publicDir) + 1);
 
-    if (str_starts_with($compararScript, $compararPublic . '/')) {
-        $rel = substr($scriptDir, strlen($publicDir) + 1);
-        $niveles = substr_count($rel, '/') + 1;
-        return str_repeat('../', $niveles);
+        // En entorno web (Apache), resolver la ruta base exacta desde SCRIPT_NAME
+        $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+        if (PHP_SAPI !== 'cli' && is_string($scriptName) && $scriptName !== '') {
+            $scriptNameNorm = str_replace('\\', '/', $scriptName);
+            $sufijo = '/' . $relScript;
+            $cmpName = DIRECTORY_SEPARATOR === '\\' ? strtolower($scriptNameNorm) : $scriptNameNorm;
+            $cmpSufijo = DIRECTORY_SEPARATOR === '\\' ? strtolower($sufijo) : $sufijo;
+            if (str_ends_with($cmpName, $cmpSufijo)) {
+                $baseWeb = substr($scriptNameNorm, 0, strlen($scriptNameNorm) - strlen($relScript));
+                return $baseWeb === '' ? '/' : $baseWeb;
+            }
+        }
+
+        // Respaldo relativo (CLI / pruebas)
+        $niveles = substr_count($relScript, '/');
+        return $niveles > 0 ? str_repeat('../', $niveles) : '';
     }
 
     return '';
 }
 
 /**
- * Construye una URL relativa desde el script actual hacia un archivo dentro de public/.
+ * Construye una URL hacia un recurso o ruta dentro de public/.
  */
-function urlPublic(string $rutaRelativa): string
+function urlPublic(string $rutaRelativa = ''): string
 {
     return prefijoPublic() . ltrim($rutaRelativa, '/');
 }

@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         establecerAlmacenActivo($almSeleccionado);
 
-        header('Location: ' . urlPublic('index.php'));
+        header('Location: ' . urlPublic(''));
         exit;
     } catch (Throwable $e) {
         $error = $e->getMessage();
@@ -47,7 +47,7 @@ if (isset($_GET['alm'])) {
     $almParam = trim((string) $_GET['alm']);
     try {
         establecerAlmacenActivo($almParam);
-        header('Location: ' . urlPublic('index.php'));
+        header('Location: ' . urlPublic(''));
         exit;
     } catch (Throwable $e) {
         $error = $e->getMessage();
@@ -88,7 +88,7 @@ if (isset($_GET['alm'])) {
                 $info = $todosSoportados[$almCodigo] ?? null;
                 if (!$info) continue;
                 ?>
-                <form method="POST" action="<?= h(urlPublic('auth/seleccionar_almacen.php')) ?>" class="form-tarjeta-almacen">
+                <form method="POST" action="<?= h(urlPublic('almacenes')) ?>" class="form-tarjeta-almacen">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generarTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="alm_codigo" value="<?= htmlspecialchars($almCodigo, ENT_QUOTES, 'UTF-8') ?>">
 
@@ -124,7 +124,7 @@ if (isset($_GET['alm'])) {
             <p class="almacenes-vacio-desc">
                 No tiene autorización para ingresar a ningún almacén registrado en el sistema. Comuníquese con el administrador para solicitar asignación en el sistema.
             </p>
-            <a href="<?= h(urlPublic('auth/logout.php')) ?>" class="btn btn-secundario">
+            <a href="<?= h(urlPublic('logout')) ?>" class="btn btn-secundario">
                 Cerrar Sesión
             </a>
         </div>

@@ -13,7 +13,7 @@ if (isset($_GET['logout'])) {
 
 // Si el usuario ya está autenticado, redirigir a la selección de almacén
 if (estaAutenticado()) {
-    header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
+    header('Location: ' . urlPublic('almacenes'));
     exit;
 }
 
@@ -48,12 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'exito' => true,
-                'redirigir' => 'auth/seleccionar_almacen.php'
+                'redirigir' => 'almacenes'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
-        header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
+        header('Location: ' . urlPublic('almacenes'));
         exit;
 
     } catch (Throwable $e) {
@@ -85,8 +85,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="stylesheet" href="<?= h(assetUrl('css/dark/dark-auth.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
     <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-auth.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-base.css')) ?>">
-    <link rel="stylesheet" href="<?= h(assetUrl('css/responsive/responsive-auth.css')) ?>">
 </head>
 <body>
 <div class="login-wrapper">
@@ -108,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="button" class="alerta-login-cerrar" onclick="cerrarAlerta(this.parentElement)" title="Cerrar">&times;</button>
         </div>
 
-        <form id="form-login" method="POST" action="<?= h(urlPublic('auth/login.php')) ?>" class="login-form" autocomplete="off">
+        <form id="form-login" method="POST" action="<?= h(urlPublic('login')) ?>" class="login-form" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generarTokenCsrf(), ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="campo">

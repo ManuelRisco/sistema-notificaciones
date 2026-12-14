@@ -417,7 +417,7 @@ function formatearCostoDolar(valor, textoFormateado = "") {
 // Confirmación SweetAlert al cerrar sesión (Salir) en todas las vistas
 document.addEventListener("click", function (e) {
   const enlaceLogout = e.target.closest
-    ? e.target.closest('a.btn-logout, a[href*="logout.php"]')
+    ? e.target.closest('a.btn-logout, a[href*="logout"]')
     : null;
   if (!enlaceLogout || typeof Swal === "undefined") return;
 
@@ -433,7 +433,7 @@ document.addEventListener("click", function (e) {
     confirmButtonText: "Sí, salir",
   }).then((res) => {
     if (res.isConfirmed) {
-      window.location.href = destino;
+      window.location.replace(destino);
     }
   });
 });

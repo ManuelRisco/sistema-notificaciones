@@ -120,6 +120,11 @@
         gap: 6px 8px;
     }
 
+    .modal-cfg-fila-2,
+    .modal-cfg-fila-3 {
+        grid-template-columns: 1fr;
+    }
+
     /* Modales SweetAlert2, catálogo y desgloses */
     .swal2-popup {
         padding: 18px 16px !important;

@@ -275,7 +275,7 @@ function requerirAlmacenAutorizado(?string $almCodigo = null): string
 
     // Si aún no ha seleccionado ningún almacén en sesión, enviar a la pantalla de selección
     if ($alm === null || $alm === '') {
-        header('Location: ' . urlPublic('auth/seleccionar_almacen.php'));
+        header('Location: ' . urlPublic('almacenes'));
         exit;
     }
 
@@ -290,7 +290,7 @@ function requerirAlmacenAutorizado(?string $almCodigo = null): string
             echo json_encode([
                 'exito' => false,
                 'error' => $mensajeNoAutorizado,
-                'redirigir' => 'auth/seleccionar_almacen.php'
+                'redirigir' => 'almacenes'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -458,11 +458,11 @@ function requerirAutenticacion(): void
         echo json_encode([
             'exito' => false,
             'error' => 'No autorizado. Por favor inicie sesión.',
-            'redirigir' => 'auth/login.php'
+            'redirigir' => 'login'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    header('Location: ' . urlPublic('auth/login.php'));
+    header('Location: ' . urlPublic('login'));
     exit;
 }

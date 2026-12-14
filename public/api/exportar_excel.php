@@ -15,7 +15,7 @@ $usuario = obtenerUsuarioAutenticado();
 $esAdminGlobal = usuarioEsAdministradorGlobal($usuario);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . urlPublic('index.php'));
+    header('Location: ' . urlPublic(''));
     exit;
 }
 
@@ -204,7 +204,7 @@ try {
     }
 
     $_SESSION['flash_error'] = 'Error al exportar a Excel: ' . $e->getMessage();
-    header('Location: ' . urlPublic('index.php'));
+    header('Location: ' . urlPublic(''));
     exit;
 } finally {
     if ($conexion !== null && $conexion !== false) {

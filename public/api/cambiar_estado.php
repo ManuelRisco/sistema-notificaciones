@@ -147,7 +147,7 @@ if ($actualizado) {
         exit;
     }
     $paramOk = ($accion === 'reactivar') ? 'reactivado' : 'eliminado';
-    $urlRedir = urlPublic("index.php?ok={$paramOk}&art=" . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : ''));
+    $urlRedir = urlPublic("?ok={$paramOk}&art=" . urlencode($artCodigo) . ($artNombre !== '' ? '&nom=' . urlencode($artNombre) : ''));
     header("Location: {$urlRedir}");
     exit;
 }
@@ -177,7 +177,7 @@ if ($esAjax && $error !== null) {
     <div class="alerta alerta-error">
         <?= htmlspecialchars((string) $error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
     </div>
-    <a href="<?= h(urlPublic('index.php')) ?>" class="btn btn-primario">Volver al inicio</a>
+    <a href="<?= h(urlPublic('')) ?>" class="btn btn-primario">Volver al inicio</a>
 </main>
 </body>
 </html>

@@ -31,10 +31,10 @@ $darkBaseHref = function_exists('assetUrl') ? assetUrl('css/dark/dark-base.css')
             <?= htmlspecialchars((string) ($mensaje ?? ''), ENT_QUOTES, 'UTF-8') ?>
         </p>
         <div class="error-autorizacion-acciones">
-            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('auth/seleccionar_almacen.php') : 'auth/seleccionar_almacen.php', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primario">
+            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('almacenes') : 'almacenes', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-primario">
                 Ir a Selección de Almacén
             </a>
-            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('auth/logout.php') : 'auth/logout.php', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secundario">
+            <a href="<?= htmlspecialchars(function_exists('urlPublic') ? urlPublic('logout') : 'logout', ENT_QUOTES, 'UTF-8') ?>" class="btn btn-secundario">
                 Cerrar Sesión
             </a>
         </div>

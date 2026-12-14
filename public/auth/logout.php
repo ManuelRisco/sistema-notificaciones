@@ -19,13 +19,13 @@ cerrarSesionUsuario();
             sessionStorage.removeItem('auth_token');
             localStorage.removeItem('auth_user');
         } catch (_) {}
-        window.location.href = <?= json_encode(urlPublic('auth/login.php?logout=1'), JSON_UNESCAPED_UNICODE) ?>;
+        window.location.replace(<?= json_encode(urlPublic('login?logout=1'), JSON_UNESCAPED_UNICODE) ?>);
     </script>
 </head>
 <body>
     <noscript>
-        <meta http-equiv="refresh" content="0;url=<?= h(urlPublic('auth/login.php?logout=1')) ?>">
-        <p>Sesión cerrada correctamente. <a href="<?= h(urlPublic('auth/login.php?logout=1')) ?>">Haga clic aquí para continuar</a>.</p>
+        <meta http-equiv="refresh" content="0;url=<?= h(urlPublic('login?logout=1')) ?>">
+        <p>Sesión cerrada correctamente. <a href="<?= h(urlPublic('login?logout=1')) ?>">Haga clic aquí para continuar</a>.</p>
     </noscript>
 </body>
 </html>

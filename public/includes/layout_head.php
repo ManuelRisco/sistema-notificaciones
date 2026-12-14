@@ -10,7 +10,7 @@ declare(strict_types=1);
  * - string $tituloPagina
  * Variables opcionales:
  * - string[] $cssAdicionales (rutas relativas a public/, ej.: ['css/index/index.css', 'css/dark/dark-index.css'])
- * - string[] $jsHeadAdicionales (rutas relativas a public/, ej.: ['js/stock/formulario-articulo.js'])
+ * - string[] $jsHeadAdicionales (rutas relativas a public/, ej.: ['js/index/index-config-modal.js'])
  */
 $tituloPagina = $tituloPagina ?? 'Sistema de Alertas de Stock';
 $cssAdicionales = $cssAdicionales ?? [];

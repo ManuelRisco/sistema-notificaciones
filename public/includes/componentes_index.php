@@ -160,13 +160,13 @@ function renderResumenFiltrosIndex(bool $hayFiltrosActivos, string $busqueda, in
     if ($busqueda !== '') {
         ?>
         Resultados para <strong>"<?= h($busqueda) ?>"</strong> - <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
-        <a href="index.php" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
+        <a href="<?= h(urlPublic('')) ?>" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
         <?php
         return;
     }
     ?>
     Filtros activos en base de datos - <strong><?= $totalRegistros ?></strong> <?= $etiqueta ?>.
-    <a href="index.php" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
+    <a href="<?= h(urlPublic('')) ?>" class="busqueda-limpiar-enlace">Quitar todos los filtros</a>
     <?php
 }
 
@@ -446,12 +446,15 @@ function renderFilasTablaConfiguracion(
                             Editar
                         </button>
                     <?php else: ?>
-                        <a
-                            href="<?= h(urlPublic('stock/editar.php?emp=' . urlencode(trim((string) $registro['emp_codigo'])) . '&art=' . urlencode($artCodigo) . '&alm=' . urlencode($almCodigoFila))) ?>"
-                            class="btn btn-editar"
+                        <button
+                            type="button"
+                            class="btn btn-editar js-editar-registro"
+                            data-emp="<?= h(trim((string) $registro['emp_codigo'])) ?>"
+                            data-art="<?= h($artCodigo) ?>"
+                            data-alm="<?= h($almCodigoFila) ?>"
                         >
                             Editar
-                        </a>
+                        </button>
                     <?php endif; ?>
 
                     <?php renderFormCambioEstado($registro, !$estaDisponible, $esPorCategoria); ?>

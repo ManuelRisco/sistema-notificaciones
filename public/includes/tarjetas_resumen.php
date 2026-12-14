@@ -9,7 +9,7 @@
     <div class="resumen-grupo resumen-total">
         <span class="resumen-grupo-titulo">Total registros</span>
         <div class="resumen-total-valor">
-            <strong><?= (int) $totales['total'] ?></strong>
+            <strong id="resumen-total-count"><?= (int) $totales['total'] ?></strong>
         </div>
     </div>
 
@@ -18,11 +18,11 @@
         <div class="resumen-items">
             <div class="resumen-item">
                 <span>Disponibles</span>
-                <strong><?= (int) $totales['disponibles'] ?></strong>
+                <strong id="resumen-disp-count"><?= (int) $totales['disponibles'] ?></strong>
             </div>
             <div class="resumen-item">
                 <span>No disponibles</span>
-                <strong><?= (int) $totales['no_disponibles'] ?></strong>
+                <strong id="resumen-nodisp-count"><?= (int) $totales['no_disponibles'] ?></strong>
             </div>
         </div>
     </div>
@@ -32,11 +32,11 @@
         <div class="resumen-items">
             <div class="resumen-item resumen-item-ok">
                 <span>Con stock</span>
-                <strong><?= (int) $totales['con_stock'] ?></strong>
+                <strong id="resumen-constock-count"><?= (int) $totales['con_stock'] ?></strong>
             </div>
             <div class="resumen-item resumen-item-peligro">
                 <span>Sin stock</span>
-                <strong><?= (int) $totales['sin_stock'] ?></strong>
+                <strong id="resumen-sinstock-count"><?= (int) $totales['sin_stock'] ?></strong>
             </div>
         </div>
     </div>
@@ -46,22 +46,20 @@
         <div class="resumen-items">
             <div class="resumen-item">
                 <span>Enviados</span>
-                <strong><?= (int) $totales['correo_enviado'] ?></strong>
+                <strong id="resumen-correo-count"><?= (int) $totales['correo_enviado'] ?></strong>
             </div>
         </div>
     </div>
 
-    <?php if ($totales['no_encontrados'] > 0): ?>
-        <div class="resumen-grupo resumen-grupo-alerta">
-            <span class="resumen-grupo-titulo">Catálogo</span>
-            <div class="resumen-items">
-                <div class="resumen-item resumen-item-peligro">
-                    <span>No encontrados</span>
-                    <strong><?= (int) $totales['no_encontrados'] ?></strong>
-                </div>
+    <div class="resumen-grupo resumen-grupo-alerta" id="resumen-grupo-catalogo" style="<?= (int) $totales['no_encontrados'] > 0 ? '' : 'display: none;' ?>">
+        <span class="resumen-grupo-titulo">Catálogo</span>
+        <div class="resumen-items">
+            <div class="resumen-item resumen-item-peligro">
+                <span>No encontrados</span>
+                <strong id="resumen-noencontrados-count"><?= (int) $totales['no_encontrados'] ?></strong>
             </div>
         </div>
-    <?php endif; ?>
+    </div>
 
     <?php if (!empty($esPorCategoria)): ?>
         <?php $totalPendResumen = (int) ($pendientesInfo['total'] ?? 0); ?>

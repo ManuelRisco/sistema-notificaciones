@@ -623,12 +623,36 @@ tr.fila-art-no-contado td {
     box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
 }
 
-/* Panel de selección de artículos dentro de crear.php / editar.php */
-#bloque-articulos-categoria {
+/* Panel de selección de artículos dentro del modal de configuración */
+#swal-cfg-bloque-articulos {
     padding: 14px;
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-tarjeta);
     background-color: var(--color-fondo);
+}
+
+.modal-cfg-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+    padding-top: 4px;
+}
+
+.modal-cfg-form .campo {
+    margin-bottom: 0;
+}
+
+.modal-cfg-fila-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.modal-cfg-fila-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
 }
 
 .form-articulos-header {

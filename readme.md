@@ -30,7 +30,8 @@ sistema-notificaciones/
 │   ├── bootstrap.php                          # Autoload PSR-4 y carga de .env
 │   └── database.php                           # Conexión SQL Server (sqlsrv)
 ├── public/
-│   ├── index.php                              # Tablero principal
+│   ├── .htaccess                              # URLs limpias (/login, /logout, /almacenes, /) y protección interna
+│   ├── index.php                              # Tablero principal (incluye modales de crear/editar)
 │   ├── core/                                  # Seguridad y middleware web (protegido con .htaccess)
 │   │   ├── .htaccess
 │   │   ├── seguridad.php                      # Sesión, CSRF, rutas/assets y helpers de filtros
@@ -39,19 +40,16 @@ sistema-notificaciones/
 │   │   ├── login.php
 │   │   ├── logout.php
 │   │   └── seleccionar_almacen.php
-│   ├── stock/                                 # Formularios de configuración de stock
-│   │   ├── crear.php
-│   │   └── editar.php
 │   ├── api/                                   # Endpoints JSON / POST y descarga Excel
 │   │   ├── cambiar_estado.php
 │   │   ├── consultar_articulo.php
 │   │   ├── ejecutar_manual.php
 │   │   ├── exportar_excel.php
 │   │   ├── gestionar_articulos_categoria.php
+│   │   ├── gestionar_configuracion.php
 │   │   └── gestionar_grupos.php
 │   ├── includes/                              # Parciales HTML compartidos (protegido con .htaccess)
 │   │   ├── .htaccess
-│   │   ├── campos_articulo_form.php
 │   │   ├── componentes_index.php
 │   │   ├── encabezado_usuario.php
 │   │   ├── error_autorizacion.php
@@ -85,11 +83,9 @@ sistema-notificaciones/
 │       │   └── desglose.js                    # Componente reutilizable de desglose de artículos
 │       ├── auth/
 │       │   └── login.js
-│       ├── stock/
-│       │   ├── catalogo-modal.js
-│       │   └── formulario-articulo.js
 │       ├── index/
 │       │   ├── index.js
+│       │   ├── index-config-modal.js          # Modal unificado de crear y editar configuraciones
 │       │   ├── index-grupos.js
 │       │   └── index-desglose.js
 │       └── vendor/

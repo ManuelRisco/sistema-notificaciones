@@ -13,7 +13,7 @@ $esAdminGlobal = usuarioEsAdministradorGlobal($usuario);
 
 // Permitir únicamente solicitudes POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . urlPublic('index.php'));
+    header('Location: ' . urlPublic(''));
     exit;
 }
 
@@ -166,7 +166,7 @@ try {
         $_SESSION['flash_ejecucion'] = 'Stock revisado correctamente.' . $sufijoNuevosHtml;
         $_SESSION['flash_ejecucion_tipo'] = $articulosNuevosPendientes > 0 ? 'warning' : 'success';
     }
-    header('Location: ' . urlPublic('index.php?ok=ejecutado'));
+    header('Location: ' . urlPublic('?ok=ejecutado'));
     exit;
 
 } catch (Throwable $e) {
@@ -187,7 +187,7 @@ try {
     }
 
     $_SESSION['flash_error'] = 'Error al ejecutar alertas: ' . $e->getMessage();
-    header('Location: ' . urlPublic('index.php?error=ejecucion'));
+    header('Location: ' . urlPublic('?error=ejecucion'));
     exit;
 }
 
