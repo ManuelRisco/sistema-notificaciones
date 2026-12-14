@@ -8,15 +8,34 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
   - **Tintas y Solventes (`003`)**: seguimiento por artículo individual.
   - **Materia Prima (`001`)**: seguimiento consolidado de almacenes (`001`, `208`, `209`) por categoría (`mae_linea`) y grupos de categorías, con cálculo de **Prom. Costo (USD)** y detección/revisión de artículos nuevos.
 - **Alertas automáticas por correo**: envío vía SMTP con PHPMailer, control de banderas (`band_stock`, `band_correo`) para evitar duplicados y bloqueo de concurrencia (`flock`).
-- **Tablero web**: autenticación con permisos de almacén del ERP, búsqueda, filtros y paginación en BD, modo claro/oscuro, gestión de grupos y revisión manual.
-- **Exportación a Excel (`.xlsx`)**: generación de reportes con formato y desglose usando PhpSpreadsheet.
+- **Tablero web y modales integrados**: autenticación con permisos de almacén del ERP, URLs limpias (`/`, `/login`, `/almacenes`, `/logout`), búsqueda, filtros y paginación AJAX en BD, modo claro/oscuro, y flujo completo en modales sobre `index.php` (crear/editar configuraciones, grupos, catálogo paginado, desgloses con `Solo con stock` activado por defecto y revisión de pendientes) con layout adaptable al viewport y scroll interno.
+- **Exportación a Excel (`.xlsx`)**: reportes con formato usando PhpSpreadsheet; en Materia Prima incluye hoja resumen (`Art. con stock` y `Art. sin stock`) más las hojas **`Detalle (Con stock)`**, **`Detalle (Todos)`** y **`Artículos Pendientes`**.
 
-## Requisitos
+## Requisitos y configuración de `php.ini`
 
-- PHP **8.2+** con extensiones habilitadas: `sqlsrv` (`ext-sqlsrv`), `zip`, `gd`, `mbstring` y `xml` (requeridas para SQL Server y PhpSpreadsheet)
-- SQL Server (driver ODBC para PHP)
-- Composer
-- Servidor web Apache (XAMPP / IIS) para el panel `public/`
+- **PHP 8.2+** con **Composer**
+- **SQL Server** + Driver ODBC de Microsoft para SQL Server
+- **Servidor web Apache** (XAMPP / IIS) apuntando a `public/` con `mod_rewrite` habilitado
+
+### Extensiones que deben estar activadas en `php.ini`
+
+En `C:\xampp\php\php.ini` (en XAMPP), asegúrate de quitar el `;` al inicio de estas líneas (y reiniciar Apache tras guardar):
+
+```ini
+extension=sqlsrv          ; Conexión a SQL Server (driver Microsoft SQLSRV)
+extension=gd              ; Requerida por PhpSpreadsheet para exportar Excel (.xlsx)
+extension=zip             ; Requerida por PhpSpreadsheet y Composer (paquetes .xlsx/.zip)
+extension=mbstring        ; Manejo de texto UTF-8 (tildes, eñes, nombres de artículos)
+extension=openssl         ; Conexiones seguras SMTP/TLS (PHPMailer) y Composer/HTTPS
+extension=curl            ; Descarga de dependencias en Composer
+extension=fileinfo        ; Detección de tipos de archivo en PhpSpreadsheet
+```
+
+Puedes verificar desde terminal que quedaron activas con:
+
+```bash
+php -m
+```
 
 ## Estructura del proyecto
 
@@ -37,59 +56,59 @@ sistema-notificaciones/
 │   │   ├── seguridad.php                      # Sesión, CSRF, rutas/assets y helpers de filtros
 │   │   └── autenticacion.php                  # Login y permisos por almacén
 │   ├── auth/                                  # Flujo de acceso y selección de almacén
-│   │   ├── login.php
-│   │   ├── logout.php
-│   │   └── seleccionar_almacen.php
+│   │   ├── login.php                          # Inicio de sesión (GET/POST + respuesta JSON AJAX)
+│   │   ├── logout.php                         # Cierre de sesión y limpieza de cookie/sesión
+│   │   └── seleccionar_almacen.php            # Selector de almacenes autorizados para el usuario
 │   ├── api/                                   # Endpoints JSON / POST y descarga Excel
-│   │   ├── cambiar_estado.php
-│   │   ├── consultar_articulo.php
-│   │   ├── ejecutar_manual.php
-│   │   ├── exportar_excel.php
-│   │   ├── gestionar_articulos_categoria.php
-│   │   ├── gestionar_configuracion.php
-│   │   └── gestionar_grupos.php
+│   │   ├── cambiar_estado.php                 # Activar o desactivar configuraciones y grupos
+│   │   ├── consultar_articulo.php             # Catálogo paginado y desglose de artículos por categoría/grupo
+│   │   ├── ejecutar_manual.php                # Ejecución manual del chequeo de stock y alertas desde la web
+│   │   ├── exportar_excel.php                 # Revisión de stock previa y descarga del reporte .xlsx
+│   │   ├── gestionar_articulos_categoria.php  # Listar pendientes y aprobar/excluir artículos en lote
+│   │   ├── gestionar_configuracion.php        # Datos de modal, creación y edición de configuraciones
+│   │   └── gestionar_grupos.php               # Datos de modal, crear, editar y asignar grupos de categorías
 │   ├── includes/                              # Parciales HTML compartidos (protegido con .htaccess)
-│   │   ├── .htaccess
-│   │   ├── componentes_index.php
-│   │   ├── encabezado_usuario.php
-│   │   ├── error_autorizacion.php
-│   │   ├── layout_head.php
-│   │   └── tarjetas_resumen.php
+│   │   ├── .htaccess                          # Bloquea acceso HTTP directo a parciales PHP
+│   │   ├── componentes_index.php              # Cabeceras con filtro/orden, filas de tabla y paginación
+│   │   ├── encabezado_usuario.php             # Barra superior con BD activa, usuario, salir y modo oscuro
+│   │   ├── error_autorizacion.php             # Pantalla 403 para almacenes o rutas no autorizadas
+│   │   ├── layout_head.php                    # Cabecera HTML común (meta tags, CSS y scripts base)
+│   │   └── tarjetas_resumen.php               # Tarjetas KPI de resumen y acceso a artículos nuevos por revisar
 │   ├── css/                                   # Hojas de estilo modulares
 │   │   ├── core/
 │   │   │   ├── estilos.css                    # Variables, tipografía, encabezado, botones y formularios
-│   │   │   └── modales.css                    # SweetAlert2, catálogo, desgloses y pendientes
+│   │   │   └── modales.css                    # SweetAlert2 (flex adaptable al viewport), catálogo, desgloses y pendientes
 │   │   ├── auth/
-│   │   │   ├── login.css
-│   │   │   └── almacenes.css
+│   │   │   ├── login.css                      # Diseño de tarjeta y formulario de inicio de sesión
+│   │   │   └── almacenes.css                  # Grilla y tarjetas del selector de almacenes
 │   │   ├── index/
-│   │   │   └── index.css                      # Tablero principal, tabla y modales de grupo
-│   │   ├── dark/                              # Modo oscuro
-│   │   │   ├── dark-base.css
-│   │   │   ├── dark-modales.css
-│   │   │   ├── dark-auth.css
-│   │   │   └── dark-index.css
-│   │   └── responsive/                        # Media queries
-│   │       ├── responsive-base.css
-│   │       ├── responsive-auth.css
-│   │       └── responsive-index.css
+│   │   │   └── index.css                      # Tablero principal, tabla, filtros, KPIs y modales de grupo
+│   │   ├── dark/                              # Modo oscuro (reglas separadas por vista)
+│   │   │   ├── dark-base.css                  # Variables oscuras, layout general y controles base
+│   │   │   ├── dark-modales.css               # Tema oscuro de SweetAlert2, catálogos y desgloses
+│   │   │   ├── dark-auth.css                  # Tema oscuro de login y selector de almacenes
+│   │   │   └── dark-index.css                 # Tema oscuro del tablero principal, tabla y grupos
+│   │   └── responsive/                        # Media queries (tablet, móvil y pantallas de poca altura)
+│   │       ├── responsive-base.css            # Adaptación general, encabezado y altura de modales
+│   │       ├── responsive-auth.css            # Adaptación de login y tarjetas de almacenes
+│   │       └── responsive-index.css           # Adaptación de KPIs, barra de búsqueda y tabla principal
 │   ├── img/                                   # Recursos gráficos
-│   │   ├── tecnofilm.png
-│   │   ├── tecnofilm_dark.png
-│   │   └── repetir.png
+│   │   ├── tecnofilm.png                      # Logo corporativo (modo claro)
+│   │   ├── tecnofilm_dark.png                 # Logo corporativo (modo oscuro)
+│   │   └── repetir.png                        # Ícono de recarga manual en el tablero
 │   └── js/                                    # Scripts modulares por vista
-│       ├── core/
-│       │   ├── comun.js                       # appUrl, modo oscuro, fetchJson, SweetAlert y formateo
-│       │   └── desglose.js                    # Componente reutilizable de desglose de artículos
-│       ├── auth/
-│       │   └── login.js
-│       ├── index/
-│       │   ├── index.js
-│       │   ├── index-config-modal.js          # Modal unificado de crear y editar configuraciones
-│       │   ├── index-grupos.js
-│       │   └── index-desglose.js
-│       └── vendor/
-│           └── sweetalert2.all.min.js
+│   │       ├── core/
+│   │       │   ├── comun.js                   # appUrl, modo oscuro, fetchJson, SweetAlert, formateo y catálogo paginado compartido
+│   │       │   └── desglose.js                # Desglose reutilizable por categoría (Solo con stock por defecto y acumuladores)
+│   │       ├── auth/
+│   │       │   └── login.js                   # Validación y envío AJAX de inicio de sesión
+│   │       ├── index/
+│   │       │   ├── index.js                   # Tablero principal, filtros, paginación AJAX, exportación y pantalla completa
+│   │       │   ├── index-config-modal.js      # Modal unificado de crear y editar configuraciones con catálogo embebido
+│   │       │   ├── index-grupos.js            # Modal de crear/editar grupos con catálogo embebido y selección de artículos
+│   │       │   └── index-desglose.js          # Modales de desglose de grupo, pendientes (interactivo/info) y menú de grupos
+│   │       └── vendor/
+│   │           └── sweetalert2.all.min.js
 └── src/                                       # Backend modular en capas
     ├── Shared/
     │   └── Repository/
@@ -129,6 +148,12 @@ sistema-notificaciones/
    composer install
    ```
 
+   En servidor de producción se recomienda:
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   ```
+
    > **Dependencias de Composer utilizadas** (en caso de instalarlas manualmente desde cero):
    >
    > ```bash
@@ -165,7 +190,7 @@ sistema-notificaciones/
    SISTEMAS_MAIL_DESTINO_003="correo3@ejemplo.com"
    ```
 
-3. Apuntar el servidor web a `public/` e ingresar desde el navegador.
+3. Apuntar el servidor web a `public/` (con `mod_rewrite` habilitado en Apache para las URLs limpias definidas en `public/.htaccess`) e ingresar desde el navegador.
 
 ## Ejecución del proceso de alertas
 
