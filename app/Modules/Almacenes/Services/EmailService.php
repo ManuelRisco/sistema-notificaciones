@@ -47,6 +47,23 @@ class EmailService
 
     private function obtenerVariable(string $nombre, bool $recortar = true): string
     {
+        $valorConfig = match (true) {
+            $nombre === 'APP_TIMEZONE' => config('app.timezone'),
+            $nombre === 'SISTEMAS_MAIL_HOST' => config('sistemas_mail.host'),
+            $nombre === 'SISTEMAS_MAIL_PORT' => config('sistemas_mail.port'),
+            $nombre === 'SISTEMAS_MAIL_USERNAME' => config('sistemas_mail.username'),
+            $nombre === 'SISTEMAS_MAIL_PASSWORD' => config('sistemas_mail.password'),
+            $nombre === 'SISTEMAS_MAIL_FROM' => config('sistemas_mail.from'),
+            $nombre === 'SISTEMAS_MAIL_FROM_NAME' => config('sistemas_mail.from_name'),
+            str_starts_with($nombre, 'SISTEMAS_MAIL_DESTINO_') => config('sistemas_mail.destinos.' . substr($nombre, 22)),
+            default => null,
+        };
+
+        if ($valorConfig !== null && $valorConfig !== '') {
+            $texto = (string) $valorConfig;
+            return $recortar ? trim($texto) : $texto;
+        }
+
         return obtenerVariableEntorno($nombre, $recortar);
     }
 
