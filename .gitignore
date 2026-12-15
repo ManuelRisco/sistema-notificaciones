@@ -13,13 +13,31 @@ composer.phar
 /cache/
 /tmp/
 
-# 3. Registros de ejecución (logs) y candados de concurrencia
+# 3. Laravel runtime, cachés y almacenamiento local
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs/*.log
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+
+# 4. Registros de ejecución de alertas (logs) y candados de concurrencia
 /logs/
 *.log
 alerta_proceso.lock
 *.pid
 
-# 4. Exportaciones, archivos temporales y depuración
+# 5. Exportaciones, archivos temporales y depuración
 *.xlsx
 *.xls
 *.tmp
@@ -32,7 +50,7 @@ alerta_proceso.lock
 error_log
 php_errors.log
 
-# 5. Archivos del sistema operativo (Windows / macOS)
+# 6. Archivos del sistema operativo (Windows / macOS)
 Thumbs.db
 ehthumbs.db
 Desktop.ini
@@ -41,7 +59,7 @@ $RECYCLE.BIN/
 .DS_Store
 ._*
 
-# 6. IDEs, editores y configuración local
+# 7. IDEs, editores y configuración local
 .idea/
 .vscode/
 *.iml
