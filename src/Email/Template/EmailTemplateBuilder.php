@@ -174,8 +174,11 @@ class EmailTemplateBuilder
         return htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    private static function formatearCantidadDesglose(float $valor, string $unidad = ''): string
+    private static function formatearCantidadDesglose(float $valor, string $unidad = '', bool $guionSiCero = false): string
     {
+        if ($guionSiCero && abs($valor) < 0.000001) {
+            return '-';
+        }
         $fmt = number_format($valor, 0, '.', ',');
         return $unidad !== '' ? "{$fmt} {$unidad}" : $fmt;
     }
@@ -557,7 +560,7 @@ class EmailTemplateBuilder
 
             $celdasAlmHtml = '';
             foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $almData) {
-                $celdasAlmHtml .= $this->renderCeldasAlmacenHtml($almData['stock'], $almData['costo'], $ume);
+                $celdasAlmHtml .= $this->renderCeldasAlmacenHtml($almData['stock'], $almData['costo'], $ume, true);
             }
 
             $colorTot = $stockTotal <= 0 ? '#64748b' : '#0f172a';
@@ -568,7 +571,7 @@ class EmailTemplateBuilder
                 . "<td style='" . self::TD_BASE . "font-family:Consolas,monospace;color:#334155;white-space:nowrap;'>" . self::esc(trim((string) ($art['art_codigo'] ?? ''))) . '</td>'
                 . "<td style='" . self::TD_BASE . "color:#1e293b;'>" . self::esc(trim((string) ($art['art_nombre'] ?? ''))) . '</td>'
                 . $celdasAlmHtml
-                . "<td style='" . self::TD_NUM . "font-weight:bold;color:{$colorTot};'>" . self::esc(self::formatearCantidadDesglose($stockTotal, $ume)) . '</td>'
+                . "<td style='" . self::TD_NUM . "font-weight:bold;color:{$colorTot};'>" . self::esc(self::formatearCantidadDesglose($stockTotal, $ume, true)) . '</td>'
                 . "<td style='" . self::TD_NUM . "color:{$colorCosto};'>" . self::esc(self::formatearCostoDolar($costoPend)) . '</td>'
                 . "<td style='padding:6px 8px;font-size:11px;color:#64748b;white-space:nowrap;border-bottom:1px solid #e2e8f0;'>" . self::esc(trim((string) ($art['fecha_deteccion'] ?? ''))) . '</td>'
                 . '</tr>';
@@ -617,13 +620,13 @@ class EmailTemplateBuilder
 
             $desgloseAlms = [];
             foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $codAlm => $almData) {
-                $desgloseAlms[] = "{$codAlm}: " . self::formatearCantidadDesglose($almData['stock'], $ume) . ' (Prom. Costo: ' . self::formatearCostoDolar($almData['costo']) . ')';
+                $desgloseAlms[] = "{$codAlm}: " . self::formatearCantidadDesglose($almData['stock'], $ume, true) . ' (Prom. Costo: ' . self::formatearCostoDolar($almData['costo']) . ')';
             }
 
             $costoPend = isset($art['costo_dolar']) && $art['costo_dolar'] !== null ? (float) $art['costo_dolar'] : null;
             $prefijoGrupo = $grupoNom !== '' ? "Grupo: {$grupoNom} | " : '';
             $lineas[] = "- {$prefijoGrupo}Categoría: {$linNom} ({$linCod}) | {$artCod} - {$artNom}";
-            $lineas[] = '  Stock Total: ' . self::formatearCantidadDesglose((float) ($art['stock_actual'] ?? 0.0), $ume)
+            $lineas[] = '  Stock Total: ' . self::formatearCantidadDesglose((float) ($art['stock_actual'] ?? 0.0), $ume, true)
                 . ' [' . implode(' | ', $desgloseAlms) . ']'
                 . ' | Prom. Costo: ' . self::formatearCostoDolar($costoPend)
                 . ($fechaDet !== '' ? " | Detectado: {$fechaDet}" : '');
@@ -632,11 +635,11 @@ class EmailTemplateBuilder
         return implode("\n", $lineas);
     }
 
-    private function renderCeldasAlmacenHtml(float $valAlm, ?float $valCostoAlm, string $ume): string
+    private function renderCeldasAlmacenHtml(float $valAlm, ?float $valCostoAlm, string $ume, bool $guionSiCero = false): string
     {
         $colorVal = $valAlm <= 0 ? '#94a3b8' : '#1e293b';
         $colorCosto = ($valCostoAlm === null || $valCostoAlm <= 0.0) ? '#94a3b8' : '#1e293b';
-        return "<td style='" . self::TD_NUM . "color:{$colorVal};'>" . self::esc(self::formatearCantidadDesglose($valAlm, $ume)) . '</td>'
+        return "<td style='" . self::TD_NUM . "color:{$colorVal};'>" . self::esc(self::formatearCantidadDesglose($valAlm, $ume, $guionSiCero)) . '</td>'
             . "<td style='" . self::TD_NUM . "color:{$colorCosto};'>" . self::esc(self::formatearCostoDolar($valCostoAlm)) . '</td>';
     }
 
