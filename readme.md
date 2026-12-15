@@ -145,11 +145,15 @@ sistema-notificaciones/
 
    > **Importante sobre la BD del ERP:** Mantener `SESSION_DRIVER=file`, `CACHE_STORE=file` y `QUEUE_CONNECTION=sync` en `.env`. **No ejecutar `php artisan migrate`** contra la base de datos del ERP (`ERPTECNOFILM`), ya que el sistema consume directamente las tablas existentes mediante PDO.
 
-3. En producción, cachear configuración y rutas tras cada despliegue (`git pull`):
+3. En producción, cachear configuración y vistas tras cada despliegue (`git pull`):
 
    ```bash
-   php artisan optimize
+   php artisan config:cache
+   php artisan view:cache
+   php artisan event:cache
    ```
+
+   > **Nota sobre subcarpeta (`/sistema-notificaciones/`):** No ejecutar `php artisan route:cache` ni `php artisan optimize` cuando el proyecto se sirve bajo un alias de subcarpeta en Apache, ya que el caché de rutas compiladas recorta la barra final y puede producir `405 Method Not Allowed` en la raíz `/`. Si se ejecutó por error, limpiarlo con `php artisan route:clear`.
 
 4. Apuntar Apache a `public/` (con `mod_rewrite` habilitado) e ingresar desde el navegador.
 
