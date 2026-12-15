@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
+use Manue\SistemaNotificaciones\Modules\Almacenes\Repository\StockRepository;
 
 // 1.1 Protección del formulario de eliminación y componentes visuales
 require_once __DIR__ . '/core/seguridad.php';
@@ -256,7 +256,7 @@ require __DIR__ . '/includes/layout_head.php';
             </svg>
             Cambiar Almacén
         </a>
-        <form action="<?= h(urlPublic('api/ejecutar_manual.php')) ?>" method="POST" class="form-ejecutar-manual" title="revisar stock manualmente">
+        <form action="<?= h(urlPublic('api/almacenes/alertas/ejecutar')) ?>" method="POST" class="form-ejecutar-manual" title="revisar stock manualmente">
             <input type="hidden" name="csrf_token" value="<?= h(generarTokenCsrf()) ?>">
             <input type="hidden" name="almacen" value="<?= h($almActivo) ?>">
             <button type="submit" class="btn btn-ejecutar">

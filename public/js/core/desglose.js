@@ -524,10 +524,10 @@ function crearControladorDesgloseCategoria(prefijoId, opciones = {}) {
 
     const controller = new AbortController();
     abortController = controller;
-    const params = new URLSearchParams({ desglose: "1", alm: ultimoAlmacen, codigo });
+    const params = new URLSearchParams({ alm: ultimoAlmacen });
 
     fetchJson(
-      appUrl(`api/consultar_articulo.php?${params.toString()}`),
+      appUrl(`api/almacenes/catalogo/desglose/categoria/${encodeURIComponent(codigo)}?${params.toString()}`),
       { signal: controller.signal },
       "No se pudo cargar el desglose de artículos.",
     )

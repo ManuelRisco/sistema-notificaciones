@@ -65,14 +65,8 @@ sistema-notificaciones/
 │   │   ├── modulos.php                        # Listado de módulos habilitados según permisos del usuario
 │   │   ├── seleccionar_almacen.php            # Selector de almacenes autorizados (protegido con 403 si no tiene permisos)
 │   │   └── error_404.php                      # Página personalizada 404 (HTML con modo claro/oscuro o JSON en AJAX)
-│   ├── api/                                   # Endpoints JSON / POST y descarga Excel
-│   │   ├── cambiar_estado.php                 # Activar o desactivar configuraciones y grupos
-│   │   ├── consultar_articulo.php             # Catálogo paginado y desglose de artículos por categoría/grupo
-│   │   ├── ejecutar_manual.php                # Ejecución manual del chequeo de stock y alertas desde la web
-│   │   ├── exportar_excel.php                 # Revisión de stock previa y descarga del reporte .xlsx
-│   │   ├── gestionar_articulos_categoria.php  # Listar pendientes y aprobar/excluir artículos en lote
-│   │   ├── gestionar_configuracion.php        # Datos de modal, creación y edición de configuraciones
-│   │   └── gestionar_grupos.php               # Datos de modal, crear, editar y asignar grupos de categorías
+│   ├── api/                                   # Front Controller REST (GET, POST, PUT, PATCH)
+│   │   └── index.php                          # Router centralizado, middlewares (Auth, CSRF, Almacén) y despacho a Controllers
 │   ├── includes/                              # Parciales HTML compartidos (protegido con .htaccess)
 │   │   ├── .htaccess                          # Bloquea acceso HTTP directo a parciales PHP
 │   │   ├── componentes_index.php              # Helpers compartidos, tabla de escritorio (filas/filtros) y paginación
@@ -119,35 +113,61 @@ sistema-notificaciones/
 │       │   └── index-desglose.js              # Modales de desglose de grupo, pendientes (interactivo/info) y menú de grupos
 │       └── vendor/
 │           └── sweetalert2.all.min.js
-└── src/                                       # Backend modular en capas
+└── src/                                       # Backend modular en capas (Controller / Service / Repository)
     ├── Shared/
+    │   ├── Http/
+    │   │   ├── HttpException.php              # Excepciones HTTP tipadas (400, 401, 403, 404, 405, 500)
+    │   │   ├── JsonResponse.php               # Respuestas JSON uniformes y descargas binarias
+    │   │   ├── Request.php                    # Normalización de GET, POST, PUT, PATCH, DELETE (JSON/Form/params)
+    │   │   └── Router.php                     # Enrutador REST por verbo HTTP con parámetros y middlewares
+    │   ├── Middleware/
+    │   │   ├── AuthMiddleware.php             # Validación de sesión activa (401 JSON)
+    │   │   ├── CsrfMiddleware.php             # Validación CSRF vía X-CSRF-Token o body (403 JSON)
+    │   │   └── AlmacenMiddleware.php          # Validación de permisos por almacén en log_almusr (403 JSON)
     │   └── Repository/
     │       └── BaseSqlRepository.php          # Helpers base de consultas SQL Server
-    ├── Auth/
-    │   └── Repository/
-    │       └── AuthRepository.php             # Usuarios, contraseñas y permisos de almacén
-    ├── Stock/
-    │   ├── Repository/
-    │   │   ├── StockRepository.php            # Repositorio principal de stock
-    │   │   └── Traits/
-    │   │       ├── StockSqlBaseTrait.php      # CTEs base de stock real y Prom. Costo
-    │   │       ├── StockListadoTrait.php      # Listado, totales y paginación del tablero
-    │   │       ├── StockCatalogoTrait.php     # Búsqueda en catálogo maestro y clasificación
-    │   │       ├── StockConfigCrudTrait.php   # Crear, editar y activar/desactivar registros
-    │   │       ├── StockGrupoTrait.php        # CRUD y asignación de grupos de categorías
-    │   │       ├── StockCategoriaArticuloTrait.php  # Control y revisión de artículos por categoría
-    │   │       └── StockAlertaTrait.php       # Consultas y actualización de banderas de alerta
-    │   └── Service/
-    │       ├── StockAlertService.php          # Evaluación de alertas y umbrales de stock mínimo
-    │       └── StockNotificationService.php   # Orquestación de alertas y envío de correos
-    ├── Email/
-    │   ├── Service/
-    │   │   └── EmailService.php               # Envío SMTP con PHPMailer
-    │   └── Template/
-    │       └── EmailTemplateBuilder.php       # Plantillas HTML y texto plano de alertas
-    └── Excel/
-        └── Service/
-            └── ExcelExportService.php         # Generación de reportes .xlsx (PhpSpreadsheet)
+    └── Modules/
+        ├── Auth/
+        │   ├── Controller/
+        │   │   └── AuthController.php         # GET /api/auth/me y GET /api/auth/modulos
+        │   ├── Service/
+        │   │   └── AuthService.php            # Resolución de almacenes autorizados y módulos disponibles
+        │   └── Repository/
+        │       └── AuthRepository.php         # Usuarios, contraseñas y permisos de almacén (adm_usuario / log_almusr)
+        ├── Almacenes/
+        │   ├── Controller/
+        │   │   ├── ConfiguracionController.php      # GET/POST/PUT/PATCH /api/almacenes/configuraciones
+        │   │   ├── CatalogoController.php           # GET /api/almacenes/catalogo y desgloses
+        │   │   ├── GrupoController.php              # GET/POST/PUT/PATCH /api/almacenes/grupos
+        │   │   ├── CategoriaArticuloController.php  # GET/PATCH/PUT /api/almacenes/pendientes
+        │   │   └── OperacionController.php          # POST alertas/ejecutar y reportes/excel
+        │   ├── Service/
+        │   │   ├── ConfiguracionService.php         # Reglas de negocio CRUD de configuraciones y cambio de estado
+        │   │   ├── CatalogoService.php              # Catálogo maestro y desglose por categoría o grupo
+        │   │   ├── GrupoService.php                 # Reglas de grupos de categorías (Materia Prima)
+        │   │   ├── CategoriaArticuloService.php     # Gestión de artículos pendientes y selección por categoría
+        │   │   ├── OperacionAlmacenService.php      # Ejecución manual de alertas y generación de Excel
+        │   │   ├── StockAlertService.php            # Evaluación de alertas y umbrales de stock mínimo
+        │   │   ├── StockNotificationService.php     # Orquestación de alertas y envío de correos
+        │   │   ├── EmailService.php                 # Envío SMTP con PHPMailer
+        │   │   └── ExcelExportService.php           # Generación de reportes .xlsx (PhpSpreadsheet)
+        │   ├── Template/
+        │   │   └── EmailTemplateBuilder.php         # Plantillas HTML y texto plano de alertas y pendientes
+        │   └── Repository/
+        │       ├── StockRepository.php              # Repositorio principal de stock
+        │       └── Traits/
+        │           ├── StockSqlBaseTrait.php        # CTEs base de stock real y Prom. Costo
+        │           ├── StockListadoTrait.php        # Listado, totales y paginación del tablero
+        │           ├── StockCatalogoTrait.php       # Búsqueda en catálogo maestro y clasificación
+        │           ├── StockConfigCrudTrait.php     # Crear, editar y activar/desactivar registros
+        │           ├── StockGrupoTrait.php          # CRUD y asignación de grupos de categorías
+        │           ├── StockCategoriaArticuloTrait.php  # Control y revisión de artículos por categoría
+        │           └── StockAlertaTrait.php         # Consultas y actualización de banderas de alerta
+        └── Contabilidad/                            # Paquete base preparado para el próximo módulo
+            └── CuentasPorPagar/
+                ├── Controller/
+                ├── Service/
+                └── Repository/
 ```
 
 ## Instalación

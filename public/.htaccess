@@ -14,6 +14,10 @@ DirectoryIndex index.php
     RewriteRule ^modulos/?$ auth/modulos.php [L,QSA]
     RewriteRule ^almacenes/?$ auth/seleccionar_almacen.php [L,QSA]
 
+    # API REST centralizada (GET, POST, PUT, PATCH, DELETE)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^api/(.+)$ api/index.php [L,QSA]
+
     # Página 404 personalizada para cualquier ruta inexistente
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

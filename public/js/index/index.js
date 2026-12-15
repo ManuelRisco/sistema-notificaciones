@@ -144,10 +144,12 @@ function iniciarIndex(config = {}) {
     }
   }
 
-  function enviarPeticionEstadoArticulos(formData) {
-    return fetchJson(
-      appUrl("api/gestionar_articulos_categoria.php"),
-      { method: "POST", body: formData },
+  function enviarPeticionEstadoArticulos(payload) {
+    return fetchJsonRest(
+      appUrl("api/almacenes/pendientes/estado-lote"),
+      "PATCH",
+      payload,
+      csrfTokenIndex,
       "No se pudo actualizar el estado del artículo.",
     );
   }
@@ -194,7 +196,7 @@ function iniciarIndex(config = {}) {
         formData.append("formato", "json");
 
         fetchJson(
-          appUrl("api/ejecutar_manual.php"),
+          appUrl("api/almacenes/alertas/ejecutar"),
           { method: "POST", body: formData },
           "Ocurrió un error inesperado al procesar las alertas.",
         )
@@ -257,10 +259,15 @@ function iniciarIndex(config = {}) {
     }).then((result) => {
       if (!result.isConfirmed) return;
       swalCargando(esReactivar ? "Reactivando..." : "Desactivando...");
-      const formData = new FormData(form);
-      formData.append("formato", "json");
+      const payloadEstado = Object.fromEntries(new FormData(form).entries());
 
-      fetchJson(appUrl("api/cambiar_estado.php"), { method: "POST", body: formData }, "No se pudo completar la operación.")
+      fetchJsonRest(
+        appUrl("api/almacenes/configuraciones/estado"),
+        "PATCH",
+        payloadEstado,
+        payloadEstado.csrf_token || csrfTokenIndex,
+        "No se pudo completar la operación.",
+      )
         .then((data) => {
           cargarTablaIndex();
           swalExitoAuto(esReactivar ? "¡Reactivado!" : "¡Desactivado!", data.mensaje, 2400);
@@ -460,9 +467,9 @@ function iniciarIndex(config = {}) {
         if (valorBusqueda !== "") formData.append("q", valorBusqueda);
       }
 
-      fetch(appUrl("api/exportar_excel.php"), {
+      fetch(appUrl("api/almacenes/reportes/excel"), {
         method: "POST",
-        headers: { "X-Requested-With": "XMLHttpRequest" },
+        headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRF-Token": csrfToken },
         body: formData,
       })
         .then(async (response) => {
