@@ -21,11 +21,11 @@ function crearAbrirModalGrupoIndex(ctx) {
     const esEdicion = Boolean(idGrupoEditar);
     swalCargando(esEdicion ? "Cargando grupo..." : "Cargando categorías...");
 
-    const params = new URLSearchParams({ accion: "datos_modal_grupo", alm: almCodigoActivo });
+    const params = new URLSearchParams({ alm: almCodigoActivo });
     if (esEdicion) params.set("id_grupo", String(idGrupoEditar));
 
     fetchJson(
-      appUrl(`api/gestionar_grupos.php?${params.toString()}`),
+      appUrl(`api/almacenes/grupos/modal?${params.toString()}`),
       {},
       "No se pudieron cargar los datos del grupo.",
     )
@@ -539,18 +539,26 @@ function crearAbrirModalGrupoIndex(ctx) {
             if (!confirmRes.isConfirmed) return;
             swalCargando(esEdicion ? "Guardando grupo..." : "Creando grupo...");
 
-            const fd = new FormData();
-            fd.append("accion", esEdicion ? "editar_grupo" : "crear_grupo");
-            fd.append("csrf_token", csrfTokenIndex);
-            fd.append("almacen", almCodigoActivo);
-            if (esEdicion) fd.append("id_grupo", String(idGrupoEditar));
-            fd.append("nombre", datos.nombre);
-            fd.append("stock_minimo", datos.minimo);
-            fd.append("disponible", datos.disponible);
-            datos.categorias.forEach((cod) => fd.append("categorias[]", cod));
-            if (selsPend.length > 0) fd.append("selecciones_articulos", JSON.stringify(selsPend));
+            const payloadGrp = {
+              almacen: almCodigoActivo,
+              nombre: datos.nombre,
+              stock_minimo: datos.minimo,
+              disponible: datos.disponible,
+              categorias: datos.categorias,
+            };
+            if (selsPend.length > 0) payloadGrp.selecciones_articulos = selsPend;
 
-            fetchJson(appUrl("api/gestionar_grupos.php"), { method: "POST", body: fd }, "No se pudo guardar el grupo.")
+            const urlGrp = esEdicion
+              ? appUrl(`api/almacenes/grupos/${encodeURIComponent(idGrupoEditar)}`)
+              : appUrl("api/almacenes/grupos");
+
+            fetchJsonRest(
+              urlGrp,
+              esEdicion ? "PUT" : "POST",
+              payloadGrp,
+              csrfTokenIndex,
+              "No se pudo guardar el grupo.",
+            )
               .then((resp) =>
                 swalExitoAuto(
                   esEdicion ? "¡Grupo actualizado!" : "¡Grupo creado!",

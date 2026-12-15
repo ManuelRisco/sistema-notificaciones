@@ -137,6 +137,12 @@ async function fetchJson(url, opciones = {}, mensajeError = "Error en la comunic
   return data;
 }
 
+function fetchJsonRest(url, method, payload = {}, csrfToken = "", mensajeError = "Error en la comunicación con el servidor.") {
+  const headers = { "Content-Type": "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  return fetchJson(url, { method, headers, body: JSON.stringify(payload) }, mensajeError);
+}
+
 function calcularPaginasVisibles(actual, total) {
   if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
   const paginas = [1];
@@ -362,7 +368,6 @@ function crearControladorCatalogoPaginado(opts) {
 
     const soloStock = toggleStock.obtener();
     const params = new URLSearchParams({
-      catalogo: "1",
       alm: String(opts.almCodigo || ""),
       q: termino,
       solo_stock: soloStock ? "1" : "0",
@@ -372,7 +377,7 @@ function crearControladorCatalogoPaginado(opts) {
     });
 
     fetchJson(
-      appUrl(`api/consultar_articulo.php?${params.toString()}`),
+      appUrl(`api/almacenes/catalogo?${params.toString()}`),
       { signal: abortCtrl.signal },
       "No se pudo cargar el catálogo.",
     )

@@ -30,7 +30,7 @@ function iniciarModalesCategoriaIndex(ctx) {
       showCloseButton: true,
       didOpen: () => {
         const url = appUrl(
-          `api/consultar_articulo.php?desglose=1&grupo=${encodeURIComponent(idGrupo)}&alm=${encodeURIComponent(almacenParam || almCodigoActivo || "")}`,
+          `api/almacenes/catalogo/desglose/grupo/${encodeURIComponent(idGrupo)}?alm=${encodeURIComponent(almacenParam || almCodigoActivo || "")}`,
         );
         fetchJson(url, {}, "No se pudo cargar el desglose del grupo.")
           .then((data) => {
@@ -287,7 +287,7 @@ function iniciarModalesCategoriaIndex(ctx) {
       showCloseButton: true,
       didOpen: () => {
         const url = appUrl(
-          `api/gestionar_articulos_categoria.php?accion=listar_pendientes${opts.queryExtra || ""}&alm=${encodeURIComponent(almCodigoActivo)}`,
+          `api/almacenes/pendientes?alm=${encodeURIComponent(almCodigoActivo)}${opts.queryExtra || ""}`,
         );
         fetchJson(url, {}, opts.errorFallback)
           .then((data) => {
@@ -434,14 +434,11 @@ function iniciarModalesCategoriaIndex(ctx) {
             }
             swalCargando(esAprobar ? "Aprobando artículos..." : "Excluyendo artículos...");
             try {
-              const fd = new FormData();
-              fd.append("csrf_token", csrfTokenIndex);
-              fd.append("accion", "cambiar_estado_lote");
-              fd.append("almacen", almCodigoActivo);
-              fd.append("estado", nuevoEstado);
-              fd.append("articulos", JSON.stringify(seleccionados));
-
-              const resp = await enviarPeticionEstadoArticulos(fd);
+              const resp = await enviarPeticionEstadoArticulos({
+                almacen: almCodigoActivo,
+                estado: nuevoEstado,
+                articulos: seleccionados,
+              });
               if (resp.conteos) actualizarIndicadoresPendientes(resp.conteos);
               cargarTablaIndex();
 
@@ -646,14 +643,17 @@ function iniciarModalesCategoriaIndex(ctx) {
       }).then((result) => {
         if (!result.isConfirmed) return;
         swalCargando("Asignando al grupo...");
-        const fd = new FormData();
-        fd.append("accion", "asignar_grupo");
-        fd.append("csrf_token", csrfTokenIndex);
-        fd.append("almacen", almCodigoActivo);
-        fd.append("lin_codigo", linCodigo);
-        fd.append("id_grupo", idGrupoNuevo);
-
-        fetchJson(appUrl("api/gestionar_grupos.php"), { method: "POST", body: fd }, "No se pudo asignar la categoría.")
+        fetchJsonRest(
+          appUrl("api/almacenes/grupos/asignacion"),
+          "PATCH",
+          {
+            almacen: almCodigoActivo,
+            lin_codigo: linCodigo,
+            id_grupo: idGrupoNuevo,
+          },
+          csrfTokenIndex,
+          "No se pudo asignar la categoría.",
+        )
           .then((data) =>
             swalExitoAuto("¡Categoría asignada!", data.mensaje || "Cambio guardado.").then(() => window.location.reload()),
           )

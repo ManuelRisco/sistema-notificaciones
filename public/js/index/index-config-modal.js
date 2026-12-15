@@ -28,14 +28,14 @@ function iniciarModalConfiguracionIndex(ctx) {
 
     swalCargando(esEdicion ? "Cargando registro..." : "Preparando formulario...");
 
-    const paramsInit = new URLSearchParams({ accion: "datos_modal", alm: almObjetivo });
+    const paramsInit = new URLSearchParams({ alm: almObjetivo });
     if (esEdicion) {
       paramsInit.set("emp", empObjetivo);
       paramsInit.set("art", artObjetivo);
     }
 
     fetchJson(
-      appUrl(`api/gestionar_configuracion.php?${paramsInit.toString()}`),
+      appUrl(`api/almacenes/configuraciones/modal?${paramsInit.toString()}`),
       {},
       "No se pudieron cargar los datos del formulario.",
     )
@@ -315,8 +315,11 @@ function iniciarModalConfiguracionIndex(ctx) {
               listaArts.innerHTML = '<div class="form-articulos-vacio">Cargando...</div>';
               artsSeleccionCargada = false;
 
-              const p = new URLSearchParams({ desglose: "1", alm: almObjetivo, codigo: cod });
-              fetchJson(appUrl(`api/consultar_articulo.php?${p.toString()}`), { signal: artsAbortCtrl.signal })
+              const p = new URLSearchParams({ alm: almObjetivo });
+              fetchJson(
+                appUrl(`api/almacenes/catalogo/desglose/categoria/${encodeURIComponent(cod)}?${p.toString()}`),
+                { signal: artsAbortCtrl.signal },
+              )
                 .then((data) => {
                   artsCategoriaLista = Array.isArray(data.articulos) ? data.articulos : [];
                   if (!data.tabla_articulos_disponible || artsCategoriaLista.length === 0) {
@@ -660,25 +663,34 @@ function iniciarModalConfiguracionIndex(ctx) {
             if (!confRes.isConfirmed) return;
             swalCargando(esEdicion ? "Actualizando registro..." : "Guardando registro...");
 
-            const fd = new FormData();
-            fd.append("csrf_token", csrfTokenIndex);
-            fd.append("accion", esEdicion ? "editar" : "crear");
-            fd.append("almacen", almObjetivo);
-            fd.append("art_codigo", v.artCodigo);
-            fd.append("stock_minimo", v.stockMinimo);
-            fd.append("disponible", String(v.disponible));
+            const payloadCfg = {
+              almacen: almObjetivo,
+              art_codigo: v.artCodigo,
+              stock_minimo: v.stockMinimo,
+              disponible: v.disponible,
+            };
             if (modoCat) {
-              fd.append("id_grupo", v.idGrupo);
-              fd.append("articulos_seleccion_enviada", v.articulosEnviada ? "1" : "0");
-              fd.append("articulos_seleccion_json", JSON.stringify(v.seleccionArticulos));
+              payloadCfg.id_grupo = v.idGrupo;
+              payloadCfg.articulos_seleccion_enviada = v.articulosEnviada ? "1" : "0";
+              payloadCfg.articulos_seleccion_json = v.seleccionArticulos;
             }
             if (esEdicion) {
-              fd.append("emp_original", empObjetivo);
-              fd.append("art_original", artObjetivo);
-              fd.append("alm_original", almObjetivo);
+              payloadCfg.emp_original = empObjetivo;
+              payloadCfg.art_original = artObjetivo;
+              payloadCfg.alm_original = almObjetivo;
             }
 
-            fetchJson(appUrl("api/gestionar_configuracion.php"), { method: "POST", body: fd }, "No se pudo guardar la configuración.")
+            const urlCfg = esEdicion
+              ? appUrl(`api/almacenes/configuraciones/${encodeURIComponent(artObjetivo)}`)
+              : appUrl("api/almacenes/configuraciones");
+
+            fetchJsonRest(
+              urlCfg,
+              esEdicion ? "PUT" : "POST",
+              payloadCfg,
+              csrfTokenIndex,
+              "No se pudo guardar la configuración.",
+            )
               .then((resp) => {
                 if (resp.sin_cambios) {
                   swalInfoAuto("Sin cambios", resp.mensaje || "No se realizaron modificaciones.", 2600);

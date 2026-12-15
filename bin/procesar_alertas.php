@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Manue\SistemaNotificaciones\Email\Service\EmailService;
-use Manue\SistemaNotificaciones\Stock\Service\StockAlertService;
-use Manue\SistemaNotificaciones\Stock\Service\StockNotificationService;
-use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
+use Manue\SistemaNotificaciones\Modules\Almacenes\Service\EmailService;
+use Manue\SistemaNotificaciones\Modules\Almacenes\Service\StockAlertService;
+use Manue\SistemaNotificaciones\Modules\Almacenes\Service\StockNotificationService;
+use Manue\SistemaNotificaciones\Modules\Almacenes\Repository\StockRepository;
 
 $raizProyecto = dirname(__DIR__);
 require_once $raizProyecto . '/config/bootstrap.php';
