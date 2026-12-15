@@ -59,7 +59,8 @@ sistema-notificaciones/
 │   │   ├── login.php                          # Inicio de sesión (GET/POST + respuesta JSON AJAX)
 │   │   ├── logout.php                         # Cierre de sesión y limpieza de cookie/sesión
 │   │   ├── modulos.php                        # Listado de módulos habilitados según permisos del usuario
-│   │   └── seleccionar_almacen.php            # Selector de almacenes autorizados para el usuario
+│   │   ├── seleccionar_almacen.php            # Selector de almacenes autorizados para el usuario
+│   │   └── error_404.php                      # Página personalizada 404 (ruta no encontrada)
 │   ├── api/                                   # Endpoints JSON / POST y descarga Excel
 │   │   ├── cambiar_estado.php                 # Activar o desactivar configuraciones y grupos
 │   │   ├── consultar_articulo.php             # Catálogo paginado y desglose de artículos por categoría/grupo
