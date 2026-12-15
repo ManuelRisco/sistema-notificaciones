@@ -11,6 +11,25 @@
     margin-top: 10px;
 }
 
+.modulos-grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 420px));
+}
+
+.tarjeta-modulo-desc {
+    margin: 0 0 14px 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--color-texto-secundario);
+}
+
+.almacenes-vacio-acciones {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 .form-tarjeta-almacen {
     display: flex;
     margin: 0;

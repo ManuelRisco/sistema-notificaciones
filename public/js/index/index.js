@@ -632,7 +632,7 @@ function iniciarIndex(config = {}) {
       const enlace = e.target.closest && e.target.closest("a[href]");
       if (!enlace) return;
       const href = enlace.getAttribute("href") || "";
-      if (href && !href.startsWith("?") && !href.startsWith("#") && (href.includes("almacenes") || href.includes("logout"))) {
+      if (href && !href.startsWith("?") && !href.startsWith("#") && (href.includes("almacenes") || href.includes("modulos") || href.includes("logout"))) {
         try {
           sessionStorage.removeItem(STORAGE_FULLSCREEN_KEY);
         } catch (_) {}

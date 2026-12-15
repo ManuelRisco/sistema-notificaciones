@@ -8,7 +8,7 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
   - **Tintas y Solventes (`003`)**: seguimiento por artículo individual.
   - **Materia Prima (`001`)**: seguimiento consolidado de almacenes (`001`, `208`, `209`) por categoría (`mae_linea`) y grupos de categorías, con cálculo de **Prom. Costo (USD)** y detección/revisión de artículos nuevos.
 - **Alertas automáticas por correo**: envío vía SMTP con PHPMailer, control de banderas (`band_stock`, `band_correo`) para evitar duplicados y bloqueo de concurrencia (`flock`).
-- **Tablero web y modales integrados**: autenticación con permisos de almacén del ERP, URLs limpias (`/`, `/login`, `/almacenes`, `/logout`), búsqueda, filtros y paginación AJAX en BD, modo claro/oscuro, vista de tabla en escritorio separada de la vista responsiva en tarjetas expandibles (con menú de 3 puntos y filtros móviles en tablet/celular), y flujo completo en modales sobre `index.php` (crear/editar configuraciones, grupos, catálogo paginado, desgloses con `Solo con stock` activado por defecto y revisión de pendientes).
+- **Tablero web y modales integrados**: autenticación con permisos de almacén del ERP, URLs limpias (`/`, `/login`, `/modulos`, `/almacenes`, `/logout`), búsqueda, filtros y paginación AJAX en BD, modo claro/oscuro, vista de tabla en escritorio separada de la vista responsiva en tarjetas expandibles (con menú de 3 puntos y filtros móviles en tablet/celular), y flujo completo en modales sobre `index.php` (crear/editar configuraciones, grupos, catálogo paginado, desgloses con `Solo con stock` activado por defecto y revisión de pendientes).
 - **Exportación a Excel (`.xlsx`)**: reportes con formato usando PhpSpreadsheet; en Materia Prima incluye hoja resumen (`Art. con stock` y `Art. sin stock`) más las hojas **`Detalle (Con stock)`**, **`Detalle (Todos)`** y **`Artículos Pendientes`**.
 
 ## Requisitos y configuración de `php.ini`
@@ -49,15 +49,16 @@ sistema-notificaciones/
 │   ├── bootstrap.php                          # Autoload PSR-4 y carga de .env
 │   └── database.php                           # Conexión SQL Server (sqlsrv)
 ├── public/
-│   ├── .htaccess                              # URLs limpias (/login, /logout, /almacenes, /) y protección interna
+│   ├── .htaccess                              # URLs limpias (/login, /logout, /modulos, /almacenes, /) y protección interna
 │   ├── index.php                              # Tablero principal (incluye modales de crear/editar)
 │   ├── core/                                  # Seguridad y middleware web (protegido con .htaccess)
 │   │   ├── .htaccess
 │   │   ├── seguridad.php                      # Sesión, CSRF, rutas/assets y helpers de filtros
 │   │   └── autenticacion.php                  # Login y permisos por almacén
-│   ├── auth/                                  # Flujo de acceso y selección de almacén
+│   ├── auth/                                  # Flujo de acceso, módulos y selección de almacén
 │   │   ├── login.php                          # Inicio de sesión (GET/POST + respuesta JSON AJAX)
 │   │   ├── logout.php                         # Cierre de sesión y limpieza de cookie/sesión
+│   │   ├── modulos.php                        # Listado de módulos habilitados según permisos del usuario
 │   │   └── seleccionar_almacen.php            # Selector de almacenes autorizados para el usuario
 │   ├── api/                                   # Endpoints JSON / POST y descarga Excel
 │   │   ├── cambiar_estado.php                 # Activar o desactivar configuraciones y grupos

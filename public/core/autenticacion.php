@@ -140,9 +140,10 @@ function validarTokenAuth(string $token): ?array
 
 /**
  * Consulta la base de datos (adm_usuario) para verificar
- * el usuario, su contraseña y sus permisos de almacén en log_almusr.
+ * el usuario, su contraseña y recuperar sus permisos de almacén en log_almusr.
+ * Permite iniciar sesión aunque no tenga almacenes asignados, salvo que se valide un $almCodigo específico.
  *
- * @throws RuntimeException Si el usuario está inactivo o no tiene almacenes autorizados.
+ * @throws RuntimeException Si el usuario está inactivo o no tiene permiso para el almacén solicitado.
  */
 function autenticarUsuario(string $usuario, string $clave, ?string $almCodigo = null): ?array
 {
@@ -172,12 +173,8 @@ function autenticarUsuario(string $usuario, string $clave, ?string $almCodigo = 
         $empCodigo = getEmpresaDefecto();
     }
 
-    // 3. Obtener almacenes asignados filtrando por usuario y empresa
+    // 3. Obtener almacenes asignados filtrando por usuario y empresa (puede estar vacío)
     $almacenesAsignados = obtenerAlmacenesAutorizadosUsuario($usrCodigo, $empCodigo);
-
-    if (empty($almacenesAsignados)) {
-        throw new RuntimeException('No tiene autorización para ingresar a este almacén. Solo el personal encargado de este almacén puede acceder.');
-    }
 
     // Si se especificó un almacén concreto para validar acceso directo:
     if ($almCodigo !== null && !in_array($almCodigo, $almacenesAsignados, true)) {
@@ -273,9 +270,19 @@ function requerirAlmacenAutorizado(?string $almCodigo = null): string
 
     $mensajeNoAutorizado = 'No tiene autorización para ingresar a este almacén. Solo el personal encargado de este almacén puede acceder.';
 
-    // Si aún no ha seleccionado ningún almacén en sesión, enviar a la pantalla de selección
+    // Si aún no ha seleccionado ningún almacén en sesión, bloquear AJAX con 403 o enviar al listado de módulos
     if ($alm === null || $alm === '') {
-        header('Location: ' . urlPublic('almacenes'));
+        if (function_exists('esSolicitudAjax') && esSolicitudAjax()) {
+            header('Content-Type: application/json; charset=utf-8');
+            http_response_code(403);
+            echo json_encode([
+                'exito' => false,
+                'error' => 'Debe seleccionar un almacén autorizado antes de continuar.',
+                'redirigir' => 'modulos',
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Location: ' . urlPublic('modulos'));
         exit;
     }
 
@@ -378,25 +385,23 @@ function obtenerUsuarioAutenticado(): ?array
 
                         $almacenes = obtenerAlmacenesAutorizadosUsuario($usrCodigo, $empCodigo);
 
-                        if (!empty($almacenes)) {
-                            $usuario = [
-                                'emp_codigo' => $empCodigo,
-                                'usr_codigo' => trim((string) $fila['usr_codigo']),
-                                'pus_codigo' => trim((string) $fila['pus_codigo']),
-                                'usr_nombre' => trim((string) $fila['usr_nombre']),
-                                'almacenes'  => $almacenes,
-                            ];
+                        $usuario = [
+                            'emp_codigo' => $empCodigo,
+                            'usr_codigo' => trim((string) $fila['usr_codigo']),
+                            'pus_codigo' => trim((string) $fila['pus_codigo']),
+                            'usr_nombre' => trim((string) $fila['usr_nombre']),
+                            'almacenes'  => $almacenes,
+                        ];
 
-                            $_SESSION['usuario'] = $usuario;
-                            $_SESSION['auth_token'] = $tokenCookie;
+                        $_SESSION['usuario'] = $usuario;
+                        $_SESSION['auth_token'] = $tokenCookie;
 
-                            // Si el almacén previamente seleccionado en sesión ya no está autorizado, se limpia
-                            if (!empty($_SESSION['almacen_activo']) && !in_array($_SESSION['almacen_activo'], $almacenes, true)) {
-                                unset($_SESSION['almacen_activo']);
-                            }
-
-                            return $usuario;
+                        // Si el almacén previamente seleccionado en sesión ya no está autorizado, se limpia
+                        if (!empty($_SESSION['almacen_activo']) && !in_array($_SESSION['almacen_activo'], $almacenes, true)) {
+                            unset($_SESSION['almacen_activo']);
                         }
+
+                        return $usuario;
                     }
                 } catch (Throwable) {
                     // En caso de error de BD, no restaurar sesión insegura
