@@ -11,9 +11,9 @@ if (isset($_GET['logout'])) {
     cerrarSesionUsuario();
 }
 
-// Si el usuario ya está autenticado, redirigir a la selección de almacén
+// Si el usuario ya está autenticado, redirigir al listado de módulos
 if (estaAutenticado()) {
-    header('Location: ' . urlPublic('almacenes'));
+    header('Location: ' . urlPublic('modulos'));
     exit;
 }
 
@@ -48,12 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'exito' => true,
-                'redirigir' => 'almacenes'
+                'redirigir' => 'modulos'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
-        header('Location: ' . urlPublic('almacenes'));
+        header('Location: ' . urlPublic('modulos'));
         exit;
 
     } catch (Throwable $e) {

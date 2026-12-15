@@ -13,6 +13,22 @@ $empCodigo = (string) ($usuario['emp_codigo'] ?? getEmpresaDefecto());
 
 // Obtener los almacenes autorizados para el usuario en su empresa
 $almacenesAutorizados = obtenerAlmacenesAutorizadosUsuario($usrCodigo, $empCodigo);
+if (empty($almacenesAutorizados)) {
+    $mensajeSinPermiso = 'No tiene autorización para ingresar al módulo de almacenes. Solo el personal encargado puede acceder.';
+    if (function_exists('esSolicitudAjax') && esSolicitudAjax()) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(403);
+        echo json_encode([
+            'exito' => false,
+            'error' => $mensajeSinPermiso,
+            'redirigir' => 'modulos',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    renderizarErrorAutorizacion($mensajeSinPermiso);
+    exit;
+}
+
 $todosSoportados = getAlmacenesSoportados();
 
 // Modo oscuro (cookie compartida entre todas las páginas)
@@ -77,7 +93,7 @@ if (isset($_GET['alm'])) {
     <?php
     $tituloEncabezado = 'LISTA DE ALMACENES';
     $usuarioEncabezado = $usuario;
-    $accionesEncabezadoHtml = '';
+    $accionesEncabezadoHtml = '<a href="' . h(urlPublic('modulos')) . '" class="btn btn-secundario">← Volver a módulos</a>';
     require dirname(__DIR__) . '/includes/encabezado_usuario.php';
     ?>
 
@@ -124,9 +140,14 @@ if (isset($_GET['alm'])) {
             <p class="almacenes-vacio-desc">
                 No tiene autorización para ingresar a ningún almacén registrado en el sistema. Comuníquese con el administrador para solicitar asignación en el sistema.
             </p>
-            <a href="<?= h(urlPublic('logout')) ?>" class="btn btn-secundario">
-                Cerrar Sesión
-            </a>
+            <div class="almacenes-vacio-acciones">
+                <a href="<?= h(urlPublic('modulos')) ?>" class="btn btn-primario">
+                    Volver a módulos
+                </a>
+                <a href="<?= h(urlPublic('logout')) ?>" class="btn btn-secundario">
+                    Cerrar Sesión
+                </a>
+            </div>
         </div>
     <?php endif; ?>
 </main>

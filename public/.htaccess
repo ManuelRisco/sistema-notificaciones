@@ -11,5 +11,6 @@ DirectoryIndex index.php
     # URLs limpias (sin extensión .php)
     RewriteRule ^login/?$ auth/login.php [L,QSA]
     RewriteRule ^logout/?$ auth/logout.php [L,QSA]
+    RewriteRule ^modulos/?$ auth/modulos.php [L,QSA]
     RewriteRule ^almacenes/?$ auth/seleccionar_almacen.php [L,QSA]
 </IfModule>
