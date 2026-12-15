@@ -1,0 +1,87 @@
+/* ==========================================================================
+   MODO OSCURO - TARJETAS RESPONSIVAS Y FILTROS MÓVILES (html.dark-mode)
+   ========================================================================== */
+
+/* Filtros móviles */
+html.dark-mode .btn-filtro-movil {
+    background-color: #161b22;
+    border-color: #30363d;
+    color: #e2e8f0;
+}
+
+html.dark-mode .btn-filtro-movil:hover {
+    background-color: #21262d;
+    border-color: #525c6e;
+}
+
+html.dark-mode .btn-filtro-movil.filtro-movil-activo {
+    background-color: #006eff;
+    border-color: #006eff;
+    color: #ffffff;
+}
+
+/* Tarjetas de registros (index y modales) */
+html.dark-mode .tarjeta-registro {
+    background-color: #161b22;
+    border-color: #30363d;
+}
+
+html.dark-mode .tarjeta-registro.tarjeta-inactiva {
+    background-color: #11151b;
+}
+
+html.dark-mode .tarjeta-metricas,
+html.dark-mode .tarjeta-registro-detalles {
+    background-color: #0d1117;
+    border-color: #262c36;
+}
+
+html.dark-mode .btn-tarjeta-menu-acciones {
+    background-color: #0d1117;
+    border-color: #30363d;
+    color: #cbd5e1;
+}
+
+html.dark-mode .btn-tarjeta-menu-acciones:hover,
+html.dark-mode .tarjeta-acciones-wrap.abierto .btn-tarjeta-menu-acciones {
+    background-color: #21262d;
+    border-color: #525c6e;
+    color: #ffffff;
+}
+
+html.dark-mode .tarjeta-menu-acciones {
+    background-color: #161b22;
+    border-color: #30363d;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+html.dark-mode .tarjeta-menu-item:hover,
+html.dark-mode .tarjeta-menu-acciones .form-eliminar .btn:hover,
+html.dark-mode .btn-tarjeta-expandir:hover {
+    background-color: #21262d;
+}
+
+/* Variantes de tarjetas en modales */
+html.dark-mode .modal-tarjeta-cat-cabecera {
+    background-color: #161b22;
+    border-color: #30363d;
+    border-left-color: #3b82f6;
+}
+
+html.dark-mode .modal-tarjeta-alm-fila,
+html.dark-mode .modal-tarjetas-sel-todos {
+    background-color: #161b22;
+    border-color: #2a313c;
+}
+
+html.dark-mode .modal-tarjeta-total {
+    border-color: #3b82f6;
+}
+
+html.dark-mode .modal-tarjeta-subtotal {
+    border-color: #3b4351;
+}
+
+html.dark-mode .modal-tarjeta-pendiente {
+    border-left-color: #f59e0b;
+}

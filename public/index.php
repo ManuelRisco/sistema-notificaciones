@@ -7,6 +7,7 @@ use Manue\SistemaNotificaciones\Stock\Repository\StockRepository;
 // 1.1 Protección del formulario de eliminación y componentes visuales
 require_once __DIR__ . '/core/seguridad.php';
 require_once __DIR__ . '/includes/componentes_index.php';
+require_once __DIR__ . '/includes/tarjetas_index.php';
 
 // Validar autorización y recuperar almacén activo
 $almActivo = requerirAlmacenAutorizado($_GET['alm'] ?? null);
@@ -161,6 +162,10 @@ if ($esAjax) {
     $tbodyHtml = (string) ob_get_clean();
 
     ob_start();
+    renderTarjetasMovilConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos, $pendientesInfo);
+    $tarjetasHtml = (string) ob_get_clean();
+
+    ob_start();
     renderPaginacionIndex($paginaActual, $totalPaginas, $totalRegistrosFiltrados, $porPagina, $urlPagina);
     $paginacionHtml = (string) ob_get_clean();
 
@@ -171,6 +176,7 @@ if ($esAjax) {
     echo json_encode([
         'exito' => true,
         'tbody_html' => $tbodyHtml,
+        'tarjetas_html' => $tarjetasHtml,
         'paginacion_html' => $paginacionHtml,
         'resumen_html' => $resumenHtml,
         'hay_filtros_activos' => $hayFiltrosActivos,
@@ -382,96 +388,162 @@ require __DIR__ . '/includes/layout_head.php';
                 </div>
             </form>
 
+            <?php
+            $mostrarListado = ($error === null || !empty($registros) || $hayFiltrosActivos);
+            $definicionesFiltrosMovil = [];
+            $opcionesFiltroGrupo = [];
+            $opcionesFiltroCategoria = [];
+            $opcionesFiltroFamilia = [];
+            $opcionesFiltroTfa = [];
+            $opcionesFiltroStock = [];
+            $opcionesFiltroCorreo = [];
+            $opcionesFiltroEstado = [];
+
+            if ($mostrarListado) {
+                if ($esPorCategoria) {
+                    $opcionesFiltroGrupo = [
+                        ['href' => urlConFiltros(['grupo' => '', 'pagina' => '']), 'seleccionada' => ($filtroGrupo === ''), 'texto' => 'Todos'],
+                        ['href' => urlConFiltros(['grupo' => ($filtroGrupo === 'solo_grupos' ? '' : 'solo_grupos'), 'pagina' => '']), 'seleccionada' => ($filtroGrupo === 'solo_grupos'), 'texto' => 'Solo grupos'],
+                        ['href' => urlConFiltros(['grupo' => ($filtroGrupo === 'sin_grupo' ? '' : 'sin_grupo'), 'pagina' => '']), 'seleccionada' => ($filtroGrupo === 'sin_grupo'), 'texto' => 'No aplica'],
+                    ];
+                    foreach ($listaGrupos as $grpItem) {
+                        $idGrpStr = (string) $grpItem['id_grupo'];
+                        $opcionesFiltroGrupo[] = [
+                            'href' => urlConFiltros(['grupo' => ($filtroGrupo === $idGrpStr ? '' : $idGrpStr), 'pagina' => '']),
+                            'seleccionada' => ($filtroGrupo === $idGrpStr),
+                            'texto' => $grpItem['nombre'],
+                            'title' => $grpItem['nombre'],
+                        ];
+                    }
+                    $definicionesFiltrosMovil[] = [
+                        'titulo' => 'Grupo',
+                        'menuId' => 'menu-filtro-grupo',
+                        'activo' => ($filtroGrupo !== ''),
+                        'title' => 'Filtrar por Grupo',
+                        'opciones' => $opcionesFiltroGrupo,
+                    ];
+                } else {
+                    $construirOpcionesClasificacion = static function (string $claveParam, string $valorActivo, array $lista): array {
+                        $opciones = [[
+                            'href' => urlConFiltros([$claveParam => '', 'pagina' => '']),
+                            'seleccionada' => ($valorActivo === ''),
+                            'texto' => 'Todas las opciones',
+                        ]];
+                        foreach ($lista as $item) {
+                            $opciones[] = [
+                                'href' => urlConFiltros([$claveParam => ($valorActivo === $item ? '' : $item), 'pagina' => '']),
+                                'seleccionada' => ($valorActivo === $item),
+                                'texto' => $item,
+                                'title' => $item,
+                            ];
+                        }
+                        return $opciones;
+                    };
+
+                    $opcionesFiltroCategoria = $construirOpcionesClasificacion('categoria', $filtroCategoria, $opcionesCategoria);
+                    $opcionesFiltroFamilia = $construirOpcionesClasificacion('familia', $filtroFamilia, $opcionesFamilia);
+                    $opcionesFiltroTfa = $construirOpcionesClasificacion('tfa', $filtroTfa, $opcionesTfa);
+
+                    $definicionesFiltrosMovil[] = ['titulo' => 'Categoría', 'menuId' => 'menu-filtro-categoria', 'activo' => ($filtroCategoria !== ''), 'title' => 'Filtrar por Categoría', 'opciones' => $opcionesFiltroCategoria];
+                    $definicionesFiltrosMovil[] = ['titulo' => 'Familia', 'menuId' => 'menu-filtro-familia', 'activo' => ($filtroFamilia !== ''), 'title' => 'Filtrar por Familia', 'opciones' => $opcionesFiltroFamilia];
+                    $definicionesFiltrosMovil[] = ['titulo' => 'Tipo familia', 'menuId' => 'menu-filtro-tfa', 'activo' => ($filtroTfa !== ''), 'title' => 'Filtrar por Tipo familia', 'opciones' => $opcionesFiltroTfa];
+                }
+
+                $definicionesFiltrosMovil[] = [
+                    'titulo' => 'Stock físico',
+                    'menuId' => 'menu-filtro-stock-fisico',
+                    'activo' => in_array($orden, ['stock_desc', 'stock_asc'], true),
+                    'title' => 'Ordenar por Stock físico',
+                    'opciones' => construirOpcionesOrdenNumerico($orden, 'stock_desc', 'stock_asc', 'urlConFiltros'),
+                ];
+                $definicionesFiltrosMovil[] = [
+                    'titulo' => 'Stock mínimo',
+                    'menuId' => 'menu-filtro-stock-minimo',
+                    'activo' => in_array($orden, ['minimo_desc', 'minimo_asc'], true),
+                    'title' => 'Ordenar por Stock mínimo',
+                    'opciones' => construirOpcionesOrdenNumerico($orden, 'minimo_desc', 'minimo_asc', 'urlConFiltros'),
+                ];
+                if ($esPorCategoria) {
+                    $definicionesFiltrosMovil[] = [
+                        'titulo' => 'Prom. Costo',
+                        'menuId' => 'menu-filtro-costo-dolar',
+                        'activo' => in_array($orden, ['costo_desc', 'costo_asc'], true),
+                        'title' => 'Ordenar por Prom. Costo',
+                        'opciones' => construirOpcionesOrdenNumerico($orden, 'costo_desc', 'costo_asc', 'urlConFiltros'),
+                    ];
+                }
+
+                $opcionesFiltroStock = [
+                    ['href' => urlConFiltros(['stock' => '', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroStock === '' && $filtroCatalogo === ''), 'texto' => 'Todas las opciones'],
+                    ['href' => urlConFiltros(['stock' => '0', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroStock === '0'), 'texto' => 'Con Stock'],
+                    ['href' => urlConFiltros(['stock' => '1', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroStock === '1'), 'texto' => 'Sin Stock'],
+                ];
+                if ($totales['no_encontrados'] > 0) {
+                    $opcionesFiltroStock[] = [
+                        'href' => urlConFiltros(['catalogo' => 'no_encontrado', 'stock' => '', 'correo' => '', 'pagina' => '']),
+                        'seleccionada' => ($filtroCatalogo === 'no_encontrado'),
+                        'texto' => 'No encontrado en catálogo',
+                    ];
+                }
+                $definicionesFiltrosMovil[] = [
+                    'titulo' => 'Band. stock',
+                    'menuId' => 'menu-filtro-stock',
+                    'activo' => ($filtroStock !== '' || $filtroCatalogo === 'no_encontrado'),
+                    'title' => 'Filtrar por Stock',
+                    'opciones' => $opcionesFiltroStock,
+                ];
+
+                $opcionesFiltroCorreo = [
+                    ['href' => urlConFiltros(['correo' => '', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroCorreo === ''), 'texto' => 'Todas las opciones'],
+                    ['href' => urlConFiltros(['correo' => '1', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroCorreo === '1'), 'texto' => 'Correo enviado'],
+                    ['href' => urlConFiltros(['correo' => '0', 'catalogo' => '', 'pagina' => '']), 'seleccionada' => ($filtroCorreo === '0'), 'texto' => 'Correo no enviado'],
+                ];
+                $definicionesFiltrosMovil[] = [
+                    'titulo' => 'Band. correo',
+                    'menuId' => 'menu-filtro-correo',
+                    'activo' => ($filtroCorreo !== ''),
+                    'title' => 'Filtrar por Correo',
+                    'opciones' => $opcionesFiltroCorreo,
+                ];
+
+                $opcionesFiltroEstado = [
+                    ['href' => urlConFiltros(['disponible' => '', 'pagina' => '']), 'seleccionada' => ($filtroDisponible === ''), 'texto' => 'Todas las opciones'],
+                    ['href' => urlConFiltros(['disponible' => '1', 'pagina' => '']), 'seleccionada' => ($filtroDisponible === '1'), 'texto' => 'Disponible'],
+                    ['href' => urlConFiltros(['disponible' => '0', 'pagina' => '']), 'seleccionada' => ($filtroDisponible === '0'), 'texto' => 'No disponible'],
+                ];
+                $definicionesFiltrosMovil[] = [
+                    'titulo' => 'Estado',
+                    'menuId' => 'menu-filtro-estado',
+                    'activo' => ($filtroDisponible !== ''),
+                    'title' => 'Filtrar por Estado',
+                    'opciones' => $opcionesFiltroEstado,
+                ];
+
+                renderBarraFiltrosMovil($definicionesFiltrosMovil);
+            }
+            ?>
+
             <p id="busqueda-resultados" class="busqueda-resultados" style="<?= $hayFiltrosActivos ? '' : 'display: none;' ?>">
                 <?php renderResumenFiltrosIndex($hayFiltrosActivos, $busqueda, $totalRegistrosFiltrados); ?>
             </p>
         </div>
 
-        <?php if ($error === null || !empty($registros) || $hayFiltrosActivos): ?>
+        <?php if ($mostrarListado): ?>
             <div class="tabla-contenedor">
                 <table class="<?= $esPorCategoria ? 'tabla-modo-categoria' : '' ?>">
                     <thead>
                     <tr>
                         <?php if ($esPorCategoria): ?>
-                            <?php
-                            $opcionesFiltroGrupo = [
-                                [
-                                    'href' => urlConFiltros(['grupo' => '', 'pagina' => '']),
-                                    'seleccionada' => ($filtroGrupo === ''),
-                                    'texto' => 'Todos',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'solo_grupos' ? '' : 'solo_grupos'), 'pagina' => '']),
-                                    'seleccionada' => ($filtroGrupo === 'solo_grupos'),
-                                    'texto' => 'Solo grupos',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === 'sin_grupo' ? '' : 'sin_grupo'), 'pagina' => '']),
-                                    'seleccionada' => ($filtroGrupo === 'sin_grupo'),
-                                    'texto' => 'No aplica',
-                                ],
-                            ];
-                            foreach ($listaGrupos as $grpItem) {
-                                $idGrpStr = (string) $grpItem['id_grupo'];
-                                $opcionesFiltroGrupo[] = [
-                                    'href' => urlConFiltros(['grupo' => ($filtroGrupo === $idGrpStr ? '' : $idGrpStr), 'pagina' => '']),
-                                    'seleccionada' => ($filtroGrupo === $idGrpStr),
-                                    'texto' => $grpItem['nombre'],
-                                    'title' => $grpItem['nombre'],
-                                ];
-                            }
-                            renderThFiltro(
-                                'Grupo',
-                                'menu-filtro-grupo',
-                                $filtroGrupo !== '',
-                                'Filtrar por Grupo',
-                                $opcionesFiltroGrupo
-                            );
-                            ?>
+                            <?php renderThFiltro('Grupo', 'menu-filtro-grupo', $filtroGrupo !== '', 'Filtrar por Grupo', $opcionesFiltroGrupo); ?>
                         <?php endif; ?>
                         <th><?= $esPorCategoria ? 'Categoría' : 'Artículo' ?></th>
                         <?php if ($esPorCategoria): ?>
                             <th>Artículos</th>
                         <?php else: ?>
                             <?php
-                            $construirOpcionesClasificacion = static function (string $claveParam, string $valorActivo, array $lista): array {
-                                $opciones = [[
-                                    'href' => urlConFiltros([$claveParam => '', 'pagina' => '']),
-                                    'seleccionada' => ($valorActivo === ''),
-                                    'texto' => 'Todas las opciones',
-                                ]];
-                                foreach ($lista as $item) {
-                                    $opciones[] = [
-                                        'href' => urlConFiltros([$claveParam => ($valorActivo === $item ? '' : $item), 'pagina' => '']),
-                                        'seleccionada' => ($valorActivo === $item),
-                                        'texto' => $item,
-                                        'title' => $item,
-                                    ];
-                                }
-                                return $opciones;
-                            };
-
-                            renderThFiltro(
-                                'Categoría',
-                                'menu-filtro-categoria',
-                                $filtroCategoria !== '',
-                                'Filtrar por Categoría',
-                                $construirOpcionesClasificacion('categoria', $filtroCategoria, $opcionesCategoria)
-                            );
-                            renderThFiltro(
-                                'Familia',
-                                'menu-filtro-familia',
-                                $filtroFamilia !== '',
-                                'Filtrar por Familia',
-                                $construirOpcionesClasificacion('familia', $filtroFamilia, $opcionesFamilia)
-                            );
-                            renderThFiltro(
-                                'Tipo familia',
-                                'menu-filtro-tfa',
-                                $filtroTfa !== '',
-                                'Filtrar por Tipo familia',
-                                $construirOpcionesClasificacion('tfa', $filtroTfa, $opcionesTfa)
-                            );
+                            renderThFiltro('Categoría', 'menu-filtro-categoria', $filtroCategoria !== '', 'Filtrar por Categoría', $opcionesFiltroCategoria);
+                            renderThFiltro('Familia', 'menu-filtro-familia', $filtroFamilia !== '', 'Filtrar por Familia', $opcionesFiltroFamilia);
+                            renderThFiltro('Tipo familia', 'menu-filtro-tfa', $filtroTfa !== '', 'Filtrar por Tipo familia', $opcionesFiltroTfa);
                             ?>
                         <?php endif; ?>
 
@@ -481,86 +553,9 @@ require __DIR__ . '/includes/layout_head.php';
                         if ($esPorCategoria) {
                             renderThOrdenNumerico('Prom. Costo', 'menu-filtro-costo-dolar', $orden, 'costo_desc', 'costo_asc', 'urlConFiltros');
                         }
-
-                        $opcionesFiltroStock = [
-                            [
-                                'href' => urlConFiltros(['stock' => '', 'catalogo' => '', 'pagina' => '']),
-                                'seleccionada' => ($filtroStock === '' && $filtroCatalogo === ''),
-                                'texto' => 'Todas las opciones',
-                            ],
-                            [
-                                'href' => urlConFiltros(['stock' => '0', 'catalogo' => '', 'pagina' => '']),
-                                'seleccionada' => ($filtroStock === '0'),
-                                'texto' => 'Con Stock',
-                            ],
-                            [
-                                'href' => urlConFiltros(['stock' => '1', 'catalogo' => '', 'pagina' => '']),
-                                'seleccionada' => ($filtroStock === '1'),
-                                'texto' => 'Sin Stock',
-                            ],
-                        ];
-                        if ($totales['no_encontrados'] > 0) {
-                            $opcionesFiltroStock[] = [
-                                'href' => urlConFiltros(['catalogo' => 'no_encontrado', 'stock' => '', 'correo' => '', 'pagina' => '']),
-                                'seleccionada' => ($filtroCatalogo === 'no_encontrado'),
-                                'texto' => 'No encontrado en catálogo',
-                            ];
-                        }
-                        renderThFiltro(
-                            'Band. stock',
-                            'menu-filtro-stock',
-                            ($filtroStock !== '' || $filtroCatalogo === 'no_encontrado'),
-                            'Filtrar por Stock',
-                            $opcionesFiltroStock
-                        );
-
-                        renderThFiltro(
-                            'Band. correo',
-                            'menu-filtro-correo',
-                            $filtroCorreo !== '',
-                            'Filtrar por Correo',
-                            [
-                                [
-                                    'href' => urlConFiltros(['correo' => '', 'catalogo' => '', 'pagina' => '']),
-                                    'seleccionada' => ($filtroCorreo === ''),
-                                    'texto' => 'Todas las opciones',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['correo' => '1', 'catalogo' => '', 'pagina' => '']),
-                                    'seleccionada' => ($filtroCorreo === '1'),
-                                    'texto' => 'Correo enviado',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['correo' => '0', 'catalogo' => '', 'pagina' => '']),
-                                    'seleccionada' => ($filtroCorreo === '0'),
-                                    'texto' => 'Correo no enviado',
-                                ],
-                            ]
-                        );
-
-                        renderThFiltro(
-                            'Estado',
-                            'menu-filtro-estado',
-                            $filtroDisponible !== '',
-                            'Filtrar por Estado',
-                            [
-                                [
-                                    'href' => urlConFiltros(['disponible' => '', 'pagina' => '']),
-                                    'seleccionada' => ($filtroDisponible === ''),
-                                    'texto' => 'Todas las opciones',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['disponible' => '1', 'pagina' => '']),
-                                    'seleccionada' => ($filtroDisponible === '1'),
-                                    'texto' => 'Disponible',
-                                ],
-                                [
-                                    'href' => urlConFiltros(['disponible' => '0', 'pagina' => '']),
-                                    'seleccionada' => ($filtroDisponible === '0'),
-                                    'texto' => 'No disponible',
-                                ],
-                            ]
-                        );
+                        renderThFiltro('Band. stock', 'menu-filtro-stock', ($filtroStock !== '' || $filtroCatalogo === 'no_encontrado'), 'Filtrar por Stock', $opcionesFiltroStock);
+                        renderThFiltro('Band. correo', 'menu-filtro-correo', $filtroCorreo !== '', 'Filtrar por Correo', $opcionesFiltroCorreo);
+                        renderThFiltro('Estado', 'menu-filtro-estado', $filtroDisponible !== '', 'Filtrar por Estado', $opcionesFiltroEstado);
                         ?>
 
                         <th>Acciones</th>
@@ -570,6 +565,10 @@ require __DIR__ . '/includes/layout_head.php';
                     <?php renderFilasTablaConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos, $pendientesInfo); ?>
                     </tbody>
                 </table>
+            </div>
+
+            <div id="tarjetas-index-movil" class="tarjetas-index-movil" aria-label="Listado de registros">
+                <?php renderTarjetasMovilConfiguracion($registros, $hayFiltrosActivos, $esPorCategoria, $listaGrupos, $pendientesInfo); ?>
             </div>
 
             <div id="paginacion-index">

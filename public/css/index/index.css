@@ -119,6 +119,8 @@
 
 /* 2. BUSCADOR */
 .busqueda-contenedor {
+    position: relative;
+    z-index: 45;
     background: var(--color-tarjeta);
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-tarjeta);
@@ -1047,4 +1049,6 @@ body.tabla-fullscreen-abierta { overflow: hidden; }
     transform: translateY(-1px);
     background-color: #fde68a;
 }
+
+
 

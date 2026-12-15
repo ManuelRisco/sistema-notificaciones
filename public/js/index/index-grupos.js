@@ -317,21 +317,59 @@ function crearAbrirModalGrupoIndex(ctx) {
                   return;
                 }
                 const seleccionadasSet = obtenerCodigosEnLista();
+                const tarjetas = [];
                 const filas = items
                   .map((cat) => {
                     const codEsc = escapeHtml(cat.codigo);
+                    const nomEsc = escapeHtml(cat.nombre);
                     const cantArt = Number(cat.cant_articulos) || 0;
                     const cantConStock = Number(cat.cant_articulos_con_stock ?? cantArt) || 0;
                     const cantSinStock = Math.max(0, cantArt - cantConStock);
+                    const lblArts = `Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)`;
+                    const yaAgregada = seleccionadasSet.has(cat.codigo);
                     const celdaArticulos =
                       cantArt > 0
-                        ? `<button type="button" class="btn btn-desglose js-grp-ver-desglose-cat" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)</button>`
+                        ? `<button type="button" class="btn btn-desglose js-grp-ver-desglose-cat" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">${lblArts}</button>`
                         : '<span class="badge badge-sin-datos" title="Sin artículos registrados">0 artículos</span>';
                     const stockCatTxt = formatearStockOCero(cat.stock_actual, cat.stock_formateado || "", cat.unidad_medida || "");
-                    const accionHtml = seleccionadasSet.has(cat.codigo)
+                    const accionHtml = yaAgregada
                       ? '<span class="badge badge-activo badge-sm">✓ Agregada</span>'
                       : `<button type="button" class="btn btn-primario btn-elegir-art js-elegir-cat-para-grupo" data-codigo="${codEsc}">Agregar</button>`;
-                    return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${codEsc}</td><td class="catalogo-celda-nombre">${escapeHtml(cat.nombre)}</td><td class="catalogo-celda-articulos">${celdaArticulos}</td><td class="catalogo-celda-stock"><span class="articulo-stock-tag">${escapeHtml(stockCatTxt)}</span></td><td class="catalogo-celda-accion">${accionHtml}</td></tr>`;
+
+                    const menuItems = [];
+                    if (!yaAgregada) {
+                      menuItems.push(`<button type="button" class="tarjeta-menu-item js-elegir-cat-para-grupo" data-codigo="${codEsc}" role="menuitem">Agregar al grupo</button>`);
+                    }
+                    if (cantArt > 0) {
+                      if (menuItems.length > 0) menuItems.push('<div class="tarjeta-menu-divisor"></div>');
+                      menuItems.push(`<button type="button" class="tarjeta-menu-item js-grp-ver-desglose-cat" data-codigo="${codEsc}" role="menuitem">${lblArts}</button>`);
+                    }
+                    const menuHtml = menuItems.length > 0 ? construirBotonMenuTresPuntosHtml(menuItems.join("")) : "";
+
+                    tarjetas.push(
+                      construirTarjetaExpandibleHtml({
+                        titulo: cat.nombre || "",
+                        badgeHtml: yaAgregada ? '<span class="badge badge-activo badge-sm">✓ Agregada</span>' : "",
+                        subcodigo: cat.codigo || "",
+                        menuHtml,
+                        metricasHtml:
+                          construirMetricaTarjetaHtml("Stock real", stockCatTxt, true) +
+                          construirMetricaTarjetaHtml(
+                            "Artículos",
+                            cantArt > 0 ? `${cantConStock} stock | ${cantSinStock} sin stock` : "0 artículos",
+                          ),
+                        detalleHtml: `
+                          <div class="tarjeta-detalle-item tarjeta-detalle-completo">
+                            <span class="tarjeta-detalle-clave">Artículos</span>
+                            <div class="tarjeta-detalle-articulos">${celdaArticulos}</div>
+                          </div>
+                          <div class="tarjeta-detalle-item tarjeta-detalle-completo">
+                            ${yaAgregada ? '<span class="badge badge-activo">✓ Ya agregada al grupo</span>' : `<button type="button" class="btn btn-primario btn-elegir-art modal-tarjeta-btn-full js-elegir-cat-para-grupo" data-codigo="${codEsc}">Agregar al grupo</button>`}
+                          </div>`,
+                      }),
+                    );
+
+                    return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${codEsc}</td><td class="catalogo-celda-nombre">${nomEsc}</td><td class="catalogo-celda-articulos">${celdaArticulos}</td><td class="catalogo-celda-stock"><span class="articulo-stock-tag">${escapeHtml(stockCatTxt)}</span></td><td class="catalogo-celda-accion">${accionHtml}</td></tr>`;
                   })
                   .join("");
 
@@ -345,7 +383,8 @@ function crearAbrirModalGrupoIndex(ctx) {
                       <th class="catalogo-th-accion">Acción</th>
                     </tr></thead>
                     <tbody>${filas}</tbody>
-                  </table>`;
+                  </table>
+                  <div class="modal-tarjetas-movil">${tarjetas.join("")}</div>`;
               },
               alClickLista: (ev, items) => {
                 const btnVer = ev.target.closest && ev.target.closest(".js-grp-ver-desglose-cat");

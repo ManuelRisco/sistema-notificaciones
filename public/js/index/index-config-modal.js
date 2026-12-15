@@ -434,17 +434,40 @@ function iniciarModalConfiguracionIndex(ctx) {
                     listaEl.innerHTML = '<div class="catalogo-vacio">No se encontraron resultados.</div>';
                     return;
                   }
+                  const tarjetas = [];
                   const filas = lista
                     .map((art) => {
                       const badgeInac =
                         art.disponible === 0 ? ' <span class="badge badge-inactivo badge-sm">Inactivo</span>' : "";
                       const codEsc = escapeHtml(art.codigo);
+                      const nomEsc = escapeHtml(art.nombre);
+                      const stockEsc = escapeHtml(art.stock_formateado || "0");
                       let colMedio;
+                      let resumenExtraCard;
+                      let detalleCardHtml;
+                      let menuCardHtml = `<button type="button" class="tarjeta-menu-item js-cfg-elegir" data-codigo="${codEsc}" role="menuitem">Elegir</button>`;
+
                       if (modoCat) {
                         const cantTot = Number(art.cant_articulos) || 0;
                         const cantConStock = Number(art.cant_articulos_con_stock ?? cantTot) || 0;
                         const cantSinStock = Math.max(0, cantTot - cantConStock);
-                        colMedio = `<td class="catalogo-celda-articulos"><button type="button" class="btn btn-desglose js-cfg-ver-desg" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)</button></td>`;
+                        const lblArts = `Ver artículos (${cantConStock} stock | ${cantSinStock} sin stock)`;
+                        colMedio = `<td class="catalogo-celda-articulos"><button type="button" class="btn btn-desglose js-cfg-ver-desg" data-codigo="${codEsc}" title="Ver artículos (${cantConStock} con stock y ${cantSinStock} sin stock)">${lblArts}</button></td>`;
+                        resumenExtraCard = construirMetricaTarjetaHtml(
+                          "Artículos",
+                          `${cantConStock} stock | ${cantSinStock} sin stock`,
+                        );
+                        menuCardHtml += `<div class="tarjeta-menu-divisor"></div><button type="button" class="tarjeta-menu-item js-cfg-ver-desg" data-codigo="${codEsc}" role="menuitem">${lblArts}</button>`;
+                        detalleCardHtml = `
+                          <div class="tarjeta-detalle-item tarjeta-detalle-completo">
+                            <span class="tarjeta-detalle-clave">Artículos</span>
+                            <div class="tarjeta-detalle-articulos">
+                              <button type="button" class="btn btn-desglose js-cfg-ver-desg" data-codigo="${codEsc}">${lblArts}</button>
+                            </div>
+                          </div>
+                          <div class="tarjeta-detalle-item tarjeta-detalle-completo">
+                            <button type="button" class="btn btn-primario btn-elegir-art modal-tarjeta-btn-full js-cfg-elegir" data-codigo="${codEsc}">Elegir esta categoría</button>
+                          </div>`;
                       } else {
                         const metas = [
                           ["Cat.:", art.categoria],
@@ -457,8 +480,31 @@ function iniciarModalConfiguracionIndex(ctx) {
                               `<div class="catalogo-meta-fila"><span class="catalogo-meta-clave">${k}</span><span class="catalogo-meta-valor">${escapeHtml(v)}</span></div>`,
                           );
                         colMedio = `<td class="catalogo-celda-clasificacion">${metas.length ? `<div class="catalogo-meta">${metas.join("")}</div>` : "-"}</td>`;
+                        resumenExtraCard = construirMetricaTarjetaHtml("Categoría", art.categoria || "-");
+                        detalleCardHtml = `
+                          <div class="tarjeta-detalle-item"><span class="tarjeta-detalle-clave">Categoría</span><span class="tarjeta-detalle-valor">${escapeHtml(art.categoria || "-")}</span></div>
+                          <div class="tarjeta-detalle-item"><span class="tarjeta-detalle-clave">Familia</span><span class="tarjeta-detalle-valor">${escapeHtml(art.fam_nombre || "-")}</span></div>
+                          <div class="tarjeta-detalle-item"><span class="tarjeta-detalle-clave">Tipo familia</span><span class="tarjeta-detalle-valor">${escapeHtml(art.tfa_nombre || "-")}</span></div>
+                          <div class="tarjeta-detalle-item tarjeta-detalle-completo">
+                            <button type="button" class="btn btn-primario btn-elegir-art modal-tarjeta-btn-full js-cfg-elegir" data-codigo="${codEsc}">Elegir este artículo</button>
+                          </div>`;
                       }
-                      return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${codEsc}</td><td class="catalogo-celda-nombre">${escapeHtml(art.nombre)}${badgeInac}</td>${colMedio}<td class="catalogo-celda-stock"><strong>${escapeHtml(art.stock_formateado || "0")}</strong></td><td class="catalogo-celda-accion"><button type="button" class="btn btn-primario btn-elegir-art js-cfg-elegir" data-codigo="${codEsc}">Elegir</button></td></tr>`;
+
+                      tarjetas.push(
+                        construirTarjetaExpandibleHtml({
+                          claseExtra: art.disponible === 0 ? "tarjeta-inactiva" : "",
+                          titulo: art.nombre || "",
+                          badgeHtml: badgeInac,
+                          subcodigo: art.codigo || "",
+                          menuHtml: construirBotonMenuTresPuntosHtml(menuCardHtml),
+                          metricasHtml:
+                            construirMetricaTarjetaHtml("Stock físico", art.stock_formateado || "0", true) +
+                            resumenExtraCard,
+                          detalleHtml: detalleCardHtml,
+                        }),
+                      );
+
+                      return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${codEsc}</td><td class="catalogo-celda-nombre">${nomEsc}${badgeInac}</td>${colMedio}<td class="catalogo-celda-stock"><strong>${stockEsc}</strong></td><td class="catalogo-celda-accion"><button type="button" class="btn btn-primario btn-elegir-art js-cfg-elegir" data-codigo="${codEsc}">Elegir</button></td></tr>`;
                     })
                     .join("");
 
@@ -472,7 +518,8 @@ function iniciarModalConfiguracionIndex(ctx) {
                         <th class="catalogo-th-accion">Acción</th>
                       </tr></thead>
                       <tbody>${filas}</tbody>
-                    </table>`;
+                    </table>
+                    <div class="modal-tarjetas-movil">${tarjetas.join("")}</div>`;
                 },
                 alClickLista: (ev, items) => {
                   const btnEl = ev.target.closest && ev.target.closest(".js-cfg-elegir");

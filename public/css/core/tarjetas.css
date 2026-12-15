@@ -1,0 +1,540 @@
+/* ==========================================================================
+   ESTILOS DE TARJETAS RESPONSIVAS Y FILTROS MÓVILES (INDEX Y MODALES)
+   Base visual compartida; la activación por ancho vive en css/responsive/*.css
+   y las variantes de tema oscuro en css/dark/dark-tarjetas.css.
+   ========================================================================== */
+
+/* ==========================================================================
+   1. BARRA DE FILTROS MÓVILES (TABLET Y CELULAR)
+   ========================================================================== */
+
+.filtros-movil-barra {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-borde);
+}
+
+.filtros-movil-lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.filtro-movil-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.filtro-movil-wrap.filtro-movil-abierto {
+    z-index: 140;
+}
+
+.btn-filtro-movil {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--color-borde-campo);
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-filtro-movil:hover {
+    border-color: var(--color-primario);
+    background-color: var(--color-secundario-fondo);
+}
+
+.btn-filtro-movil.filtro-movil-activo {
+    background-color: var(--color-primario);
+    border-color: var(--color-primario);
+    color: var(--color-primario-texto);
+}
+
+.filtro-movil-valor {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.2);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.filtro-movil-chevron {
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+}
+
+.filtro-movil-wrap.filtro-movil-abierto .filtro-movil-chevron {
+    transform: rotate(180deg);
+}
+
+.menu-filtro.menu-filtro-movil {
+    top: calc(100% + 6px);
+    left: 0;
+    right: auto;
+    min-width: 195px;
+    max-width: min(280px, 86vw);
+    z-index: 150;
+}
+
+.menu-filtro.menu-filtro-movil.menu-filtro-derecha {
+    left: auto;
+    right: 0;
+}
+
+/* ==========================================================================
+   2. CONTENEDORES Y ESTRUCTURA DE TARJETAS EXPANDIBLES
+   ========================================================================== */
+
+.tarjetas-index-movil,
+.modal-tarjetas-movil {
+    display: none;
+}
+
+.tarjetas-index-movil {
+    transition: opacity 0.15s ease;
+}
+
+.tarjetas-index-movil.tabla-cargando {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.tarjetas-vacia {
+    grid-column: 1 / -1;
+    background: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-tarjeta);
+    padding: 28px 18px;
+    text-align: center;
+    font-size: 13.5px;
+    color: var(--color-texto-muted);
+}
+
+.tarjeta-registro {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-tarjeta);
+    box-shadow: var(--sombra-tarjeta);
+    overflow: visible;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tarjeta-registro:has(.tarjeta-acciones-wrap.abierto),
+.tarjeta-registro:has(.grupo-dropdown-wrap.abierto) {
+    z-index: 40;
+}
+
+.tarjeta-registro.tarjeta-inactiva {
+    background-color: var(--color-fondo);
+}
+
+.tarjeta-registro.tarjeta-inactiva .tarjeta-titulo,
+.tarjeta-registro.tarjeta-inactiva .tarjeta-metrica-valor {
+    color: var(--color-texto-muted);
+}
+
+.tarjeta-registro-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px 10px;
+}
+
+.tarjeta-registro-identidad {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tarjeta-titulo-fila {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tarjeta-titulo {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-texto);
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.tarjeta-subcodigo {
+    display: inline-block;
+    width: fit-content;
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--color-texto-muted);
+    background-color: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+    border-radius: 5px;
+    padding: 1px 6px;
+}
+
+/* ==========================================================================
+   3. MENÚ DE ACCIONES (3 PUNTOS) EN TARJETAS
+   ========================================================================== */
+
+.tarjeta-acciones-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.btn-tarjeta-menu-acciones {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--color-borde);
+    background-color: var(--color-fondo);
+    color: var(--color-texto-secundario);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-tarjeta-menu-acciones:hover,
+.tarjeta-acciones-wrap.abierto .btn-tarjeta-menu-acciones {
+    background-color: var(--color-secundario-fondo);
+    border-color: var(--color-primario);
+    color: var(--color-texto);
+}
+
+.tarjeta-menu-acciones {
+    display: none;
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    min-width: 158px;
+    background: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio-control);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+    padding: 5px 0;
+    z-index: 120;
+    animation: fadeInMenu 0.12s ease-out;
+}
+
+.tarjeta-menu-acciones.tarjeta-menu-arriba {
+    top: auto;
+    bottom: calc(100% + 5px);
+}
+
+.tarjeta-acciones-wrap.abierto .tarjeta-menu-acciones {
+    display: block;
+}
+
+.tarjeta-menu-item,
+.tarjeta-menu-acciones .form-eliminar .btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    padding: 9px 14px;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-texto);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.tarjeta-menu-acciones .form-eliminar {
+    display: block;
+    width: 100%;
+}
+
+.tarjeta-menu-item:hover,
+.tarjeta-menu-acciones .form-eliminar .btn:hover {
+    background-color: var(--color-secundario-fondo);
+    transform: none;
+}
+
+.tarjeta-menu-acciones .form-eliminar .btn-eliminar {
+    color: var(--color-peligro-texto);
+}
+
+.tarjeta-menu-acciones .form-eliminar .btn-reactivar {
+    color: var(--color-exito-texto);
+}
+
+.tarjeta-menu-divisor {
+    height: 1px;
+    background-color: var(--color-borde);
+    margin: 4px 0;
+}
+
+/* ==========================================================================
+   4. MÉTRICAS, DETALLE DESPLEGABLE Y BOTÓN EXPANDIR
+   ========================================================================== */
+
+.tarjeta-registro-resumen {
+    padding: 0 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tarjeta-metricas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: var(--radio-control);
+    background-color: var(--color-fondo);
+    border: 1px solid var(--color-borde);
+}
+
+.tarjeta-metrica {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.tarjeta-metrica-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-texto-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.tarjeta-metrica-valor {
+    font-size: 14px;
+    color: var(--color-texto);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+}
+
+.tarjeta-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tarjeta-registro-detalles {
+    border-top: 1px solid var(--color-borde);
+    background-color: var(--color-fondo);
+    padding: 12px 14px;
+}
+
+.tarjeta-detalles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+
+.tarjeta-detalle-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.tarjeta-detalle-completo {
+    grid-column: 1 / -1;
+}
+
+.tarjeta-detalle-clave {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-texto-muted);
+}
+
+.tarjeta-detalle-valor {
+    font-size: 13px;
+    color: var(--color-texto);
+    word-break: break-word;
+}
+
+.tarjeta-detalle-articulos .btn-desglose {
+    width: 100%;
+    justify-content: center;
+    height: 34px;
+    font-size: 12.5px;
+    white-space: normal;
+    line-height: 1.2;
+}
+
+.tarjeta-registro-pie {
+    border-top: 1px solid var(--color-borde);
+}
+
+.btn-tarjeta-expandir {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 0 0 calc(var(--radio-tarjeta) - 1px) calc(var(--radio-tarjeta) - 1px);
+    background-color: transparent;
+    color: var(--color-texto-secundario);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-tarjeta-expandir:hover {
+    background-color: var(--color-secundario-fondo);
+    color: var(--color-texto);
+}
+
+.btn-tarjeta-expandir-icono {
+    transition: transform 0.18s ease;
+}
+
+.tarjeta-registro.expandida .btn-tarjeta-expandir-icono {
+    transform: rotate(180deg);
+}
+
+/* ==========================================================================
+   5. VARIANTES DE TARJETAS EN MODALES (CATÁLOGO, DESGLOSES Y PENDIENTES)
+   ========================================================================== */
+
+.modal-tarjeta-item .tarjeta-registro-header {
+    padding: 11px 12px 8px;
+}
+
+.modal-tarjeta-item .tarjeta-registro-resumen {
+    padding: 0 12px 10px;
+}
+
+.modal-tarjeta-item .tarjeta-registro-detalles {
+    padding: 10px 12px;
+}
+
+.modal-tarjeta-item .btn-tarjeta-expandir {
+    height: 34px;
+    font-size: 12px;
+}
+
+.modal-tarjeta-check {
+    display: inline-flex;
+    align-items: center;
+    padding-top: 2px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.modal-tarjeta-almacenes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.modal-tarjeta-alm-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    font-size: 12px;
+}
+
+.modal-tarjeta-alm-nom {
+    color: var(--color-texto-secundario);
+    font-weight: 600;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.modal-tarjeta-alm-vals {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-texto);
+}
+
+.modal-tarjeta-alm-sep {
+    color: var(--color-texto-muted);
+}
+
+.modal-tarjeta-cat-cabecera {
+    grid-column: 1 / -1;
+    padding: 9px 12px;
+    border-radius: var(--radio-control);
+    background-color: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    border-left: 3px solid var(--color-primario);
+}
+
+.modal-tarjeta-total {
+    grid-column: 1 / -1;
+    border-width: 1.5px;
+    border-color: var(--color-primario);
+}
+
+.modal-tarjeta-subtotal {
+    border-width: 1px;
+    border-color: var(--color-borde-campo);
+}
+
+.modal-tarjeta-pendiente {
+    border-left: 3px solid #f59e0b;
+}
+
+.modal-tarjetas-sel-todos {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radio-control);
+    background-color: var(--color-tarjeta);
+    border: 1px solid var(--color-borde);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-texto);
+    cursor: pointer;
+}
+
+.btn.modal-tarjeta-btn-full {
+    width: 100%;
+    height: 34px;
+    justify-content: center;
+    font-size: 12.5px;
+}

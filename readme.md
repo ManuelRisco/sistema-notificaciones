@@ -8,7 +8,7 @@ Aplicación web y proceso CLI en **PHP 8.2+** conectado a **SQL Server** para mo
   - **Tintas y Solventes (`003`)**: seguimiento por artículo individual.
   - **Materia Prima (`001`)**: seguimiento consolidado de almacenes (`001`, `208`, `209`) por categoría (`mae_linea`) y grupos de categorías, con cálculo de **Prom. Costo (USD)** y detección/revisión de artículos nuevos.
 - **Alertas automáticas por correo**: envío vía SMTP con PHPMailer, control de banderas (`band_stock`, `band_correo`) para evitar duplicados y bloqueo de concurrencia (`flock`).
-- **Tablero web y modales integrados**: autenticación con permisos de almacén del ERP, URLs limpias (`/`, `/login`, `/almacenes`, `/logout`), búsqueda, filtros y paginación AJAX en BD, modo claro/oscuro, y flujo completo en modales sobre `index.php` (crear/editar configuraciones, grupos, catálogo paginado, desgloses con `Solo con stock` activado por defecto y revisión de pendientes) con layout adaptable al viewport y scroll interno.
+- **Tablero web y modales integrados**: autenticación con permisos de almacén del ERP, URLs limpias (`/`, `/login`, `/almacenes`, `/logout`), búsqueda, filtros y paginación AJAX en BD, modo claro/oscuro, vista de tabla en escritorio separada de la vista responsiva en tarjetas expandibles (con menú de 3 puntos y filtros móviles en tablet/celular), y flujo completo en modales sobre `index.php` (crear/editar configuraciones, grupos, catálogo paginado, desgloses con `Solo con stock` activado por defecto y revisión de pendientes).
 - **Exportación a Excel (`.xlsx`)**: reportes con formato usando PhpSpreadsheet; en Materia Prima incluye hoja resumen (`Art. con stock` y `Art. sin stock`) más las hojas **`Detalle (Con stock)`**, **`Detalle (Todos)`** y **`Artículos Pendientes`**.
 
 ## Requisitos y configuración de `php.ini`
@@ -69,7 +69,8 @@ sistema-notificaciones/
 │   │   └── gestionar_grupos.php               # Datos de modal, crear, editar y asignar grupos de categorías
 │   ├── includes/                              # Parciales HTML compartidos (protegido con .htaccess)
 │   │   ├── .htaccess                          # Bloquea acceso HTTP directo a parciales PHP
-│   │   ├── componentes_index.php              # Cabeceras con filtro/orden, filas de tabla y paginación
+│   │   ├── componentes_index.php              # Helpers compartidos, tabla de escritorio (filas/filtros) y paginación
+│   │   ├── tarjetas_index.php                 # Vista móvil/tablet: barra de filtros y tarjetas expandibles del tablero
 │   │   ├── encabezado_usuario.php             # Barra superior con BD activa, usuario, salir y modo oscuro
 │   │   ├── error_autorizacion.php             # Pantalla 403 para almacenes o rutas no autorizadas
 │   │   ├── layout_head.php                    # Cabecera HTML común (meta tags, CSS y scripts base)
@@ -77,21 +78,23 @@ sistema-notificaciones/
 │   ├── css/                                   # Hojas de estilo modulares
 │   │   ├── core/
 │   │   │   ├── estilos.css                    # Variables, tipografía, encabezado, botones y formularios
-│   │   │   └── modales.css                    # SweetAlert2 (flex adaptable al viewport), catálogo, desgloses y pendientes
+│   │   │   ├── modales.css                    # SweetAlert2 (flex adaptable al viewport), catálogo, desgloses y pendientes
+│   │   │   └── tarjetas.css                   # Filtros móviles, tarjetas expandibles y menú 3 puntos (index y modales)
 │   │   ├── auth/
 │   │   │   ├── login.css                      # Diseño de tarjeta y formulario de inicio de sesión
 │   │   │   └── almacenes.css                  # Grilla y tarjetas del selector de almacenes
 │   │   ├── index/
-│   │   │   └── index.css                      # Tablero principal, tabla, filtros, KPIs y modales de grupo
+│   │   │   └── index.css                      # Tablero principal (escritorio), tabla, filtros, KPIs y modales de grupo
 │   │   ├── dark/                              # Modo oscuro (reglas separadas por vista)
 │   │   │   ├── dark-base.css                  # Variables oscuras, layout general y controles base
 │   │   │   ├── dark-modales.css               # Tema oscuro de SweetAlert2, catálogos y desgloses
+│   │   │   ├── dark-tarjetas.css              # Tema oscuro de tarjetas expandibles y filtros móviles
 │   │   │   ├── dark-auth.css                  # Tema oscuro de login y selector de almacenes
 │   │   │   └── dark-index.css                 # Tema oscuro del tablero principal, tabla y grupos
 │   │   └── responsive/                        # Media queries (tablet, móvil y pantallas de poca altura)
-│   │       ├── responsive-base.css            # Adaptación general, encabezado y altura de modales
+│   │       ├── responsive-base.css            # Adaptación general, encabezado, altura de modales y tarjetas en modales
 │   │       ├── responsive-auth.css            # Adaptación de login y tarjetas de almacenes
-│   │       └── responsive-index.css           # Adaptación de KPIs, barra de búsqueda y tabla principal
+│   │       └── responsive-index.css           # Adaptación de KPIs, barra de búsqueda y paso de tabla a tarjetas
 │   ├── img/                                   # Recursos gráficos
 │   │   ├── tecnofilm.png                      # Logo corporativo (modo claro)
 │   │   ├── tecnofilm_dark.png                 # Logo corporativo (modo oscuro)
@@ -99,7 +102,8 @@ sistema-notificaciones/
 │   └── js/                                    # Scripts modulares por vista
 │   │       ├── core/
 │   │       │   ├── comun.js                   # appUrl, modo oscuro, fetchJson, SweetAlert, formateo y catálogo paginado compartido
-│   │       │   └── desglose.js                # Desglose reutilizable por categoría (Solo con stock por defecto y acumuladores)
+│   │       │   ├── desglose.js                # Desglose tabular reutilizable por categoría (Solo con stock y acumuladores)
+│   │       │   └── tarjetas.js                # Construcción de tarjetas expandibles y eventos (3 puntos, desplegable y Escape)
 │   │       ├── auth/
 │   │       │   └── login.js                   # Validación y envío AJAX de inicio de sesión
 │   │       ├── index/

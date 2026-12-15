@@ -282,6 +282,7 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
   const unidadesSet = new Set();
   const unidadesTodos = new Set();
 
+  const tarjetasArts = [];
   const filasHtml = filtrados
     .map((art) => {
       const ume = String(art.unidad_medida || "");
@@ -307,19 +308,36 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
       const celdaCheckHtml = permitirGestion
         ? `<td class="desglose-col-check"><input type="checkbox" class="chk-art-contar js-chk-art-contar" data-art="${codEsc}" ${estaMarcado ? "checked" : ""} aria-label="Contar artículo ${codEsc}"></td>`
         : "";
+      const cardCheckHtml = permitirGestion
+        ? `<label class="modal-tarjeta-check"><input type="checkbox" class="chk-art-contar js-chk-art-contar" data-art="${codEsc}" ${estaMarcado ? "checked" : ""} aria-label="Contar artículo ${codEsc}"></label>`
+        : "";
 
       let celdaEstadoHtml = "";
+      let badgeEstadoCard = "";
       let claseFilaEstado = "";
+      let claseCardEstado = "";
       if (mostrarColumnaEstado) {
         if (estadoArt === "PENDIENTE") {
           claseFilaEstado = estaMarcado ? " fila-art-pendiente" : " fila-art-pendiente fila-art-no-contado";
-          celdaEstadoHtml = '<td class="desglose-col-estado"><span class="badge-art-estado badge-art-pendiente">Pendiente</span></td>';
+          claseCardEstado = estaMarcado ? " modal-tarjeta-pendiente" : " modal-tarjeta-pendiente tarjeta-inactiva";
+          badgeEstadoCard = '<span class="badge-art-estado badge-art-pendiente">Pendiente</span>';
+          celdaEstadoHtml = `<td class="desglose-col-estado">${badgeEstadoCard}</td>`;
         } else {
           claseFilaEstado = estaMarcado ? "" : " fila-art-excluido";
+          claseCardEstado = estaMarcado ? "" : " tarjeta-inactiva";
           const esExcluido = estadoArt === "EXCLUIDO";
-          celdaEstadoHtml = `<td class="desglose-col-estado"><span class="badge-art-estado ${esExcluido ? "badge-art-excluido" : "badge-art-activo"}">${esExcluido ? "Excluido" : "Activo"}</span></td>`;
+          badgeEstadoCard = `<span class="badge-art-estado ${esExcluido ? "badge-art-excluido" : "badge-art-activo"}">${esExcluido ? "Excluido" : "Activo"}</span>`;
+          celdaEstadoHtml = `<td class="desglose-col-estado">${badgeEstadoCard}</td>`;
         }
       }
+
+      tarjetasArts.push(
+        construirTarjetaArticuloDesgloseHtml(art, almacenesLista, mapaNombres, {
+          claseExtra: claseCardEstado,
+          checkHtml: cardCheckHtml,
+          badgeHtml: badgeEstadoCard,
+        }),
+      );
 
       return `<tr class="fila-catalogo-modal${claseFilaEstado}">${celdaCheckHtml}<td class="catalogo-celda-codigo">${codEsc}</td><td class="catalogo-celda-nombre">${escapeHtml(art.nombre)}</td>${celdasAlmHtml}${construirCeldasStockYCostoTotal(art)}${celdaEstadoHtml}</tr>`;
     })
@@ -360,6 +378,16 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
   if (contenedorBarra) contenedorBarra.innerHTML = barraSeleccionHtml;
   const promCostoVisible = cntCostoVisible > 0 ? sumaCostoVisible / cntCostoVisible : null;
 
+  const tarjetaTotalHtml = construirTarjetaTotalDesgloseHtml(
+    `TOTAL (${etiquetaTotalVisibles})`,
+    almacenesLista,
+    mapaNombres,
+    acumAlm,
+    sumaTotalVisible,
+    promCostoVisible,
+    unidadFooter,
+  );
+
   contenedorLista.innerHTML = `
     ${contenedorBarra ? "" : barraSeleccionHtml}
     <table class="catalogo-tabla desglose-tabla">
@@ -384,7 +412,11 @@ function renderizarTablaDesgloseArticulos(contenedorLista, datosDesglose, opcion
           ${mostrarColumnaEstado ? "<td></td>" : ""}
         </tr>
       </tfoot>
-    </table>`;
+    </table>
+    <div class="modal-tarjetas-movil">
+      ${tarjetasArts.join("")}
+      ${tarjetaTotalHtml}
+    </div>`;
 }
 
 function construirHtmlPanelDesglose(prefijoId, textoInicial = "") {

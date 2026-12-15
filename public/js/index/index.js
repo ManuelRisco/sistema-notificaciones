@@ -2,9 +2,15 @@
 
 function cerrarMenusFiltro(selector = ".menu-filtro") {
   document.querySelectorAll(selector).forEach((m) => {
-    m.classList.remove("menu-abierto");
+    m.classList.remove("menu-abierto", "menu-filtro-derecha");
     const th = m.closest(".th-filtrable");
     if (th) th.classList.remove("th-menu-activo");
+    const wrapMovil = m.closest(".filtro-movil-wrap");
+    if (wrapMovil) {
+      wrapMovil.classList.remove("filtro-movil-abierto");
+      const btn = wrapMovil.querySelector(".btn-filtro-movil");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    }
   });
 }
 
@@ -15,21 +21,34 @@ function toggleMenuFiltro(e, menuId) {
 
   const estaAbierto = menu.classList.contains("menu-abierto");
   cerrarMenusFiltro();
+  if (typeof cerrarMenusTarjeta === "function") cerrarMenusTarjeta();
   if (!estaAbierto) {
     menu.classList.add("menu-abierto");
     const thActual = menu.closest(".th-filtrable");
     if (thActual) thActual.classList.add("th-menu-activo");
+    const wrapMovil = menu.closest(".filtro-movil-wrap");
+    if (wrapMovil) {
+      wrapMovil.classList.add("filtro-movil-abierto");
+      const btn = wrapMovil.querySelector(".btn-filtro-movil");
+      if (btn) btn.setAttribute("aria-expanded", "true");
+      if (typeof menu.getBoundingClientRect === "function") {
+        const rect = menu.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 10) menu.classList.add("menu-filtro-derecha");
+      }
+    }
   }
 }
 
 window.toggleMenuFiltro = toggleMenuFiltro;
 
 document.addEventListener("click", (e) => {
-  if (!e.target.closest || !e.target.closest(".th-filtrable")) cerrarMenusFiltro();
+  const target = e.target;
+  if (!target || !target.closest) return;
+  if (!target.closest(".th-filtrable, .filtro-movil-wrap")) cerrarMenusFiltro();
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
+  if (e.key !== "Escape" || e.__tarjetaMenuCerrado) return;
   if (document.querySelector(".menu-filtro.menu-abierto")) {
     cerrarMenusFiltro(".menu-filtro.menu-abierto");
     return;
@@ -254,6 +273,7 @@ function iniciarIndex(config = {}) {
   const inputArticulo = document.getElementById("articulo");
   const formBusqueda = document.querySelector(".busqueda-form");
   const tablaContenedor = document.querySelector(".tabla-contenedor");
+  const tarjetasContenedor = document.getElementById("tarjetas-index-movil");
   const tablaCuerpo = document.getElementById("tabla-configuraciones-body");
   const parrafoResultados = document.getElementById("busqueda-resultados");
   const paginacionContenedor = document.getElementById("paginacion-index");
@@ -308,6 +328,7 @@ function iniciarIndex(config = {}) {
     if (abortController) abortController.abort();
     abortController = new AbortController();
     if (tablaContenedor) tablaContenedor.classList.add("tabla-cargando");
+    if (tarjetasContenedor) tarjetasContenedor.classList.add("tabla-cargando");
 
     fetchJson(urlFetch.toString(), { signal: abortController.signal }, "No se pudo actualizar la tabla.")
       .then((data) => {
@@ -322,6 +343,9 @@ function iniciarIndex(config = {}) {
         }
 
         tablaCuerpo.innerHTML = data.tbody_html || "";
+        if (tarjetasContenedor && data.tarjetas_html !== undefined) {
+          tarjetasContenedor.innerHTML = data.tarjetas_html;
+        }
         if (paginacionContenedor && data.paginacion_html !== undefined) paginacionContenedor.innerHTML = data.paginacion_html;
         if (parrafoResultados) {
           const mostrar = Boolean(data.hay_filtros_activos && data.resumen_html);
@@ -333,7 +357,10 @@ function iniciarIndex(config = {}) {
         if (data.totales) actualizarTarjetasResumen(data.totales);
 
         sincronizarEnlacesFiltros(q, porPaginaActual);
-        if (opciones.scrollTabla && tablaContenedor) tablaContenedor.scrollTop = 0;
+        if (opciones.scrollTabla) {
+          if (tablaContenedor) tablaContenedor.scrollTop = 0;
+          if (tarjetasContenedor) tarjetasContenedor.scrollTop = 0;
+        }
       })
       .catch((err) => {
         if (err && err.name === "AbortError") return;
@@ -341,6 +368,7 @@ function iniciarIndex(config = {}) {
       })
       .finally(() => {
         if (tablaContenedor) tablaContenedor.classList.remove("tabla-cargando");
+        if (tarjetasContenedor) tarjetasContenedor.classList.remove("tabla-cargando");
       });
   }
 

@@ -5,8 +5,7 @@
 
 /* --- Tablet (<= 1024px) --- */
 @media (max-width: 1024px) {
-    .contenedor,
-    .contenedor-formulario {
+    .contenedor {
         width: 95%;
     }
 
@@ -18,12 +17,29 @@
     .encabezado h1 {
         font-size: 19px;
     }
+
+    /* Tarjetas responsivas dentro de modales (catálogo, desgloses y pendientes) */
+    .catalogo-lista .catalogo-tabla {
+        display: none;
+    }
+
+    .catalogo-lista .modal-tarjetas-movil {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        align-items: start;
+        padding: 10px;
+    }
+
+    .catalogo-lista {
+        background-color: var(--color-fondo);
+        overflow-x: hidden;
+    }
 }
 
 /* --- Móvil estándar (<= 768px) --- */
 @media (max-width: 768px) {
-    .contenedor,
-    .contenedor-formulario {
+    .contenedor {
         width: 96%;
         margin: 12px auto 24px;
     }
@@ -116,8 +132,43 @@
     }
 
     .campo label.form-articulos-item {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
+        align-items: center;
         gap: 6px 8px;
+        padding: 9px 10px;
+    }
+
+    .campo label.form-articulos-item .chk-art-contar {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .campo label.form-articulos-item .form-articulos-cod {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .campo label.form-articulos-item .form-articulos-stock {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: end;
+    }
+
+    .campo label.form-articulos-item .form-articulos-nom {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.3;
+        word-break: break-word;
+    }
+
+    .campo label.form-articulos-item .badge-art-estado {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        justify-self: start;
     }
 
     .modal-cfg-fila-2,
@@ -207,6 +258,15 @@
 
     .error-autorizacion-acciones .btn {
         width: 100%;
+    }
+}
+
+/* --- Móvil (<= 640px): una tarjeta por fila en modales --- */
+@media (max-width: 640px) {
+    .catalogo-lista .modal-tarjetas-movil {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        padding: 8px;
     }
 }
 

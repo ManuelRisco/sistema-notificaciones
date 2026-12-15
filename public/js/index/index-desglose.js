@@ -137,6 +137,7 @@ function iniciarModalesCategoriaIndex(ctx) {
               const unidadesGlobal = new Set();
               const mostrarCabeceraCat = catsVisibles.length > 1 || categoriasPreparadas.length > 1;
               let tbodyHtml = "";
+              let tarjetasGrpHtml = "";
 
               catsVisibles.forEach((cat) => {
                 const artsFiltrados = filtrarArticulosDesglose(cat.articulos, termino, soloStock);
@@ -147,6 +148,7 @@ function iniciarModalesCategoriaIndex(ctx) {
                 let totCostoSumaCat = 0;
                 let totCostoCntCat = 0;
                 const unidadesCat = new Set();
+                const tarjetasCat = [];
 
                 const filasCatHtml =
                   artsFiltrados.length === 0
@@ -171,6 +173,7 @@ function iniciarModalesCategoriaIndex(ctx) {
                           totCostoSumaGlobal += cSuma;
                           totCostoCntGlobal += cCnt;
                           totArticulosVisibles++;
+                          tarjetasCat.push(construirTarjetaArticuloDesgloseHtml(a, almacenes, almNombres));
                           return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${escapeHtml(a.codigo)}</td><td class="catalogo-celda-nombre">${escapeHtml(a.nombre)}</td>${tdsAlm}${construirCeldasStockYCostoTotal(a)}</tr>`;
                         })
                         .join("");
@@ -179,12 +182,29 @@ function iniciarModalesCategoriaIndex(ctx) {
                 const promCat = totCostoCntCat > 0 ? totCostoSumaCat / totCostoCntCat : null;
 
                 if (mostrarCabeceraCat) {
-                  tbodyHtml += `<tr class="desglose-grupo-cat-fila"><td colspan="${totalColsGrp}"><div class="desglose-grupo-cat-fila-inner"><span class="desglose-grupo-cat-id"><span class="desglose-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span><strong>${escapeHtml(cat.lin_nombre)}</strong><span class="desglose-grupo-cat-cant">(${pluralizar(artsFiltrados.length, "art.", "arts.")})</span></span><span class="desglose-grupo-cat-meta">Stock: <strong>${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</strong><span>·</span>Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(promCat))}</strong></span></div></td></tr>`;
+                  const cabInner = `<div class="desglose-grupo-cat-fila-inner"><span class="desglose-grupo-cat-id"><span class="desglose-grupo-cat-cod">${escapeHtml(cat.lin_codigo)}</span><strong>${escapeHtml(cat.lin_nombre)}</strong><span class="desglose-grupo-cat-cant">(${pluralizar(artsFiltrados.length, "art.", "arts.")})</span></span><span class="desglose-grupo-cat-meta">Stock: <strong>${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</strong><span>·</span>Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(promCat))}</strong></span></div>`;
+                  tbodyHtml += `<tr class="desglose-grupo-cat-fila"><td colspan="${totalColsGrp}">${cabInner}</td></tr>`;
+                  tarjetasGrpHtml += `<div class="modal-tarjeta-cat-cabecera">${cabInner}</div>`;
                 }
                 tbodyHtml += filasCatHtml;
+                tarjetasGrpHtml +=
+                  artsFiltrados.length === 0
+                    ? '<div class="catalogo-vacio">Sin artículos activos seleccionados en esta categoría.</div>'
+                    : tarjetasCat.join("");
 
                 if (catsVisibles.length > 1 && artsFiltrados.length > 0) {
-                  tbodyHtml += `<tr class="desglose-grupo-subtotal-fila"><td colspan="2">Subtotal ${escapeHtml(cat.lin_codigo)} (${pluralizar(artsFiltrados.length, "artículo", "artículos")})</td>${construirTdsTotalesAlmacenesDesglose(almacenes, acumCat, uCat)}<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</td><td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promCat))}</td></tr>`;
+                  const tituloSub = `Subtotal ${cat.lin_codigo} (${pluralizar(artsFiltrados.length, "artículo", "artículos")})`;
+                  tbodyHtml += `<tr class="desglose-grupo-subtotal-fila"><td colspan="2">${escapeHtml(tituloSub)}</td>${construirTdsTotalesAlmacenesDesglose(almacenes, acumCat, uCat)}<td class="desglose-col-num">${escapeHtml(formatearStockOCero(totStockCat, "", uCat))}</td><td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promCat))}</td></tr>`;
+                  tarjetasGrpHtml += construirTarjetaTotalDesgloseHtml(
+                    tituloSub,
+                    almacenes,
+                    almNombres,
+                    acumCat,
+                    totStockCat,
+                    promCat,
+                    uCat,
+                    "modal-tarjeta-subtotal",
+                  );
                 }
               });
 
@@ -200,6 +220,7 @@ function iniciarModalesCategoriaIndex(ctx) {
               const uGlobal = resolverUnidadDesglose(unidadesGlobal, null, data.unidad_medida);
               const promGlobal = totCostoCntGlobal > 0 ? totCostoSumaGlobal / totCostoCntGlobal : null;
               const prefijoTotal = catsVisibles.length > 1 ? "TOTAL GRUPO" : "TOTAL";
+              const tituloTotalGlobal = `${prefijoTotal} (${pluralizar(totArticulosVisibles, "artículo", "artículos")})`;
 
               listaGrpEl.innerHTML = `
                 <table class="catalogo-tabla desglose-tabla">
@@ -215,13 +236,17 @@ function iniciarModalesCategoriaIndex(ctx) {
                   <tbody>${tbodyHtml}</tbody>
                   <tfoot>
                     <tr class="desglose-footer-total">
-                      <td colspan="2">${prefijoTotal} (${escapeHtml(pluralizar(totArticulosVisibles, "artículo", "artículos"))})</td>
+                      <td colspan="2">${escapeHtml(tituloTotalGlobal)}</td>
                       ${construirTdsTotalesAlmacenesDesglose(almacenes, acumGlobal, uGlobal)}
                       <td class="desglose-col-num">${escapeHtml(formatearStockOCero(totStockGlobal, "", uGlobal))}</td>
                       <td class="desglose-col-num">${escapeHtml(formatearCostoDolar(promGlobal))}</td>
                     </tr>
                   </tfoot>
-                </table>`;
+                </table>
+                <div class="modal-tarjetas-movil">
+                  ${tarjetasGrpHtml}
+                  ${construirTarjetaTotalDesgloseHtml(tituloTotalGlobal, almacenes, almNombres, acumGlobal, totStockGlobal, promGlobal, uGlobal)}
+                </div>`;
               listaGrpEl.scrollTop = 0;
             }
 
@@ -296,7 +321,8 @@ function iniciarModalesCategoriaIndex(ctx) {
       errorFallback: "No se pudieron consultar los artículos pendientes.",
       alCargar: (cont, arts, data) => {
         const almacenes = Array.isArray(data.almacenes) ? data.almacenes : [];
-        const thAlms = construirThAlmacenesDesglose(almacenes, data.almacenes_nombres || {});
+        const almNombres = data.almacenes_nombres || {};
+        const thAlms = construirThAlmacenesDesglose(almacenes, almNombres);
         const seleccionPend = new Map(arts.map((a) => [`${a.lin_codigo}|${a.art_codigo}`, false]));
 
         function renderizarTablaPendientes() {
@@ -306,6 +332,8 @@ function iniciarModalesCategoriaIndex(ctx) {
           });
           const cantRestantes = arts.length - cantMarcados;
           const sinSeleccion = cantMarcados === 0;
+          const todosMarcados = arts.length > 0 && cantMarcados === arts.length;
+          const tarjetasPend = [];
 
           const filasHtml = arts
             .map((a) => {
@@ -314,9 +342,20 @@ function iniciarModalesCategoriaIndex(ctx) {
                 ? `<span class="badge-grupo-nombre">${escapeHtml(a.grupo_nombre)}</span>`
                 : '<span class="badge badge-sin-datos">-</span>';
               const catTxt = a.lin_nombre ? `${a.lin_nombre} (${a.lin_codigo})` : a.lin_codigo;
+              const chkHtml = `<input type="checkbox" class="chk-art-contar js-chk-pend-art" data-lin="${escapeHtml(a.lin_codigo || "")}" data-art="${escapeHtml(a.art_codigo || "")}" ${marcado ? "checked" : ""}>`;
+              tarjetasPend.push(
+                construirTarjetaArticuloDesgloseHtml(a, almacenes, almNombres, {
+                  claseExtra: marcado ? " modal-tarjeta-pendiente" : " modal-tarjeta-pendiente tarjeta-inactiva",
+                  checkHtml: `<label class="modal-tarjeta-check">${chkHtml}</label>`,
+                  badgeHtml: a.grupo_nombre ? `<span class="badge-grupo-nombre">${escapeHtml(a.grupo_nombre)}</span>` : "",
+                  extrasDetalleHtml: `
+                    <div class="tarjeta-detalle-item"><span class="tarjeta-detalle-clave">Categoría</span><span class="tarjeta-detalle-valor">${escapeHtml(catTxt)}</span></div>
+                    <div class="tarjeta-detalle-item"><span class="tarjeta-detalle-clave">Detectado</span><span class="tarjeta-detalle-valor">${escapeHtml(a.fecha_deteccion || "-")}</span></div>`,
+                }),
+              );
               return `
                 <tr class="fila-catalogo-modal fila-art-pendiente${marcado ? "" : " fila-art-no-contado"}">
-                  <td class="desglose-col-check"><input type="checkbox" class="chk-art-contar js-chk-pend-art" data-lin="${escapeHtml(a.lin_codigo || "")}" data-art="${escapeHtml(a.art_codigo || "")}" ${marcado ? "checked" : ""}></td>
+                  <td class="desglose-col-check">${chkHtml}</td>
                   <td class="desglose-col-grupo">${grupoTxt}</td>
                   <td class="desglose-col-categoria">${escapeHtml(catTxt)}</td>
                   <td class="catalogo-celda-codigo">${escapeHtml(a.art_codigo)}</td>
@@ -344,7 +383,7 @@ function iniciarModalesCategoriaIndex(ctx) {
                 <table class="catalogo-tabla desglose-tabla">
                   <thead>
                     <tr>
-                      <th class="desglose-col-check" title="Marcar o desmarcar todos"><input type="checkbox" class="chk-art-contar js-chk-pend-todos" ${arts.length > 0 && cantMarcados === arts.length ? "checked" : ""}></th>
+                      <th class="desglose-col-check" title="Marcar o desmarcar todos"><input type="checkbox" class="chk-art-contar js-chk-pend-todos" ${todosMarcados ? "checked" : ""}></th>
                       <th class="desglose-col-grupo">Grupo</th>
                       <th class="desglose-col-categoria">Categoría</th>
                       <th class="catalogo-th-codigo">Código</th>
@@ -357,6 +396,13 @@ function iniciarModalesCategoriaIndex(ctx) {
                   </thead>
                   <tbody>${filasHtml}</tbody>
                 </table>
+                <div class="modal-tarjetas-movil">
+                  <label class="modal-tarjetas-sel-todos">
+                    <input type="checkbox" class="chk-art-contar js-chk-pend-todos" ${todosMarcados ? "checked" : ""}>
+                    <span>Marcar todos (${arts.length})</span>
+                  </label>
+                  ${tarjetasPend.join("")}
+                </div>
               </div>
             </div>`;
         }
@@ -480,17 +526,24 @@ function iniciarModalesCategoriaIndex(ctx) {
         const totalGrupos = new Set(ubicaciones.map((u) => u.grupo_nombre).filter(Boolean)).size;
         const totalCats = new Set(ubicaciones.map((u) => u.lin_codigo)).size;
 
+        const tarjetasInfo = [];
         const tbodyHtml = ubicaciones
           .map((ub) => {
             const badgeGrupo = ub.grupo_nombre
               ? `<span class="badge-grupo-nombre">${escapeHtml(ub.grupo_nombre)}</span>`
               : '<span class="badge badge-sin-datos">Sin grupo</span>';
-            const cabecera = `<tr class="desglose-grupo-cat-fila"><td colspan="5"><div class="desglose-grupo-cat-fila-inner"><span class="desglose-grupo-cat-id">${badgeGrupo}<span class="desglose-grupo-cat-cod">${escapeHtml(ub.lin_codigo)}</span><strong>${escapeHtml(ub.lin_nombre || ub.lin_codigo)}</strong></span><span class="desglose-grupo-cat-meta"><strong>${ub.articulos.length}</strong> ${ub.articulos.length === 1 ? "artículo nuevo" : "artículos nuevos"}</span></div></td></tr>`;
+            const cabInner = `<div class="desglose-grupo-cat-fila-inner"><span class="desglose-grupo-cat-id">${badgeGrupo}<span class="desglose-grupo-cat-cod">${escapeHtml(ub.lin_codigo)}</span><strong>${escapeHtml(ub.lin_nombre || ub.lin_codigo)}</strong></span><span class="desglose-grupo-cat-meta"><strong>${ub.articulos.length}</strong> ${ub.articulos.length === 1 ? "artículo nuevo" : "artículos nuevos"}</span></div>`;
+            tarjetasInfo.push(`<div class="modal-tarjeta-cat-cabecera">${cabInner}</div>`);
+            const cabecera = `<tr class="desglose-grupo-cat-fila"><td colspan="5">${cabInner}</td></tr>`;
             const filas = ub.articulos
-              .map(
-                (a) =>
-                  `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${escapeHtml(a.art_codigo)}</td><td class="catalogo-celda-nombre">${escapeHtml(a.art_nombre)}</td>${construirCeldasStockYCostoTotal(a)}<td class="desglose-col-fecha">${escapeHtml(a.fecha_deteccion || "-")}</td></tr>`,
-              )
+              .map((a) => {
+                tarjetasInfo.push(
+                  construirTarjetaArticuloDesgloseHtml(a, [], {}, {
+                    extrasDetalleHtml: `<div class="tarjeta-detalle-item tarjeta-detalle-completo"><span class="tarjeta-detalle-clave">Detectado</span><span class="tarjeta-detalle-valor">${escapeHtml(a.fecha_deteccion || "-")}</span></div>`,
+                  }),
+                );
+                return `<tr class="fila-catalogo-modal"><td class="catalogo-celda-codigo">${escapeHtml(a.art_codigo)}</td><td class="catalogo-celda-nombre">${escapeHtml(a.art_nombre)}</td>${construirCeldasStockYCostoTotal(a)}<td class="desglose-col-fecha">${escapeHtml(a.fecha_deteccion || "-")}</td></tr>`;
+              })
               .join("");
             return cabecera + filas;
           })
@@ -517,6 +570,7 @@ function iniciarModalesCategoriaIndex(ctx) {
                 </thead>
                 <tbody>${tbodyHtml}</tbody>
               </table>
+              <div class="modal-tarjetas-movil">${tarjetasInfo.join("")}</div>
             </div>
           </div>`;
       },
