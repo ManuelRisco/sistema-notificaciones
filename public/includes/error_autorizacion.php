@@ -17,6 +17,7 @@ $darkBaseHref = function_exists('assetUrl') ? assetUrl('css/dark/dark-base.css')
     <title>Acceso Denegado - Tecnofilm</title>
     <link rel="stylesheet" href="<?= htmlspecialchars($estilosHref, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="stylesheet" href="<?= htmlspecialchars($darkBaseHref, ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars(function_exists('assetUrl') ? assetUrl('css/responsive/responsive-base.css') : 'css/responsive/responsive-base.css', ENT_QUOTES, 'UTF-8') ?>">
 </head>
 <body class="error-autorizacion-body">
     <div class="error-autorizacion-card">

@@ -13,4 +13,9 @@ DirectoryIndex index.php
     RewriteRule ^logout/?$ auth/logout.php [L,QSA]
     RewriteRule ^modulos/?$ auth/modulos.php [L,QSA]
     RewriteRule ^almacenes/?$ auth/seleccionar_almacen.php [L,QSA]
+
+    # Página 404 personalizada para cualquier ruta inexistente
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^.*$ auth/error_404.php [L]
 </IfModule>
