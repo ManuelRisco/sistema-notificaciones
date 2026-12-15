@@ -1,25 +1,25 @@
-Options -Indexes
+Options -MultiViews -Indexes
 DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /sistema-notificaciones/
 
-    # Bloquear acceso HTTP directo a carpetas internas
-    RewriteRule ^(core|includes)(/|$) - [F,L]
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # URLs limpias (sin extensión .php)
-    RewriteRule ^login/?$ auth/login.php [L,QSA]
-    RewriteRule ^logout/?$ auth/logout.php [L,QSA]
-    RewriteRule ^modulos/?$ auth/modulos.php [L,QSA]
-    RewriteRule ^almacenes/?$ auth/seleccionar_almacen.php [L,QSA]
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # API REST centralizada (GET, POST, PUT, PATCH, DELETE)
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteRule ^api/(.+)$ api/index.php [L,QSA]
-
-    # Página 404 personalizada para cualquier ruta inexistente
-    RewriteCond %{REQUEST_FILENAME} !-f
+    # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^.*$ auth/error_404.php [L]
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
 </IfModule>
