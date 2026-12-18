@@ -78,7 +78,7 @@ function iniciarModalesCategoriaIndex(ctx) {
                   <span><strong>${categoriasPreparadas.length}</strong> ${categoriasPreparadas.length === 1 ? "categoría" : "categorías"}</span><span>·</span>
                   <span id="swal-grp-resumen-arts"><strong>${cantResumenArts}</strong> ${cantResumenArts === 1 ? "artículo" : "artículos"}</span><span>·</span>
                   <span>Stock consolidado: <strong>${escapeHtml(data.stock_total_formateado || "0")}</strong></span><span>·</span>
-                  <span>Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(data.costo_dolar, data.costo_dolar_formateado || ""))}</strong></span>
+                  <span id="swal-grp-resumen-costo">Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(data.costo_dolar, data.costo_dolar_formateado || ""))}</strong></span>
                 </div>
                 ${pillsCatsHtml}
                 <div class="catalogo-controles">
@@ -91,6 +91,7 @@ function iniciarModalesCategoriaIndex(ctx) {
             const listaGrpEl = cont.querySelector("#swal-grp-desglose-lista");
             const buscadorGrpEl = cont.querySelector("#swal-grp-desglose-buscador");
             const resumenArtsEl = cont.querySelector("#swal-grp-resumen-arts");
+            const resumenCostoEl = cont.querySelector("#swal-grp-resumen-costo");
             const thAlms = construirThAlmacenesDesglose(almacenes, almNombres);
             const totalColsGrp = 4 + almacenes.length * 2;
             let catFiltroActiva = "";
@@ -103,11 +104,18 @@ function iniciarModalesCategoriaIndex(ctx) {
 
             function actualizarContadoresGrupo(soloStock) {
               let totalBase = 0;
+              let costoSumaBase = 0;
+              let costoCntBase = 0;
               categoriasPreparadas.forEach((cat) => {
-                const cant = soloStock
-                  ? cat.articulos.filter((a) => (Number(a.stock_actual) || 0) > 0).length
-                  : cat.articulos.length;
+                const artsEval = soloStock
+                  ? cat.articulos.filter((a) => (Number(a.stock_actual) || 0) > 0)
+                  : cat.articulos;
+                const cant = artsEval.length;
                 totalBase += cant;
+                artsEval.forEach((a) => {
+                  costoSumaBase += Number(a.costo_dolar_suma) || 0;
+                  costoCntBase += Number(a.costo_dolar_cnt) || 0;
+                });
                 const badgeCat = cont.querySelector(
                   `.desglose-grupo-tab[data-cat-filtro="${CSS.escape(cat.lin_codigo)}"] .desglose-grupo-tab-count`,
                 );
@@ -117,6 +125,10 @@ function iniciarModalesCategoriaIndex(ctx) {
               if (badgeTodas) badgeTodas.textContent = String(totalBase);
               if (resumenArtsEl) {
                 resumenArtsEl.innerHTML = `<strong>${totalBase}</strong> ${totalBase === 1 ? "artículo" : "artículos"}`;
+              }
+              if (resumenCostoEl) {
+                const promResumen = costoCntBase > 0 ? costoSumaBase / costoCntBase : null;
+                resumenCostoEl.innerHTML = `Prom. Costo: <strong>${escapeHtml(formatearCostoDolar(promResumen, "-"))}</strong>`;
               }
             }
 

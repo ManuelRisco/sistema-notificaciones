@@ -115,6 +115,8 @@ class CatalogoService
         $stockTotalGrupo = 0.0;
         $costoSumaGrupo = 0.0;
         $costoCntGrupo = 0;
+        $costoSumaGrupoTodos = 0.0;
+        $costoCntGrupoTodos = 0;
         $totalArticulosGrupo = 0;
         $totalListadosGrupo = 0;
         $pendientesGrupo = 0;
@@ -128,6 +130,8 @@ class CatalogoService
             $stockCat = 0.0;
             $costoSumaCat = 0.0;
             $costoCntCat = 0;
+            $costoSumaCatTodos = 0.0;
+            $costoCntCatTodos = 0;
             $unidadesCat = [];
             $unidadesCatTodos = [];
             $activosCat = 0;
@@ -168,10 +172,16 @@ class CatalogoService
 
                 if ($incluirEnSuma) {
                     $stockCat += $stockArt;
-                    $costoSumaCat += $sumaCostoArt;
-                    $costoCntCat += $cntCostoArt;
-                    $costoSumaGrupo += $sumaCostoArt;
-                    $costoCntGrupo += $cntCostoArt;
+                    $costoSumaCatTodos += $sumaCostoArt;
+                    $costoCntCatTodos += $cntCostoArt;
+                    $costoSumaGrupoTodos += $sumaCostoArt;
+                    $costoCntGrupoTodos += $cntCostoArt;
+                    if ($stockArt > 0.0) {
+                        $costoSumaCat += $sumaCostoArt;
+                        $costoCntCat += $cntCostoArt;
+                        $costoSumaGrupo += $sumaCostoArt;
+                        $costoCntGrupo += $cntCostoArt;
+                    }
                     $totalArticulosGrupo++;
                 }
 
@@ -201,6 +211,7 @@ class CatalogoService
             $stockTotalGrupo += $stockCat;
             $totalListadosGrupo += count($artsFmt);
             $costoCat = $costoCntCat > 0 ? ($costoSumaCat / $costoCntCat) : null;
+            $costoCatTodos = $costoCntCatTodos > 0 ? ($costoSumaCatTodos / $costoCntCatTodos) : null;
 
             $categoriasResp[] = [
                 'lin_codigo' => $cCod,
@@ -210,6 +221,8 @@ class CatalogoService
                 'stock_total_formateado' => formatearStockCantidad($stockCat, $umeCat),
                 'costo_dolar' => $costoCat,
                 'costo_dolar_formateado' => formatearCostoDolar($costoCat, '-'),
+                'costo_dolar_todos' => $costoCatTodos,
+                'costo_dolar_todos_formateado' => formatearCostoDolar($costoCatTodos, '-'),
                 'total_articulos' => $controlActivo ? $activosCat : count($artsFmt),
                 'total_listados' => count($artsFmt),
                 'activos_count' => $activosCat,
@@ -225,6 +238,7 @@ class CatalogoService
             default => 'MIX',
         };
         $costoGrupo = $costoCntGrupo > 0 ? ($costoSumaGrupo / $costoCntGrupo) : null;
+        $costoGrupoTodos = $costoCntGrupoTodos > 0 ? ($costoSumaGrupoTodos / $costoCntGrupoTodos) : null;
 
         return [
             'exito' => true,
@@ -239,6 +253,8 @@ class CatalogoService
             'stock_total_formateado' => formatearStockCantidad($stockTotalGrupo, $umeGrupo),
             'costo_dolar' => $costoGrupo,
             'costo_dolar_formateado' => formatearCostoDolar($costoGrupo, '-'),
+            'costo_dolar_todos' => $costoGrupoTodos,
+            'costo_dolar_todos_formateado' => formatearCostoDolar($costoGrupoTodos, '-'),
             'total_articulos' => $totalArticulosGrupo,
             'total_articulos_listados' => $totalListadosGrupo,
             'pendientes_count' => $pendientesGrupo,
@@ -272,6 +288,8 @@ class CatalogoService
         $stockTotal = 0.0;
         $costoSumaCat = 0.0;
         $costoCntCat = 0;
+        $costoSumaCatTodos = 0.0;
+        $costoCntCatTodos = 0;
         $unidadesDistintas = [];
         $unidadesTodos = [];
         $activosCount = 0;
@@ -299,13 +317,21 @@ class CatalogoService
             }
 
             if ($incluirEnSuma) {
-                $stockTotal += (float) ($art['stock_actual'] ?? 0.0);
-                $costoSumaCat += (float) ($art['costo_dolar_suma'] ?? 0.0);
-                $costoCntCat += (int) ($art['costo_dolar_cnt'] ?? 0);
+                $stockArt = (float) ($art['stock_actual'] ?? 0.0);
+                $sumaCostoArt = (float) ($art['costo_dolar_suma'] ?? 0.0);
+                $cntCostoArt = (int) ($art['costo_dolar_cnt'] ?? 0);
+                $stockTotal += $stockArt;
+                $costoSumaCatTodos += $sumaCostoArt;
+                $costoCntCatTodos += $cntCostoArt;
+                if ($stockArt > 0.0) {
+                    $costoSumaCat += $sumaCostoArt;
+                    $costoCntCat += $cntCostoArt;
+                }
             }
         }
 
         $costoCat = $costoCntCat > 0 ? ($costoSumaCat / $costoCntCat) : null;
+        $costoCatTodos = $costoCntCatTodos > 0 ? ($costoSumaCatTodos / $costoCntCatTodos) : null;
         $baseUnidades = !empty($unidadesDistintas) ? $unidadesDistintas : $unidadesTodos;
         $unidadCat = match (count($baseUnidades)) {
             0 => '',
@@ -354,6 +380,8 @@ class CatalogoService
             'stock_total_formateado' => formatearStockCantidad($stockTotal, $unidadCat),
             'costo_dolar' => $costoCat,
             'costo_dolar_formateado' => formatearCostoDolar($costoCat, '-'),
+            'costo_dolar_todos' => $costoCatTodos,
+            'costo_dolar_todos_formateado' => formatearCostoDolar($costoCatTodos, '-'),
             'total_articulos' => $controlActivo ? $activosCount : count($articulosFormateados),
             'total_articulos_listados' => count($articulosFormateados),
             'pendientes_count' => $pendientesCount,
