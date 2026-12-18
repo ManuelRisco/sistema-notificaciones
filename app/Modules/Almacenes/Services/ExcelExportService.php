@@ -260,64 +260,174 @@ class ExcelExportService
             . mb_strtoupper($almNombre, 'UTF-8');
         $fila = $this->aplicarCabeceraHoja($sheet, $tituloDesglose, $textoAlmacen, $fechaExportacion, $textoOrigen, $encabezados, 28);
 
-        $bloques = [];
+        $entidades = [];
         foreach ($registros as $reg) {
             $esGrp = !empty($reg['es_grupo']) || !empty($reg['id_grupo']);
             $disp = ((int) ($reg['disponible'] ?? 1) === 1);
             if ($esGrp) {
                 $nomGrp = trim((string) ($reg['grupo_nombre'] ?? $reg['art_nombre'] ?? 'Grupo'));
+                $catsEnt = [];
                 foreach ((is_array($reg['categorias'] ?? null) ? $reg['categorias'] : []) as $cg) {
-                    $bloques[] = ['grupo' => $nomGrp, 'lin_codigo' => trim((string) ($cg['lin_codigo'] ?? '')), 'cat_nombre' => trim((string) ($cg['nombre'] ?? '')), 'encontrado' => true, 'disponible' => $disp];
+                    $catsEnt[] = [
+                        'grupo' => $nomGrp,
+                        'lin_codigo' => trim((string) ($cg['lin_codigo'] ?? '')),
+                        'cat_nombre' => trim((string) ($cg['nombre'] ?? '')),
+                        'encontrado' => true,
+                        'disponible' => $disp,
+                    ];
+                }
+                if (!empty($catsEnt)) {
+                    $entidades[] = [
+                        'es_grupo' => true,
+                        'nombre_grupo' => $nomGrp,
+                        'disponible' => $disp,
+                        'categorias' => $catsEnt,
+                    ];
                 }
             } else {
                 $enc = !empty($reg['mae_art_codigo']);
-                $bloques[] = ['grupo' => '-', 'lin_codigo' => trim((string) ($reg['lin_codigo'] ?? $reg['art_codigo'] ?? '')), 'cat_nombre' => $enc ? trim((string) ($reg['art_nombre'] ?? '')) : 'No encontrado en catálogo', 'encontrado' => $enc, 'disponible' => $disp];
+                $entidades[] = [
+                    'es_grupo' => false,
+                    'nombre_grupo' => '-',
+                    'disponible' => $disp,
+                    'categorias' => [[
+                        'grupo' => '-',
+                        'lin_codigo' => trim((string) ($reg['lin_codigo'] ?? $reg['art_codigo'] ?? '')),
+                        'cat_nombre' => $enc ? trim((string) ($reg['art_nombre'] ?? '')) : 'No encontrado en catálogo',
+                        'encontrado' => $enc,
+                        'disponible' => $disp,
+                    ]],
+                ];
             }
         }
 
-        foreach ($bloques as $b) {
-            $artsBase = $desglosePorCategoria[$b['lin_codigo']] ?? [];
-            $arts = $soloConStock
-                ? array_values(array_filter(
-                    $artsBase,
-                    static fn(array $a): bool => (float) ($a['stock_actual'] ?? 0.0) > 0.0
-                ))
-                : $artsBase;
-            if (empty($arts)) {
-                $msgVacio = $soloConStock
-                    ? 'Sin artículos con stock físico mayor a cero'
-                    : 'Sin artículos activos incluidos en el cálculo';
-                $arts = [['art_codigo' => '-', 'art_nombre' => $msgVacio, 'unidad_medida' => '-', 'stock_por_almacen' => [], 'costo_dolar_por_almacen' => [], 'stock_actual' => 0.0, 'costo_dolar' => null, '_vacio' => true]];
+        $acumGeneral = self::crearAcumuladorDesglose($almacenesConsulta);
+        $numCols = count($encabezados);
+
+        foreach ($entidades as $ent) {
+            $acumGrupo = self::crearAcumuladorDesglose($almacenesConsulta);
+            $esGrupo = $ent['es_grupo'];
+            $mostrarSubtotalCat = !$esGrupo || count($ent['categorias']) > 1;
+            $txtEstado = $ent['disponible'] ? 'Disponible' : 'No disponible';
+            $colEstado = $ent['disponible'] ? self::COLOR_OK : self::COLOR_MUTED;
+
+            foreach ($ent['categorias'] as $b) {
+                $artsBase = $desglosePorCategoria[$b['lin_codigo']] ?? [];
+                $artsReales = $soloConStock
+                    ? array_values(array_filter(
+                        $artsBase,
+                        static fn(array $a): bool => (float) ($a['stock_actual'] ?? 0.0) > 0.0
+                    ))
+                    : $artsBase;
+
+                $arts = $artsReales;
+                if (empty($arts)) {
+                    $msgVacio = $soloConStock
+                        ? 'Sin artículos con stock físico mayor a cero'
+                        : 'Sin artículos activos incluidos en el cálculo';
+                    $arts = [['art_codigo' => '-', 'art_nombre' => $msgVacio, 'unidad_medida' => '-', 'stock_por_almacen' => [], 'costo_dolar_por_almacen' => [], 'stock_actual' => 0.0, 'costo_dolar' => null, '_vacio' => true]];
+                }
+
+                $acumCat = self::crearAcumuladorDesglose($almacenesConsulta);
+
+                foreach ($arts as $art) {
+                    $esVacio = !empty($art['_vacio']);
+                    $colorBase = (!$esVacio && $b['disponible']) ? self::COLOR_TEXTO : self::COLOR_MUTED;
+                    $artCod = trim((string) ($art['art_codigo'] ?? ''));
+                    $artNom = trim((string) ($art['art_nombre'] ?? ''));
+                    $ume = trim((string) ($art['unidad_medida'] ?? '')) ?: '-';
+
+                    if (!$esVacio) {
+                        self::acumularArticuloDesglose($acumCat, $art, $almacenesConsulta);
+                        self::acumularArticuloDesglose($acumGrupo, $art, $almacenesConsulta);
+                        self::acumularArticuloDesglose($acumGeneral, $art, $almacenesConsulta);
+                    }
+
+                    $this->setTexto($sheet, 1, $fila, $b['grupo'], $b['grupo'] !== '-' ? Alignment::HORIZONTAL_LEFT : Alignment::HORIZONTAL_CENTER, $colorBase, true);
+                    $this->setTexto($sheet, 2, $fila, $b['lin_codigo'], Alignment::HORIZONTAL_CENTER, $colorBase);
+                    $this->setTexto($sheet, 3, $fila, $b['cat_nombre'], Alignment::HORIZONTAL_LEFT, $b['encontrado'] ? $colorBase : self::COLOR_ALERTA, true, !$b['encontrado']);
+                    $this->setTexto($sheet, 4, $fila, $artCod, Alignment::HORIZONTAL_CENTER, $colorBase);
+                    $this->setTexto($sheet, 5, $fila, $artNom, Alignment::HORIZONTAL_LEFT, $colorBase, true);
+                    $this->setTexto($sheet, 6, $fila, $ume, Alignment::HORIZONTAL_CENTER, $colorBase);
+
+                    $valoresAncho = [1 => $b['grupo'], 2 => $b['lin_codigo'], 3 => $b['cat_nombre'], 4 => $artCod, 5 => $artNom, 6 => $ume];
+                    $c = $this->llenarCeldasAlmacenYTotal($sheet, $fila, 7, $almacenesConsulta, $art, $colorBase, $valoresAncho);
+                    $this->setBadge($sheet, $c, $fila, $txtEstado, $colEstado);
+                    $valoresAncho[$c] = $txtEstado;
+
+                    $sheet->getRowDimension($fila)->setRowHeight(max(mb_strlen($b['cat_nombre'], 'UTF-8'), mb_strlen($artNom, 'UTF-8')) > 45 ? 30 : 21);
+                    self::actualizarAnchos($anchos, $valoresAncho);
+                    $fila++;
+                }
+
+                if ($mostrarSubtotalCat && $acumCat['count'] > 0) {
+                    $cantLabel = $acumCat['count'] === 1 ? '1 art.' : "{$acumCat['count']} arts.";
+                    $etiquetaCat = $esGrupo
+                        ? "Subtotal Categoría {$b['lin_codigo']} ({$cantLabel})"
+                        : "TOTAL CATEGORÍA {$b['lin_codigo']} ({$cantLabel})";
+                    $this->escribirFilaResumenDesglose(
+                        $sheet,
+                        $fila,
+                        $numCols,
+                        $b['grupo'],
+                        $b['lin_codigo'],
+                        $b['cat_nombre'],
+                        $etiquetaCat,
+                        $acumCat,
+                        $almacenesConsulta,
+                        $txtEstado,
+                        'FFF1F5F9',
+                        $anchos
+                    );
+                    $fila++;
+                }
             }
 
-            $txtEstado = $b['disponible'] ? 'Disponible' : 'No disponible';
-            $colEstado = $b['disponible'] ? self::COLOR_OK : self::COLOR_MUTED;
-
-            foreach ($arts as $art) {
-                $colorBase = (empty($art['_vacio']) && $b['disponible']) ? self::COLOR_TEXTO : self::COLOR_MUTED;
-                $artCod = trim((string) ($art['art_codigo'] ?? ''));
-                $artNom = trim((string) ($art['art_nombre'] ?? ''));
-                $ume = trim((string) ($art['unidad_medida'] ?? '')) ?: '-';
-
-                $this->setTexto($sheet, 1, $fila, $b['grupo'], $b['grupo'] !== '-' ? Alignment::HORIZONTAL_LEFT : Alignment::HORIZONTAL_CENTER, $colorBase, true);
-                $this->setTexto($sheet, 2, $fila, $b['lin_codigo'], Alignment::HORIZONTAL_CENTER, $colorBase);
-                $this->setTexto($sheet, 3, $fila, $b['cat_nombre'], Alignment::HORIZONTAL_LEFT, $b['encontrado'] ? $colorBase : self::COLOR_ALERTA, true, !$b['encontrado']);
-                $this->setTexto($sheet, 4, $fila, $artCod, Alignment::HORIZONTAL_CENTER, $colorBase);
-                $this->setTexto($sheet, 5, $fila, $artNom, Alignment::HORIZONTAL_LEFT, $colorBase, true);
-                $this->setTexto($sheet, 6, $fila, $ume, Alignment::HORIZONTAL_CENTER, $colorBase);
-
-                $valoresAncho = [1 => $b['grupo'], 2 => $b['lin_codigo'], 3 => $b['cat_nombre'], 4 => $artCod, 5 => $artNom, 6 => $ume];
-                $c = $this->llenarCeldasAlmacenYTotal($sheet, $fila, 7, $almacenesConsulta, $art, $colorBase, $valoresAncho);
-                $this->setBadge($sheet, $c, $fila, $txtEstado, $colEstado);
-                $valoresAncho[$c] = $txtEstado;
-
-                $sheet->getRowDimension($fila)->setRowHeight(max(mb_strlen($b['cat_nombre'], 'UTF-8'), mb_strlen($artNom, 'UTF-8')) > 45 ? 30 : 21);
-                self::actualizarAnchos($anchos, $valoresAncho);
+            if ($esGrupo && $acumGrupo['count'] > 0) {
+                $cantLabel = $acumGrupo['count'] === 1 ? '1 art.' : "{$acumGrupo['count']} arts.";
+                $etiquetaGrupo = "TOTAL GRUPO: {$ent['nombre_grupo']} ({$cantLabel})";
+                $this->escribirFilaResumenDesglose(
+                    $sheet,
+                    $fila,
+                    $numCols,
+                    $ent['nombre_grupo'],
+                    '-',
+                    'Consolidado del grupo',
+                    $etiquetaGrupo,
+                    $acumGrupo,
+                    $almacenesConsulta,
+                    $txtEstado,
+                    'FFE2E8F0',
+                    $anchos
+                );
                 $fila++;
             }
         }
 
-        $this->finalizarHoja($sheet, count($encabezados), $fila - 1, $anchos, $minW, $maxW);
+        $ultimaFilaFiltro = max(6, $fila - 1);
+
+        if ($acumGeneral['count'] > 0) {
+            $modoTxt = $soloConStock ? 'Solo con stock' : 'Todos los artículos';
+            $cantLabel = $acumGeneral['count'] === 1 ? '1 art.' : "{$acumGeneral['count']} arts.";
+            $this->escribirFilaResumenDesglose(
+                $sheet,
+                $fila,
+                $numCols,
+                'TOTAL GENERAL',
+                '-',
+                $modoTxt,
+                "PROMEDIO Y STOCK GENERAL ({$cantLabel})",
+                $acumGeneral,
+                $almacenesConsulta,
+                '-',
+                'FFDBEAFE',
+                $anchos,
+                true
+            );
+            $fila++;
+        }
+
+        $this->finalizarHoja($sheet, $numCols, max(6, $fila - 1), $anchos, $minW, $maxW, $ultimaFilaFiltro);
     }
 
     private function llenarHojaPendientes(
@@ -432,7 +542,7 @@ class ExcelExportService
         return 7;
     }
 
-    private function finalizarHoja(Worksheet $sheet, int $numCols, int $ultimaFila, array $anchos, array $minW, array $maxW): void
+    private function finalizarHoja(Worksheet $sheet, int $numCols, int $ultimaFila, array $anchos, array $minW, array $maxW, ?int $ultimaFilaFiltro = null): void
     {
         $ultimaCol = Coordinate::stringFromColumnIndex($numCols);
         if ($ultimaFila >= 7) {
@@ -444,13 +554,149 @@ class ExcelExportService
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setWidth(max($minW[$c], min($maxW[$c], $anchos[$c])));
         }
 
-        $sheet->setAutoFilter("A6:{$ultimaCol}{$ultimaFila}");
+        $filaFiltro = $ultimaFilaFiltro !== null ? max(6, $ultimaFilaFiltro) : max(6, $ultimaFila);
+        $sheet->setAutoFilter("A6:{$ultimaCol}{$filaFiltro}");
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)
             ->setFitToHeight(0);
         $sheet->setShowGridlines(true);
+    }
+
+    /**
+     * Inicializa acumuladores de stock y costo ponderado por almacén y total para subtotales Excel.
+     *
+     * @param string[] $almacenesConsulta
+     * @return array{
+     *   count: int,
+     *   stock_por_almacen: array<string, float>,
+     *   costo_suma_por_almacen: array<string, float>,
+     *   costo_cnt_por_almacen: array<string, int>,
+     *   stock_total: float,
+     *   costo_suma_total: float,
+     *   costo_cnt_total: int,
+     *   unidades: array<string, bool>
+     * }
+     */
+    private static function crearAcumuladorDesglose(array $almacenesConsulta): array
+    {
+        return [
+            'count' => 0,
+            'stock_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
+            'costo_suma_por_almacen' => array_fill_keys($almacenesConsulta, 0.0),
+            'costo_cnt_por_almacen' => array_fill_keys($almacenesConsulta, 0),
+            'stock_total' => 0.0,
+            'costo_suma_total' => 0.0,
+            'costo_cnt_total' => 0,
+            'unidades' => [],
+        ];
+    }
+
+    /**
+     * Acumula stock y costo ponderado (suma y conteo de ingresos OC) de un artículo.
+     *
+     * @param array<string, mixed> $acum
+     * @param array<string, mixed> $art
+     * @param string[]             $almacenesConsulta
+     */
+    private static function acumularArticuloDesglose(array &$acum, array $art, array $almacenesConsulta): void
+    {
+        $acum['count']++;
+        $acum['stock_total'] += (float) ($art['stock_actual'] ?? 0.0);
+        $acum['costo_suma_total'] += (float) ($art['costo_dolar_suma'] ?? 0.0);
+        $acum['costo_cnt_total'] += (int) ($art['costo_dolar_cnt'] ?? 0);
+
+        $ume = trim((string) ($art['unidad_medida'] ?? ''));
+        if ($ume !== '' && $ume !== '-') {
+            $acum['unidades'][$ume] = true;
+        }
+
+        $stockPorAlm = is_array($art['stock_por_almacen'] ?? null) ? $art['stock_por_almacen'] : [];
+        $costoSumaAlm = is_array($art['costo_dolar_suma_por_almacen'] ?? null) ? $art['costo_dolar_suma_por_almacen'] : [];
+        $costoCntAlm = is_array($art['costo_dolar_cnt_por_almacen'] ?? null) ? $art['costo_dolar_cnt_por_almacen'] : [];
+
+        foreach ($almacenesConsulta as $codAlm) {
+            $acum['stock_por_almacen'][$codAlm] += (float) ($stockPorAlm[$codAlm] ?? 0.0);
+            $acum['costo_suma_por_almacen'][$codAlm] += (float) ($costoSumaAlm[$codAlm] ?? 0.0);
+            $acum['costo_cnt_por_almacen'][$codAlm] += (int) ($costoCntAlm[$codAlm] ?? 0);
+        }
+    }
+
+    /**
+     * Escribe una fila de subtotal o total general con stock acumulado y Prom. Costo ponderado.
+     *
+     * @param array<string, mixed> $acum
+     * @param string[]             $almacenesConsulta
+     * @param array<int, int>      $anchos
+     */
+    private function escribirFilaResumenDesglose(
+        Worksheet $sheet,
+        int $fila,
+        int $numCols,
+        string $grupoTxt,
+        string $linCodTxt,
+        string $catNomTxt,
+        string $etiquetaResumen,
+        array $acum,
+        array $almacenesConsulta,
+        string $estadoTxt,
+        string $colorFondoArgb,
+        array &$anchos,
+        bool $bordeSuperiorDestacado = false
+    ): void {
+        $umeResumen = match (count($acum['unidades'])) {
+            0 => '-',
+            1 => (string) array_key_first($acum['unidades']),
+            default => 'MIX',
+        };
+
+        $costoPorAlm = [];
+        foreach ($almacenesConsulta as $codAlm) {
+            $cntAlm = (int) ($acum['costo_cnt_por_almacen'][$codAlm] ?? 0);
+            $costoPorAlm[$codAlm] = $cntAlm > 0
+                ? ((float) $acum['costo_suma_por_almacen'][$codAlm] / $cntAlm)
+                : null;
+        }
+        $costoTotal = $acum['costo_cnt_total'] > 0
+            ? ($acum['costo_suma_total'] / $acum['costo_cnt_total'])
+            : null;
+
+        $artResumen = [
+            'stock_por_almacen' => $acum['stock_por_almacen'],
+            'costo_dolar_por_almacen' => $costoPorAlm,
+            'stock_actual' => $acum['stock_total'],
+            'costo_dolar' => $costoTotal,
+        ];
+
+        $this->setTexto($sheet, 1, $fila, $grupoTxt, $grupoTxt !== '-' ? Alignment::HORIZONTAL_LEFT : Alignment::HORIZONTAL_CENTER, self::COLOR_TEXTO, true, true);
+        $this->setTexto($sheet, 2, $fila, $linCodTxt, Alignment::HORIZONTAL_CENTER, self::COLOR_TEXTO, false, true);
+        $this->setTexto($sheet, 3, $fila, $catNomTxt, Alignment::HORIZONTAL_LEFT, self::COLOR_TEXTO, true, true);
+        $this->setTexto($sheet, 4, $fila, '-', Alignment::HORIZONTAL_CENTER, self::COLOR_MUTED, false, true);
+        $this->setTexto($sheet, 5, $fila, $etiquetaResumen, Alignment::HORIZONTAL_LEFT, self::COLOR_TEXTO, true, true);
+        $this->setTexto($sheet, 6, $fila, $umeResumen, Alignment::HORIZONTAL_CENTER, self::COLOR_TEXTO, false, true);
+
+        $valoresAncho = [
+            1 => $grupoTxt,
+            2 => $linCodTxt,
+            3 => $catNomTxt,
+            4 => '-',
+            5 => $etiquetaResumen,
+            6 => $umeResumen,
+        ];
+        $c = $this->llenarCeldasAlmacenYTotal($sheet, $fila, 7, $almacenesConsulta, $artResumen, self::COLOR_TEXTO, $valoresAncho);
+        $this->setTexto($sheet, $c, $fila, $estadoTxt, Alignment::HORIZONTAL_CENTER, self::COLOR_TEXTO, false, true);
+        $valoresAncho[$c] = $estadoTxt;
+
+        $ultimaCol = Coordinate::stringFromColumnIndex($numCols);
+        $rango = "A{$fila}:{$ultimaCol}{$fila}";
+        $sheet->getStyle($rango)->getFont()->setBold(true);
+        $sheet->getStyle($rango)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($colorFondoArgb);
+        if ($bordeSuperiorDestacado) {
+            $sheet->getStyle($rango)->getBorders()->getTop()->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setARGB('FF1E3A8A');
+        }
+        $sheet->getRowDimension($fila)->setRowHeight(23);
+        self::actualizarAnchos($anchos, $valoresAncho);
     }
 
     private function setTexto(Worksheet $sheet, int $col, int $row, string $val, string $align, string $color, bool $wrap = false, bool $bold = false): void

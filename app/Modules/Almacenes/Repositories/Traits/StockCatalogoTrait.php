@@ -213,7 +213,8 @@ trait StockCatalogoTrait
         string $empresa,
         string $almacen,
         array $linCodigos,
-        bool $soloActivos = false
+        bool $soloActivos = false,
+        bool $soloConStock = false
     ): array {
         $codigosLimpios = array_values(array_unique(array_filter(
             array_map(static fn(mixed $c): string => trim((string) $c), $linCodigos),
@@ -310,7 +311,34 @@ trait StockCatalogoTrait
             'No se pudo consultar el desglose de artículos de las categorías'
         );
 
-        return $this->agruparDesglosePorCategoria($filas, $almacenesConsulta);
+        $agrupado = $this->agruparDesglosePorCategoria($filas, $almacenesConsulta);
+
+        if (!$soloConStock) {
+            return $agrupado;
+        }
+
+        foreach ($agrupado as $linCod => $arts) {
+            $agrupado[$linCod] = array_values(array_filter(
+                $arts,
+                static fn(array $a): bool => (float) ($a['stock_actual'] ?? 0.0) > 0.0
+            ));
+        }
+
+        return $agrupado;
+    }
+
+    /**
+     * Lista únicamente los artículos con stock físico mayor a cero desglosados por almacén para las categorías indicadas.
+     *
+     * @param string[] $linCodigos
+     */
+    public function listarArticulosConStockPorCategorias(
+        string $empresa,
+        string $almacen,
+        array $linCodigos,
+        bool $soloActivos = true
+    ): array {
+        return $this->listarArticulosPorCategorias($empresa, $almacen, $linCodigos, $soloActivos, true);
     }
 
     /**

@@ -385,16 +385,21 @@ class EmailTemplateBuilder
                 $artNom = trim((string) ($art['art_nombre'] ?? $art['nombre'] ?? ''));
                 $ume = trim((string) ($art['unidad_medida'] ?? ''));
                 $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
+                $tieneStock = $stockTotalArt > 0.0;
                 $sumaTotal += $stockTotalArt;
                 $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null ? (float) $art['costo_dolar'] : null;
-                $sumaCosto += (float) ($art['costo_dolar_suma'] ?? 0.0);
-                $cntCosto += (int) ($art['costo_dolar_cnt'] ?? 0);
+                if ($tieneStock) {
+                    $sumaCosto += (float) ($art['costo_dolar_suma'] ?? 0.0);
+                    $cntCosto += (int) ($art['costo_dolar_cnt'] ?? 0);
+                }
 
                 $celdasAlmHtml = '';
                 foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $codAlm => $almData) {
                     $totalesPorAlm[$codAlm] += $almData['stock'];
-                    $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
-                    $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
+                    if ($tieneStock) {
+                        $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
+                        $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
+                    }
                     $celdasAlmHtml .= $this->renderCeldasAlmacenHtml($almData['stock'], $almData['costo'], $ume);
                 }
 
@@ -468,16 +473,21 @@ class EmailTemplateBuilder
             $artNom = trim((string) ($art['art_nombre'] ?? $art['nombre'] ?? ''));
             $ume = trim((string) ($art['unidad_medida'] ?? ''));
             $stockTotalArt = (float) ($art['stock_actual'] ?? 0.0);
+            $tieneStock = $stockTotalArt > 0.0;
             $sumaTotal += $stockTotalArt;
             $costoArt = isset($art['costo_dolar']) && $art['costo_dolar'] !== null ? (float) $art['costo_dolar'] : null;
-            $sumaCosto += (float) ($art['costo_dolar_suma'] ?? 0.0);
-            $cntCosto += (int) ($art['costo_dolar_cnt'] ?? 0);
+            if ($tieneStock) {
+                $sumaCosto += (float) ($art['costo_dolar_suma'] ?? 0.0);
+                $cntCosto += (int) ($art['costo_dolar_cnt'] ?? 0);
+            }
 
             $partesAlm = [];
             foreach ($this->extraerDatosAlmacenArticulo($art, $almacenesConsulta) as $codAlm => $almData) {
                 $totalesPorAlm[$codAlm] += $almData['stock'];
-                $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
-                $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
+                if ($tieneStock) {
+                    $costoSumaPorAlm[$codAlm] += $almData['costo_suma'];
+                    $costoCntPorAlm[$codAlm] += $almData['costo_cnt'];
+                }
                 $nomAlm = trim((string) ($almacenesNombres[$codAlm] ?? ''));
                 $etiq = $nomAlm !== '' ? "{$nomAlm} ({$codAlm})" : $codAlm;
                 $partesAlm[] = "{$etiq}: " . self::formatearCantidadDesglose($almData['stock'], $ume) . ' (Prom. Costo: ' . self::formatearCostoDolar($almData['costo']) . ')';

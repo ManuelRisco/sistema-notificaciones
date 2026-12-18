@@ -295,15 +295,15 @@ trait StockSqlBaseTrait
     /**
      * CTE reutilizable para calcular el stock físico consolidado por categoría (mae_linea)
      * sumando todos los artículos de cada categoría a través de todos los almacenes asociados.
-     * Stock real consolidado por categoría
+     * Por defecto ($costoSoloConStock = true), el promedio de costo en dólares incluye
+     * únicamente artículos con stock físico actual mayor a cero.
      *
      * @return array{sql: string, params: array}
      */
-    private function cteStockConfiguradoCategoria(string $almCodigo): array
+    private function cteStockConfiguradoCategoria(string $almCodigo, bool $costoSoloConStock = true): array
     {
         $db = $this->database;
         $stock = $this->expresionStock();
-        $costoDolar = $this->expresionCostoDolar();
         $sumaCostoDolar = $this->expresionSumaCostoDolar();
         $cntCostoDolar = $this->expresionConteoCostoDolar();
         $almLimpio = trim($almCodigo);
@@ -325,6 +325,13 @@ trait StockSqlBaseTrait
         $countArtExpr = $this->tieneTablaCategoriaArticulo()
             ? 'COUNT(*)'
             : 'SUM(tiene_mov)';
+
+        $sumaCostoAggExpr = $costoSoloConStock
+            ? 'SUM(CASE WHEN stock_art > 0 THEN suma_costo_art ELSE 0 END)'
+            : 'SUM(suma_costo_art)';
+        $cntCostoAggExpr = $costoSoloConStock
+            ? 'SUM(CASE WHEN stock_art > 0 THEN cnt_costo_art ELSE 0 END)'
+            : 'SUM(cnt_costo_art)';
 
         $sql = "
             ;WITH {$this->cteOrdenCostoSql()},
@@ -372,12 +379,12 @@ trait StockSqlBaseTrait
                     alm_codigo,
                     SUM(stock_art) AS stock_actual,
                     CASE
-                        WHEN SUM(cnt_costo_art) > 0
-                            THEN SUM(suma_costo_art) / CAST(SUM(cnt_costo_art) AS DECIMAL(18, 6))
+                        WHEN {$cntCostoAggExpr} > 0
+                            THEN {$sumaCostoAggExpr} / CAST({$cntCostoAggExpr} AS DECIMAL(18, 6))
                         ELSE NULL
                     END AS costo_dolar,
-                    SUM(suma_costo_art) AS suma_costo_dolar,
-                    SUM(cnt_costo_art) AS cnt_costo_dolar,
+                    {$sumaCostoAggExpr} AS suma_costo_dolar,
+                    {$cntCostoAggExpr} AS cnt_costo_dolar,
                     {$countArtExpr} AS cant_articulos,
                     SUM(CASE WHEN stock_art > 0 THEN 1 ELSE 0 END) AS cant_articulos_con_stock,
                     CASE
